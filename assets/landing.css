@@ -8,11 +8,12 @@
     --ink-muted: #6f6f6f;   /* 淡墨 */
     --ink-faint: #9b9b9b;
     --radius: 6px;
+    --header-height: 68px;
     --serif: "Songti SC", "Noto Serif SC", "STSong", "SimSun", "Source Han Serif SC", "Hiragino Mincho ProN", Georgia, "Times New Roman", serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: var(--header-height); }
   body {
     font-family: var(--sans);
     background: var(--bg);
@@ -25,14 +26,14 @@
   a { color: var(--ink); text-decoration: none; transition: opacity .15s ease; }
   a:hover { opacity: .72; }
   img { max-width: 100%; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+  .wrap { max-width: 1080px; margin-inline: auto; padding-inline: 28px; }
 
   header { background: rgba(253,253,251,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10; }
-  .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: var(--header-height); }
   .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--ink); letter-spacing: .06em; }
   .brand .logo { width: 34px; height: 34px; display: block; border-radius: 6px; }
   .nav-links { display: flex; gap: 28px; font-size: 15px; }
-  .nav-links a { color: var(--ink-muted); }
+  .nav-links a { color: var(--ink-muted); white-space: nowrap; }
   .nav-links a:hover { color: var(--ink); opacity: 1; }
 
   .hero { padding: 88px 0 24px; text-align: center; }
@@ -51,8 +52,8 @@
   .btn-ghost:hover { color: var(--ink); opacity: 1; }
   .os-note { flex-basis: 100%; text-align: center; color: var(--ink-faint); font-size: 13px; letter-spacing: .06em; margin-top: 4px; }
 
-  /* 章节只靠留白分隔 */
-  section { padding: 96px 0; }
+  /* Block padding separates chapters, including sections that also use .wrap. */
+  section { padding-block-start: 96px; }
   .section-head { text-align: center; margin-bottom: 64px; }
   .section-title { font-family: var(--serif); font-weight: 600; font-size: 32px; letter-spacing: .1em; color: var(--ink); }
   .section-sub { color: var(--ink-muted); margin-top: 16px; font-size: 15.5px; max-width: 640px; margin-left: auto; margin-right: auto; }
@@ -79,7 +80,6 @@
   .mode-row.flip .wrap { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .mode-row.flip .mode-text { order: 2; }
   .mode-text h3 { font-family: var(--serif); font-size: 28px; font-weight: 600; letter-spacing: .1em; }
-  .mode-text .lead { color: var(--ink-soft); font-size: 16px; margin-top: 8px; }
   .mode-text p { color: var(--ink-muted); font-size: 15px; margin-top: 14px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 24px; }
   .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); letter-spacing: .04em; }
@@ -87,7 +87,7 @@
   /* The warm background distinguishes the Editorial section. */
   .mode-row.warm { background: var(--warm); margin-top: 40px; padding: 72px 0; }
   .note { margin-top: 40px; text-align: center; color: var(--ink-faint); font-size: 13.5px; letter-spacing: .04em; }
-  .note code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--ink-muted); }
+  .note a { color: var(--ink-muted); text-decoration: underline; text-underline-offset: .2em; }
 
   .writing-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 72px; max-width: 760px; margin: 24px auto 0; }
   .featured-cap { text-align: center; color: var(--ink-muted); font-size: 14px; letter-spacing: .04em; margin-top: 4px; }
@@ -99,35 +99,58 @@
   .shot .cap { padding: 0 8px; color: var(--ink-muted); font-size: 14px; line-height: 1.7; text-align: center; }
   .shot .cap .tag { color: var(--ink); font-weight: 600; margin-right: 8px; letter-spacing: .06em; }
 
-  #download { padding-bottom: 120px; }
-  #download .cta { margin-top: 0; }
+  /* Group the store action and compatibility requirements in a single panel. */
+  #download { padding-block-end: 48px; }
+  .download-panel { background: var(--warm); border-radius: 12px; padding: 52px 24px; text-align: center; }
+  .download-requirements { margin-top: 8px; color: var(--ink-muted); font-size: 15px; text-wrap: balance; }
+  .download-panel .cta { margin-top: 24px; }
+  .download-panel .os-note { color: var(--ink-muted); letter-spacing: normal; }
+  .download-panel .os-note a { text-decoration: underline; text-underline-offset: .2em; }
 
   footer { padding: 24px 0 56px; }
   .foot { text-align: center; color: var(--ink-faint); font-size: 14px; letter-spacing: .05em; }
-  .foot strong { color: var(--ink-soft); font-family: var(--serif); font-weight: 600; letter-spacing: .1em; }
   .foot a { color: var(--ink-muted); }
   .foot .line { margin: 6px 0; }
 
   @media (max-width: 760px) {
-    section { padding: 64px 0; }
-    .section-head { margin-bottom: 40px; }
-    .hero { padding: 56px 24px 24px; }
+    :root { --header-height: 56px; }
+    .wrap { padding-inline: 20px; }
+    section { padding-block: 44px 20px; }
+    .section-head { margin-bottom: 28px; }
+    .section-title { font-size: 28px; line-height: 1.35; }
+    .section-sub { margin-top: 8px; }
+    .hero { padding: 38px 20px 12px; }
+    .hero-logo { width: 54px; height: 54px; }
     .hero h1 { font-size: 40px; }
+    .hero .sub { margin-top: 16px; font-size: 16px; line-height: 1.65; text-wrap: balance; }
     .grid, .grid.cols-2, .writing-modes, .shots { grid-template-columns: 1fr; }
-    .mode-row { padding: 32px 0; }
-    .mode-row .wrap, .mode-row.flip .wrap { grid-template-columns: 1fr; }
+    .grid, .grid.cols-2, .writing-modes { gap: 28px; }
+    #modes .section-head { margin-bottom: 0; }
+    .mode-row { padding: 24px 0; }
+    .mode-row .wrap, .mode-row.flip .wrap { grid-template-columns: 1fr; gap: 18px; }
     .mode-row.flip .mode-text { order: 0; }
-    .mode-row.warm { padding: 48px 0; }
-    .nav-links { gap: 16px; }
-    /* Stack the actions while keeping their width tied to the label. */
-    .cta { flex-direction: column; }
-    .btn { max-width: 100%; padding-inline: 16px; justify-content: center; text-align: center; }
-  }
+    .mode-row.warm { margin-top: 12px; padding: 32px 0; }
+    .mode-text h3 { font-size: 23px; }
+    .mode-text p, .chips { margin-top: 6px; }
+    .note { margin-top: 20px; }
+    .shot-group { margin-top: 44px; }
+    #download { padding-block-end: 24px; }
+    .download-panel { padding: 32px 16px; }
+    .cta { margin-top: 24px; gap: 4px 16px; }
+    .btn { max-width: 100%; min-height: 44px; padding-block: 8px; text-align: center; }
+    .btn-primary { padding-inline: 16px; }
 
-  /* Fit both sets of navigation labels on the smallest phone screens. */
-  @media (max-width: 380px) {
-    .nav { padding-inline: 12px; }
+    /* Use one Simplified Chinese family for headings with both Han and Latin text. */
+    :root:lang(zh-CN) :is(.section-title, .mode-text h3, .item h3, .shot-group-title) {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      letter-spacing: .04em;
+    }
+
+    /* Keep all links on one row across phone widths, with vertical touch room. */
+    .nav { padding-inline: clamp(10px, 3vw, 20px); gap: 8px; }
     .brand { flex-shrink: 0; }
     .brand .logo { width: 28px; height: 28px; }
-    .nav-links { gap: 7px; font-size: 12px; white-space: nowrap; }
+    .nav-links { gap: clamp(7px, 2.25vw, 16px); font-size: 13px; }
+    .nav-links a { display: flex; align-items: center; min-height: 44px; }
+    .brand { min-height: 44px; }
   }

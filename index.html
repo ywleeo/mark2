@@ -48,7 +48,7 @@
   "author": { "@type": "Person", "name": "leeo", "url": "https://github.com/ywleeo" }
 }
 </script>
-<link rel="stylesheet" href="assets/landing.css?v=5">
+<link rel="stylesheet" href="assets/landing.css?v=8">
 <script type="module" src="assets/app-store.js"></script>
 </head>
 <body>
@@ -69,9 +69,9 @@
 <section class="hero wrap">
   <img class="hero-logo" src="assets/logo.svg" alt="Mark2">
   <h1>Mark2</h1>
-  <p class="sub">为独立开发者、技术作者和内容创作者设计的 Markdown 工作区。把 PDF、代码和写作资料放在手边，写成技术方案、教程或文章。需要时用 AI 修改，再导出分享。</p>
+  <p class="sub">在同一个 Markdown 工作区读 PDF、看代码、写文章。</p>
   <div class="cta" id="download-cta">
-    <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">在 Mac App Store 下载</a>
+    <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">Mac App Store</a>
     <a class="btn btn-ghost" href="https://github.com/ywleeo/mark2">查看源码</a>
     <span class="os-note">一次购买，全部功能<span data-app-store-web hidden> · <a>在浏览器中查看</a></span></span>
   </div>
@@ -81,7 +81,6 @@
   <div class="wrap">
     <div class="section-head">
       <h2 class="section-title">两种界面模式</h2>
-      <p class="section-sub">同一套文档，两种工作方式。在「设置 → 通用 → 整体皮肤」里切换，皮肤只改变布局、排版气质和配色，不动你的文件。</p>
     </div>
   </div>
 
@@ -89,8 +88,7 @@
     <div class="wrap">
       <div class="mode-text">
         <h3>经典</h3>
-        <p class="lead">像管项目一样管文件。</p>
-        <p>左侧是打开的文件和文件夹树，顶部是标签页，适合在一个目录里来回穿梭：写技术文档、整理资料库、边看代码边记笔记。</p>
+        <p>用文件树和标签页，在项目文件之间快速切换。</p>
         <div class="chips">
           <span class="chip"><i style="background:#24292f"></i>黑白</span>
           <span class="chip"><i style="background:#3b5c48"></i>森绿</span>
@@ -105,8 +103,7 @@
     <div class="wrap">
       <div class="mode-text">
         <h3>编辑部</h3>
-        <p class="lead">最近写过的稿子，一眼就能找到。</p>
-        <p>侧边栏变成一个「我的文档」文稿库，主栏隐藏标签页，一次只对着一篇稿子。文稿按最近写作排序，显示的是正文标题而不是文件名——找稿子靠的是你写了什么。</p>
+        <p>按标题找回最近写过的稿子，一次专注于一篇。</p>
         <div class="chips">
           <span class="chip"><i style="background:#9c4b37"></i>红陶</span>
           <span class="chip"><i style="background:#3b5c48"></i>松墨</span>
@@ -117,28 +114,28 @@
     </div>
   </div>
 
-  <div class="wrap"><p class="note">两套皮肤各自记住自己的配色选择，切回去还是你熟悉的样子。</p></div>
+  <div class="wrap"><p class="note">在「设置 → 通用 → 整体皮肤」切换。两套皮肤各自记住配色。</p></div>
 </section>
 
 <section id="writing" class="wrap">
   <div class="section-head">
     <h2 class="section-title">两种写作模式</h2>
-    <p class="section-sub">界面模式决定「怎么管」，写作模式决定「怎么写」。两者都在「视图」菜单里，可以单独开，也可以叠加。</p>
+    <p class="section-sub">在「视图」菜单开启，可同时使用。</p>
   </div>
 
   <figure>
     <img src="assets/zh/focus.webp" alt="Mark2 专注模式与打字机模式" loading="lazy" width="1838" height="1235">
-    <figcaption class="featured-cap">专注模式 + 打字机模式同时开启 · 当前段落清晰，其余内容淡出，正在写的那行停在屏幕中央</figcaption>
+    <figcaption class="featured-cap">专注模式与打字机模式同时开启</figcaption>
   </figure>
 
   <div class="writing-modes">
     <div class="item">
       <h3>专注模式</h3>
-      <p>当前段落保持正常显示，其余内容淡出，视线不会被上下文拽走。Markdown 和代码视图都支持。</p>
+      <p>聚焦当前段落，淡化其余内容。支持 Markdown 和代码。</p>
     </div>
     <div class="item">
       <h3>打字机模式</h3>
-      <p>正在写的那一行始终停在屏幕中央，长文写下去时不用一直低头看屏幕底部。</p>
+      <p>让正在写的那一行停在编辑器中央。</p>
     </div>
   </div>
 </section>
@@ -146,22 +143,20 @@
 <section id="features" class="wrap">
   <div class="section-head">
     <h2 class="section-title">从资料到成稿</h2>
-    <p class="section-sub">读资料、写初稿、整理结构、修改和分享，都可以在同一个工作区完成。</p>
   </div>
   <div class="grid">
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></div><h3>阅读原始资料</h3><p>把 PDF、代码、图片和表格放在草稿旁。边看实现边写技术说明，或把课程材料整理成自己的笔记。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div><h3>写下第一稿</h3><p>用可视化 Markdown 写教程、说明或文章，随时切回源码。长文写到一半，可以用专注和打字机模式继续往下写。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div><h3>整理你的项目</h3><p>用经典模式在项目文件之间切换，用编辑部模式专心处理一篇稿子。两套布局都使用你原来的本地文件。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5H6l7 7-7 7h12"/></svg></div><h3>公式与图表</h3><p>内嵌 KaTeX 公式与 Mermaid 流程图、时序图、状态图、甘特图，写技术内容、论文、笔记都顺手。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><h3>按需用 AI 修改</h3><p>在光标处续写，对选中文字润色或翻译，也可以围绕当前文稿对话。AI 是可选功能，使用你自己的服务商与 API Key。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div><h3>导出与分享</h3><p>导出成稿，或把一段文字做成图片卡片。需要链接时，可以用自己的 GitHub Token 生成 Gist 页面。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></div><h3>阅读原始资料</h3><p>把 PDF、代码、图片和表格放在草稿旁。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div><h3>写下第一稿</h3><p>用可视化 Markdown 写作，随时切回源码。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div><h3>整理你的项目</h3><p>在两种界面布局中使用同一套本地文件。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5H6l7 7-7 7h12"/></svg></div><h3>公式与图表</h3><p>在 Markdown 中渲染 KaTeX 公式与 Mermaid 图表。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><h3>按需用 AI 修改</h3><p>续写、润色、翻译或与文稿对话。需自备 API Key，服务商费用另计。</p></div>
+    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div><h3>导出与分享</h3><p>导出成稿和图片卡片，也可用 GitHub Token 分享 Gist 链接。</p></div>
   </div>
 </section>
 
 <section id="shots" class="wrap">
   <div class="section-head">
     <h2 class="section-title">界面一览</h2>
-    <p class="section-sub">写作、阅读、AI 协作和卡片导出，都在一个轻量工作区里。</p>
   </div>
 
   <div class="shot-group">
@@ -195,37 +190,34 @@
       <figcaption class="featured-cap">选中文档内容即可导出成图片卡片 · 多种排版风格，适合分享</figcaption>
     </figure>
   </div>
+  <p class="note"><a href="https://github.com/ywleeo/mark2/tree/main/demo/showcase/zh">查看中文样稿</a></p>
 </section>
 
 <section id="safety" class="wrap">
   <div class="section-head">
     <h2 class="section-title">不怕丢稿</h2>
-    <p class="section-sub">写作工具最该做好的事，是让你敢放心地写下去。</p>
   </div>
   <div class="grid cols-2">
-    <div class="item"><h3>崩溃恢复</h3><p>后台保存恢复副本，异常退出后重启会提示找回未保存的文稿；恢复只放回编辑器，不会直接覆盖磁盘文件。</p></div>
-    <div class="item"><h3>版本历史</h3><p>「文件 → 版本历史」可以预览这篇文档的历史版本，恢复后先成为未保存修改，确认内容再保存。</p></div>
-    <div class="item"><h3>工作区搜索</h3><p>在已打开的文件和文件夹里全文搜索，支持区分大小写、全字匹配和正则，结果直接高亮跳转。</p></div>
-    <div class="item"><h3>保险箱</h3><p>保存在独立保险箱内的条目采用 AES-256-GCM 加密，主密钥由系统钥匙串保管。</p></div>
+    <div class="item"><h3>崩溃恢复</h3><p>异常退出后，可将未保存的文稿找回到编辑器。</p></div>
+    <div class="item"><h3>版本历史</h3><p>在「文件 → 版本历史」预览、恢复旧稿，确认后再保存。</p></div>
+    <div class="item"><h3>工作区搜索</h3><p>全文搜索已打开的文件和文件夹，支持正则并可跳转到结果。</p></div>
+    <div class="item"><h3>保险箱</h3><p>用 AES-256-GCM 加密条目，主密钥由系统钥匙串保管。</p></div>
   </div>
-  <p class="note">想先试试？仓库里的 <code>demo/showcase/zh/</code> 放了几篇样稿：文章、技术方案、课程笔记和一个代码文件，直接用 Mark2 打开这个文件夹即可。</p>
 </section>
 
 <section id="download" class="wrap">
-  <div class="section-head">
+  <div class="download-panel">
     <h2 class="section-title">获取 Mark2</h2>
-    <p class="section-sub">Mac App Store 版包含全部功能，无订阅。适用于 Apple Silicon Mac，需 macOS 13 或更高版本。使用 AI 需自备 API Key，服务商费用另计。</p>
-  </div>
-  <div class="cta">
-    <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">在 Mac App Store 下载</a>
-    <a class="btn btn-ghost" href="https://github.com/ywleeo/mark2">查看源码</a>
-    <span class="os-note">各地区价格以 Mac App Store 显示为准<span data-app-store-web hidden> · <a>在浏览器中查看</a></span></span>
+    <p class="download-requirements">Apple 芯片 Mac · macOS 13 或更新版本</p>
+    <div class="cta">
+      <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">Mac App Store</a>
+      <p class="os-note">一次购买，无订阅<span data-app-store-web hidden> · <a>网页版商店</a></span></p>
+    </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap foot">
-    <p class="line"><strong>Mark2</strong> · 专注写作与阅读的 Markdown 桌面应用</p>
     <p class="line">基于 <a href="https://tauri.app" target="_blank" rel="noopener">Tauri</a> 构建 · <a href="https://github.com/ywleeo/mark2/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · <a href="zh/privacy.html">隐私政策</a> · 由 <a href="https://github.com/ywleeo" target="_blank" rel="noopener">leeo</a> 维护</p>
   </div>
 </footer>
