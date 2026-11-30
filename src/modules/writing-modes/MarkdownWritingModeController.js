@@ -13,12 +13,13 @@ import {
 export class MarkdownWritingModeController {
     /**
      * 创建控制器并订阅共享模式状态。
-     * @param {{getEditor:Function,getViewElement:Function,getScrollContainer:Function}} options - 编辑器访问器。
+     * @param {{getEditor:Function,getViewElement:Function,getScrollContainer:Function,isLoading?:Function}} options - 编辑器访问器。
      */
     constructor(options = {}) {
         this.getEditor = options.getEditor;
         this.getViewElement = options.getViewElement;
         this.getScrollContainer = options.getScrollContainer;
+        this.isLoading = options.isLoading;
         this.state = { focusMode: false, typewriterMode: false };
         this.pendingFrame = null;
         this.resizeObserver = null;
@@ -90,7 +91,8 @@ export class MarkdownWritingModeController {
 
     /** 合并高频选区事件，在下一帧只执行一次光标居中。 */
     scheduleCursorCentering() {
-        if (this.pendingFrame !== null) return;
+        // 文档加载和标签页恢复期间，视口由加载流程定位。
+        if (this.pendingFrame !== null || this.isLoading?.()) return;
         const schedule = typeof requestAnimationFrame === 'function'
             ? requestAnimationFrame
             : callback => setTimeout(callback, 0);
@@ -100,11 +102,22 @@ export class MarkdownWritingModeController {
         });
     }
 
+    /** 取消为上一文档排队的光标居中。 */
+    cancelCursorCentering() {
+        if (this.pendingFrame === null) return;
+        if (typeof requestAnimationFrame === 'function') {
+            cancelAnimationFrame(this.pendingFrame);
+        } else {
+            clearTimeout(this.pendingFrame);
+        }
+        this.pendingFrame = null;
+    }
+
     /** 计算光标相对滚动容器的位置，并把它平移到视口中线。 */
     centerCursor() {
         const editor = this.getEditor?.();
         const scrollContainer = this.getScrollContainer?.();
-        if (!this.state.typewriterMode || !editor?.view || !scrollContainer) return;
+        if (!this.state.typewriterMode || this.isLoading?.() || !editor?.view || !scrollContainer) return;
 
         try {
             const cursor = editor.view.coordsAtPos(editor.state.selection.head);
@@ -132,9 +145,6 @@ export class MarkdownWritingModeController {
             'writing-typewriter-mode',
             'has-writing-focus-block',
         );
-        if (this.pendingFrame !== null && typeof cancelAnimationFrame === 'function') {
-            cancelAnimationFrame(this.pendingFrame);
-        }
-        this.pendingFrame = null;
+        this.cancelCursorCentering();
     }
 }

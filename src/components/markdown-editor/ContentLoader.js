@@ -140,7 +140,8 @@ export class ContentLoader {
         const sessionId = session?.id ?? null;
         const isFileSwitching = this.loadedFilePath !== filePath;
         const previousTabId = this.currentTabId;
-        if (previousTabId) {
+        // 预加载和绑定文档都会走这里。只保存已加载完成的标签页，避免覆盖目标快照。
+        if (previousTabId && !this.isLoadingFile) {
             this.getTabStateManager()?.save(previousTabId);
         }
 
@@ -201,6 +202,11 @@ export class ContentLoader {
         const nextTabId = typeof tabId === 'string' && tabId.length > 0 ? tabId : this.currentTabId;
         this.currentTabId = nextTabId;
 
+        /** 核对文档身份，避免异步收尾改变后来打开的页面。 */
+        const isCurrentLoad = () => filePath === this.loadedFilePath
+            && sessionId === this.currentSessionId
+            && this._isSessionActive(sessionId);
+
         try {
             const normalizedContent = ensureMarkdownTrailingEmptyLine(
                 typeof content === 'string' ? content : ''
@@ -241,9 +247,13 @@ export class ContentLoader {
 
             // 没有缓存状态或内容已变更，正常加载，始终重置 undo 历史（避免跨 tab 污染）
             const applied = await this.setContent(content, autoFocus, { resetHistory: true });
-            if (!applied) return;
+            if (!applied || !isCurrentLoad()) return;
 
-            if (isNewFile && this._isSessionActive(sessionId)) {
+            // Markdown 编辑器复用外层滚动容器，新内容加载后从顶部开始。
+            const scrollContainer = this.getScrollContainer?.();
+            if (scrollContainer) scrollContainer.scrollTop = 0;
+
+            if (isNewFile) {
                 this.getSearchBoxManager()?.refreshSearchOnDocumentChange();
             }
         } finally {
@@ -252,14 +262,18 @@ export class ContentLoader {
                 this.loadingSessionId = null;
             }
             this.isLoadingFile = false;
-            if (typeof onReady === 'function') requestAnimationFrame(() => onReady());
+            if (typeof onReady === 'function') {
+                requestAnimationFrame(() => {
+                    if (isCurrentLoad()) onReady();
+                });
+            }
         }
     }
 
     /**
      * 将 Markdown 文本加载到编辑器。
      * 文档替换始终不进入 undo 历史，避免 undo 撤回到加载前的空文档。
-     * resetHistory 参数仅作语义保留（两种路径已统一为 addToHistory: false）。
+     * resetHistory 标记重新加载，使用新文档开头作为初始选区。
      */
     async setContent(markdown, shouldFocusStart = true, { resetHistory = false } = {}) {
         const sessionId = this.currentSessionId;
@@ -299,6 +313,9 @@ export class ContentLoader {
                 const nextDocSize = tr.doc.content.size;
                 const clamp = (v) => Math.max(0, Math.min(Number.isFinite(v) ? v : 0, nextDocSize));
                 tr.setSelection(createSafeTextSelection(tr.doc, clamp(previousSelection.from), clamp(previousSelection.to)));
+            } else if (resetHistory) {
+                // 替换全文会把旧选区映射到文末，写作模式会跟随该位置滚动。
+                tr.setSelection(Selection.atStart(tr.doc));
             }
             tr.step(new MarkdownSourceStep('', normalizedMarkdown));
             tr.setMeta('addToHistory', false);
