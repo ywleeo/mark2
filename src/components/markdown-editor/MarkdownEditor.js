@@ -183,6 +183,7 @@ export class MarkdownEditor {
             getEditor: () => this.editor,
             getViewElement: () => this.viewElement,
             getScrollContainer: () => this.getScrollContainer(),
+            isLoading: () => this.isLoading(),
         });
 
         this.editor.registerPlugin(createMarkdownSourceHistoryPlugin());
@@ -420,7 +421,11 @@ export class MarkdownEditor {
     // ─── 公开 API ──────────────────────────────────────────────────────────────
 
     // 内容加载
-    prepareForDocument(session, filePath, tabId) { return this.contentLoader.prepareForDocument(session, filePath, tabId); }
+    /** 开始加载前清除上一文档尚未执行的打字机滚动。 */
+    prepareForDocument(session, filePath, tabId) {
+        this.writingModeController?.cancelCursorCentering();
+        return this.contentLoader.prepareForDocument(session, filePath, tabId);
+    }
     loadFile(...args)                            {
         this.viewElement.classList.remove('csv-table-mode');
         return this.contentLoader.loadFile(...args);

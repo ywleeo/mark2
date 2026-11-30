@@ -7,6 +7,7 @@ import {
     subscribeWritingModeState,
 } from '../src/modules/writing-modes/writingModeState.js';
 import { CodeWritingModeController } from '../src/modules/writing-modes/CodeWritingModeController.js';
+import { MarkdownWritingModeController } from '../src/modules/writing-modes/MarkdownWritingModeController.js';
 
 const projectRoot = new URL('../', import.meta.url);
 
@@ -78,6 +79,63 @@ test('Markdown 专注模式通过 ProseMirror 节点装饰跟随当前选区', a
     assert.match(plugin, /Decoration\.node/);
     assert.match(plugin, /state\.selection\.\$head/);
     assert.match(plugin, /class: 'writing-focus-block'/);
+});
+
+test('Markdown 打字机模式保留加载恢复的滚动位置，后续编辑仍可居中', t => {
+    const frames = new Map();
+    const browserFrames = {
+        requestAnimationFrame: callback => {
+            const id = Symbol();
+            frames.set(id, callback);
+            return id;
+        },
+        cancelAnimationFrame: id => frames.delete(id),
+    };
+    for (const [key, value] of Object.entries(browserFrames)) {
+        const original = globalThis[key];
+        globalThis[key] = value;
+        t.after(() => {
+            if (original) globalThis[key] = original;
+            else delete globalThis[key];
+        });
+    }
+
+    let loading = false;
+    const scrollContainer = {
+        scrollTop: 320,
+        clientHeight: 200,
+        /** 模拟视口的顶部坐标。 */
+        getBoundingClientRect: () => ({ top: 0 }),
+    };
+    let editor;
+    const controller = new MarkdownWritingModeController({
+        getEditor: () => editor,
+        getScrollContainer: () => scrollContainer,
+        isLoading: () => loading,
+    });
+    t.after(() => {
+        controller.destroy();
+        setWritingModeState({ typewriterMode: false });
+    });
+
+    setWritingModeState({ typewriterMode: true });
+    editor = {
+        state: { selection: { head: 10 } },
+        view: { coordsAtPos: () => ({ top: 450, bottom: 470 }) },
+    };
+    assert.equal(frames.size, 1);
+    controller.cancelCursorCentering();
+    loading = true;
+    controller.refresh();
+    assert.equal(frames.size, 0);
+
+    loading = false;
+    assert.equal(scrollContainer.scrollTop, 320);
+    controller.refresh();
+    const [id, callback] = frames.entries().next().value;
+    frames.delete(id);
+    callback();
+    assert.equal(scrollContainer.scrollTop, 680);
 });
 
 test('Code 打字机模式把居中交给 CodeMirror，并合并同一帧的高频更新', () => {
