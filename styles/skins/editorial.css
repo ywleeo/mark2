@@ -64,9 +64,9 @@
     --search-box-shadow: 0 18px 48px var(--editorial-palette-search-shadow, var(--editorial-palette-shadow, rgba(0, 0, 0, 0.2)));
 }
 
-/* 空字体设置时使用书卷字体；用户自定义字体仍由根节点内联设置优先覆盖。 */
+/* 编辑器默认使用 Optima 搭配黑体 SC，自定义字体由根节点内联设置优先覆盖。 */
 :root[data-app-skin='editorial'] {
-    --editor-font-family: 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+    --editor-font-family: Optima, 'Heiti SC', 'PingFang SC', Candara, 'Microsoft YaHei', sans-serif;
     --sidebar-row-height: 31px;
     --sidebar-row-x: 18px;
     --editorial-scrollbar-thumb: color-mix(
@@ -155,31 +155,19 @@
     min-height: 32px;
 }
 
+/* 页眉署名用 Optima 大写字母和等高数字排版。 */
 :root[data-app-skin='editorial'] .skin-masthead__name {
-    display: inline-flex;
     align-items: baseline;
-    gap: 4px;
-    padding-bottom: 3px;
-    border-bottom: 1px solid var(--editorial-ink);
-    color: var(--editorial-ink);
-    line-height: 1;
+    color: var(--editorial-muted);
+    font-family: Optima, Candara, sans-serif;
+    font-variant-numeric: lining-nums;
 }
 
-:root[data-app-skin='editorial'] .skin-masthead__word {
-    font-family: 'Iowan Old Style', 'Baskerville', Georgia, serif;
-    font-size: 23px;
-    font-style: italic;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-}
-
+:root[data-app-skin='editorial'] .skin-masthead__word,
 :root[data-app-skin='editorial'] .skin-masthead__edition {
-    color: var(--editorial-accent);
-    font-family: 'Iowan Old Style', 'Baskerville', Georgia, serif;
-    font-size: 13px;
-    font-style: normal;
-    font-weight: 600;
-    transform: translateY(-7px);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
 }
 
 :root[data-app-skin='editorial'] .sidebar .skin-masthead__action {

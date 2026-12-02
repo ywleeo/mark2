@@ -164,9 +164,13 @@ test('Editorial 松墨与靛青的预览和嵌入 HTML 颜色保持一致', asyn
 
 /** 用户选择的编辑器字体必须同时作用于编辑部主题的正文和一级标题。 */
 test('编辑部标题跟随用户选择的正文字体', async () => {
-    const css = await readFile(new URL('../styles/themes/editorial.css', import.meta.url), 'utf8');
+    const [css, skinCss] = await Promise.all([
+        readFile(new URL('../styles/themes/editorial.css', import.meta.url), 'utf8'),
+        readFile(new URL('../styles/skins/editorial.css', import.meta.url), 'utf8'),
+    ]);
     const headingRule = css.match(/\.tiptap-editor\[data-theme-appearance\] h1\s*\{([^}]*)\}/)?.[1];
 
+    assert.match(skinCss, /--editor-font-family:\s*Optima,\s*'Heiti SC',/);
     assert.match(headingRule || '', /font-family:\s*var\(--editor-font-family,/);
 });
 
@@ -241,7 +245,7 @@ test('编辑部侧栏不在箭头上覆盖打开链接', async () => {
     assert.match(events, /onOpenFolderRequest\?\.\(\)/);
     assert.doesNotMatch(css, /\.skin-masthead \{ display: none; \}/);
     assert.doesNotMatch(css, /\.skin-masthead__actions\s*\{[^}]*display:\s*none/);
-    assert.match(css, /\.skin-masthead__word\s*\{[^}]*letter-spacing: 0\.08em;/);
+    assert.match(css, /\.skin-masthead__name\s*\{[^}]*font-family:\s*Optima,/);
     assert.match(css, /\.sidebar \.section-action-btn \{ display: none; \}/);
     assert.ok(renderer.indexOf('id="workspaceSearchAction"') < renderer.indexOf('open-files-section'));
     assert.match(css, /\.sidebar \.skin-masthead__action\s*\{/);
