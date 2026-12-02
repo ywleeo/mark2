@@ -24,21 +24,20 @@ async function ensureDomToPng() {
  * @param {HTMLElement} params.cardElement - 卡片根节点
  * @param {HTMLElement} params.previewInner - 预览容器,用于 capturing 动画 class
  * @param {number} params.width - 目标输出宽度(像素)
- * @param {number} params.previewRenderedWidth - 预览当前实际宽度
  * @returns {Promise<string>} PNG dataUrl
  */
 export async function renderCardToDataUrl({
     cardElement,
-    cardTextElement,
     previewInner,
     width,
-    previewRenderedWidth,
 }) {
     if (!cardElement) {
         throw new Error('无法找到卡片预览元素');
     }
 
-    const sourceWidth = previewRenderedWidth || cardElement.clientWidth || width;
+    // 截图库默认读取变换后的视口尺寸。导出使用未缩放的排版尺寸。
+    const sourceWidth = cardElement.offsetWidth || width;
+    const sourceHeight = cardElement.offsetHeight;
     const scale = width / sourceWidth;
 
     const bgElement = cardElement.querySelector('.card-preview-card__background');
@@ -66,6 +65,8 @@ export async function renderCardToDataUrl({
         const domToPng = await ensureDomToPng();
         return await domToPng(cardElement, {
             backgroundColor: '#ffffff',
+            width: sourceWidth,
+            height: sourceHeight,
             scale,
         });
     } finally {
