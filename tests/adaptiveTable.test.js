@@ -29,7 +29,7 @@ function createTableNode(rows, style = '') {
     };
 }
 
-test('普通 Markdown 表格使用无横向滚动的自适应布局', () => {
+test('普通 Markdown 表格优先适应正文宽度', () => {
     const table = createTableNode([[1, 1, 1, 1], [1, 1, 1, 1]]);
 
     assert.equal(getTableColumnCount(table), 4);

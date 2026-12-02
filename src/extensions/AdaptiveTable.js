@@ -27,7 +27,7 @@ export function getTableColumnCount(tableNode) {
 }
 
 /**
- * 判断表格使用自适应布局还是保留横向滚动。
+ * 判断表格优先适应正文宽度还是保留原有列宽布局。
  * 显式声明宽度的 HTML 表格尊重作者布局，不强制压缩列宽。
  *
  * @param {import('@tiptap/pm/model').Node|null|undefined} tableNode - 表格节点。
@@ -78,7 +78,7 @@ export function decorateTableDomSpec(spec, mode) {
 
 /**
  * 自适应 Markdown 表格扩展。
- * 普通表格不创建嵌套滚动层；超宽表格保留横向滚动，并继续使用现有表格编辑能力。
+ * 表格宽度随布局模式计算，超出正文时由 CSS 提供横向滚动。
  */
 export const AdaptiveTable = BaseTable.extend({
     addProseMirrorPlugins() {
