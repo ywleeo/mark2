@@ -10,8 +10,9 @@ import { renderCardToDataUrl } from './cardExportPipeline.js';
 import { t } from '../../i18n/index.js';
 import { cardExportIcons } from '../../icons/uiIcons.js';
 
-const DISPLAY_WIDTH = 340;
-const DISPLAY_HEIGHT = Math.round(DISPLAY_WIDTH * (1280 / 960)); // 453px, 3:4
+const CARD_LAYOUT_WIDTH = 340;
+const CARD_LAYOUT_HEIGHT = Math.round(CARD_LAYOUT_WIDTH * (1280 / 960)); // 453px, 3:4
+const PREVIEW_SCALE = 0.75;
 const EXPORT_WIDTH = 960;
 
 export class CardExportFlow {
@@ -120,22 +121,33 @@ export class CardExportFlow {
 
     // ── Item builders ─────────────────────────────────────────
 
-    _buildItem(tpl) {
-        const root = document.createElement('div');
-        root.className = 'card-export-flow__item';
-
+    /** 缩放预览容器内的卡片，同时保留模板排版所用的画布尺寸。 */
+    _buildPreview(tpl) {
         const previewWrap = document.createElement('div');
         previewWrap.className = 'card-export-flow__item-preview';
-        previewWrap.style.cssText = `width:${DISPLAY_WIDTH}px;height:${DISPLAY_HEIGHT}px`;
+        previewWrap.style.width = `${CARD_LAYOUT_WIDTH * PREVIEW_SCALE}px`;
+        previewWrap.style.height = `${CARD_LAYOUT_HEIGHT * PREVIEW_SCALE}px`;
+        previewWrap.style.setProperty('--card-preview-scale', PREVIEW_SCALE);
 
+        const canvas = document.createElement('div');
+        canvas.className = 'card-export-flow__item-canvas';
         const cardEl = this._buildCardDOM(tpl);
-        previewWrap.appendChild(cardEl);
+        canvas.appendChild(cardEl);
+        previewWrap.appendChild(canvas);
 
         const loadingEl = document.createElement('div');
         loadingEl.className = 'card-export-flow__item-loading hidden';
         loadingEl.innerHTML = `<div class="card-export-flow__spinner"></div>`;
         previewWrap.appendChild(loadingEl);
 
+        return { previewWrap, cardEl, loadingEl };
+    }
+
+    /** 生成可选择的模板预览项。 */
+    _buildItem(tpl) {
+        const root = document.createElement('div');
+        root.className = 'card-export-flow__item';
+        const { previewWrap, cardEl, loadingEl } = this._buildPreview(tpl);
         root.appendChild(previewWrap);
 
         const item = {
@@ -151,22 +163,11 @@ export class CardExportFlow {
         return item;
     }
 
+    /** 生成包含页码的分页预览项。 */
     _buildExpandItem(html, tpl, index, total) {
         const root = document.createElement('div');
         root.className = 'card-export-flow__item card-export-flow__item--expand';
-
-        const previewWrap = document.createElement('div');
-        previewWrap.className = 'card-export-flow__item-preview';
-        previewWrap.style.cssText = `width:${DISPLAY_WIDTH}px;height:${DISPLAY_HEIGHT}px`;
-
-        const cardEl = this._buildCardDOM(tpl);
-        previewWrap.appendChild(cardEl);
-
-        const loadingEl = document.createElement('div');
-        loadingEl.className = 'card-export-flow__item-loading hidden';
-        loadingEl.innerHTML = `<div class="card-export-flow__spinner"></div>`;
-        previewWrap.appendChild(loadingEl);
-
+        const { previewWrap, cardEl, loadingEl } = this._buildPreview(tpl);
         root.appendChild(previewWrap);
 
         const label = document.createElement('div');
@@ -188,7 +189,7 @@ export class CardExportFlow {
     _buildCardDOM(tpl) {
         const card = document.createElement('div');
         card.className = `card-preview-card card-preview-card--${tpl.id}`;
-        card.style.cssText = `width:${DISPLAY_WIDTH}px;height:${DISPLAY_HEIGHT}px`;
+        card.style.cssText = `width:${CARD_LAYOUT_WIDTH}px;height:${CARD_LAYOUT_HEIGHT}px`;
         card.dataset.cardTheme = tpl.theme;
 
         const bg = document.createElement('div');
@@ -366,7 +367,6 @@ export class CardExportFlow {
                     cardElement: item.cardEl,
                     previewInner: item.previewWrap,
                     width: EXPORT_WIDTH,
-                    previewRenderedWidth: DISPLAY_WIDTH,
                 });
                 await captureScreenshot(targetPath, dataUrl);
             } catch (err) {
@@ -447,7 +447,7 @@ export class CardExportFlow {
         // Hidden measurement card — match font size to actual rendered expand cards
         const measureCard = this._buildCardDOM(tpl);
         const measureContent = measureCard.querySelector('.card-preview-card__content');
-        measureCard.style.cssText = `position:fixed;left:-10000px;top:0;width:${DISPLAY_WIDTH}px;height:${DISPLAY_HEIGHT}px;visibility:hidden;pointer-events:none;`;
+        measureCard.style.cssText = `position:fixed;left:-10000px;top:0;width:${CARD_LAYOUT_WIDTH}px;height:${CARD_LAYOUT_HEIGHT}px;visibility:hidden;pointer-events:none;`;
         if (fontSize != null) measureContent.style.fontSize = `${fontSize}px`;
         document.body.appendChild(measureCard);
 
@@ -603,7 +603,6 @@ export class CardExportFlow {
                 cardElement: item.cardEl,
                 previewInner: item.previewWrap,
                 width: EXPORT_WIDTH,
-                previewRenderedWidth: DISPLAY_WIDTH,
             });
             await captureScreenshot(targetPath, dataUrl);
         } catch (err) {

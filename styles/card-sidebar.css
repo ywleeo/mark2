@@ -162,6 +162,15 @@
     outline-color: #2563eb;
 }
 
+/* 只缩放浮层里的展示层，卡片 DOM 仍以原尺寸排版。 */
+.card-export-flow__item-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: scale(var(--card-preview-scale, 1));
+    transform-origin: top left;
+}
+
 /* 导出捕获闪光 */
 .card-export-flow__item-preview::after {
     content: '';
