@@ -5,7 +5,8 @@
  * components can render them without a component framework.
  */
 
-function lineIcon(content, options = {}) {
+/** Render trusted SVG shapes with the shared size and rounded strokes. */
+export function lineIcon(content, options = {}) {
     const {
         className = 'ui-icon',
         size = 16,
