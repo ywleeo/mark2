@@ -27,7 +27,6 @@ import { TabStateManager } from './TabStateManager.js';
 import { SourceScrollManager } from './SourceScrollManager.js';
 import { LinkHandler } from './LinkHandler.js';
 import { ImagePasteHandler } from './ImagePasteHandler.js';
-import { MermaidExportHandler } from './MermaidExportHandler.js';
 import { SaveManager } from './SaveManager.js';
 import { SourcePreservingMarkdownSerializer } from './SourcePreservingMarkdownSerializer.js';
 import { MarkdownWritingModeController } from '../../modules/writing-modes/MarkdownWritingModeController.js';
@@ -93,7 +92,6 @@ export class MarkdownEditor {
         this.sourceScrollManager = null;
         this.linkHandler = null;
         this.imagePasteHandler = null;
-        this.mermaidExportHandler = null;
         this.writingModeController = null;
 
         this._pendingMermaidRender = null;
@@ -347,8 +345,6 @@ export class MarkdownEditor {
 
         this.setupImageClickHandler();
 
-        this.mermaidExportHandler = new MermaidExportHandler(this.element, () => this.imageModal);
-        this.mermaidExportHandler.setup();
 
         this.imagePasteHandler = new ImagePasteHandler(
             () => this.editor,
@@ -982,8 +978,6 @@ export class MarkdownEditor {
         this._imageClickCleanup = null;
         this.imagePasteHandler?.destroy();
         this.imagePasteHandler = null;
-        this.mermaidExportHandler?.destroy();
-        this.mermaidExportHandler = null;
 
         if (typeof this._plainPasteUnlisten === 'function') {
             try { this._plainPasteUnlisten(); } catch (_) {}

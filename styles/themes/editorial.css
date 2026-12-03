@@ -249,8 +249,8 @@
     filter: none !important;
 }
 
-[data-theme-appearance] .tiptap-editor .mermaid svg text,
-.tiptap-editor[data-theme-appearance] .mermaid svg text,
+[data-theme-appearance] .tiptap-editor .mermaid svg:not(.pele, [aria-roledescription='gantt'], [aria-roledescription^='stateDiagram']) text,
+.tiptap-editor[data-theme-appearance] .mermaid svg:not(.pele, [aria-roledescription='gantt'], [aria-roledescription^='stateDiagram']) text,
 [data-theme-appearance] .tiptap-editor .mermaid svg foreignObject *,
 .tiptap-editor[data-theme-appearance] .mermaid svg foreignObject * {
     font-family: var(--editor-font-family, 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif) !important;

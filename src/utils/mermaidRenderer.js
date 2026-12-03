@@ -7,22 +7,90 @@ let configuredThemeKey = null;
 let mermaidRenderSequence = 0;
 let themeRevision = 0;
 
-// Mermaid 的 Gantt 等图表会读取渲染宿主宽度计算 viewBox。这里使用稳定宽度，
-// 既避免宿主随窗口变化导致同一份缓存产生不同 SVG，也覆盖编辑器允许的最大页面宽度。
+// 普通图使用稳定宿主宽度。甘特图按正文宽度重新排布，窄栏用横向滚动保留日期与任务字号。
 const MERMAID_RENDER_HOST_WIDTH = 1200;
+const GANTT_MIN_LAYOUT_WIDTH = 480;
+const GANTT_MAX_AUTO_LAYOUT_WIDTH = 2400;
+const GANTT_HEADER = /^gantt[\t ]*(?:%%[^\r\n]*)?(?:\r?\n|$)/i;
 
 // mermaid.render(id, text) 不传第三个参数时，它会把临时渲染 div 直接挂到 document.body 上。
 // body 是 display:flex; flex-wrap:wrap，这个临时 div 会立刻成为 flex item，布局成右侧
 // 一个 column 闪一下再被自身 remove —— 这是"打开 md 文件时右侧 200px 空 column 闪现"
 // 的根因。给一个离屏 fixed 容器，让 mermaid 在它里面渲染，不再污染 body 布局。
 let _mermaidHost = null;
-function getMermaidRenderHost() {
-    if (_mermaidHost && _mermaidHost.isConnected) return _mermaidHost;
-    _mermaidHost = document.createElement('div');
-    _mermaidHost.id = 'mermaid-offscreen-host';
-    _mermaidHost.style.cssText = `position:fixed;left:-9999px;top:0;width:${MERMAID_RENDER_HOST_WIDTH}px;height:0;visibility:hidden;pointer-events:none;overflow:hidden;`;
-    document.body.appendChild(_mermaidHost);
+function getMermaidRenderHost(width) {
+    if (!_mermaidHost?.isConnected) {
+        _mermaidHost = document.createElement('div');
+        _mermaidHost.id = 'mermaid-offscreen-host';
+        _mermaidHost.style.cssText = 'position:fixed;left:-9999px;top:0;height:0;visibility:hidden;pointer-events:none;overflow:hidden;';
+        document.body.appendChild(_mermaidHost);
+    }
+    _mermaidHost.style.width = `${width || MERMAID_RENDER_HOST_WIDTH}px`;
     return _mermaidHost;
+}
+
+/** 跳过 Mermaid YAML 配置和注释，识别依赖宿主宽度的甘特图。 */
+function isGanttSource(source) {
+    const content = source.trimStart()
+        .replace(/^---[\t ]*\r?\n[\s\S]*?\r?\n---[\t ]*(?:\r?\n|$)/, '')
+        .replace(/^(?:\s*(?:%%\{[\s\S]*?\}%%|%%[^\r\n]*)(?:\r?\n|$))*/, '');
+    return GANTT_HEADER.test(content.trimStart());
+}
+
+/** 使用实际内容宽度，低于可读下限时由图表容器提供滚动。 */
+function getGanttLayoutWidth(element) {
+    const { paddingLeft, paddingRight } = window.getComputedStyle(element);
+    const availableWidth = element.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+    return Math.max(GANTT_MIN_LAYOUT_WIDTH, Math.floor(availableWidth));
+}
+
+/** 只根据 Mermaid 已绘制的任务尺寸扩展画布，任务条与文字由 Mermaid 重新排版。 */
+function getGanttWidthForLabels(host, renderedSvg, layoutWidth) {
+    if (!layoutWidth || layoutWidth >= GANTT_MAX_AUTO_LAYOUT_WIDTH) return layoutWidth;
+    host.innerHTML = renderedSvg;
+    try {
+        const svg = host.querySelector('svg[aria-roledescription="gantt"]');
+        // 文稿显式指定的画布宽度优先。
+        if (svg?.viewBox.baseVal.width !== layoutWidth) return layoutWidth;
+        const axisWidth = svg.querySelector('.grid .domain')?.getBBox().width || layoutWidth;
+        const bars = new Map(Array.from(svg.querySelectorAll('rect.task[id]'), bar => [bar.id, bar]));
+        const outside = svg.querySelectorAll('text.taskTextOutsideLeft[id], text.taskTextOutsideRight[id]');
+        let width = layoutWidth;
+        for (const label of outside) {
+            if (label.matches('.milestoneText, .vertText')) continue;
+            const bar = bars.get(label.id.replace(/-text$/, ''));
+            const barWidth = bar?.width.baseVal.value;
+            if (!(barWidth > 0)) continue;
+            // 日期轴宽度与任务条等比扩展，预留 2 px 吸收日期坐标的取整误差。
+            const extra = axisWidth * ((label.getBBox().width + 2) / barWidth - 1);
+            if (Number.isFinite(extra)) width = Math.max(width, Math.ceil(layoutWidth + extra));
+        }
+        return Math.min(GANTT_MAX_AUTO_LAYOUT_WIDTH, width);
+    } finally {
+        host.replaceChildren();
+    }
+}
+
+let ganttResizeObserver = null;
+const requestedGanttWidths = new WeakMap();
+
+/** 仅观察编辑区内的甘特图，宽度变化时交给现有串行队列重新排版。 */
+function observeGanttWidth(element, width) {
+    if (typeof ResizeObserver !== 'function' || !element.closest('[data-markdown-editor-host]')) return;
+    if (!ganttResizeObserver) {
+        ganttResizeObserver = new ResizeObserver(entries => {
+            for (const { target } of entries) {
+                if (!target.isConnected || !target.classList.contains('mermaid--gantt')) {
+                    ganttResizeObserver.unobserve(target);
+                    requestedGanttWidths.delete(target);
+                } else if (getGanttLayoutWidth(target) !== requestedGanttWidths.get(target)) {
+                    void renderMermaidIn(target);
+                }
+            }
+        });
+    }
+    if (!requestedGanttWidths.has(element)) ganttResizeObserver.observe(element);
+    requestedGanttWidths.set(element, width);
 }
 
 // 调度器独立管理主题缓存和渲染队列；共享配置的 Mermaid 只执行一个绘制任务。
@@ -42,8 +110,8 @@ function stripEmptyDimensionAttrs(svgString) {
 }
 
 /** 把皮肤签名并入缓存键，避免跨皮肤复用带有固定颜色的 SVG。 */
-function getMermaidCacheKey(code, profile) {
-    return `${profile.key}\u0000${code}`;
+function getMermaidCacheKey(code, profile, layoutWidth) {
+    return `${profile.key}\u0000${layoutWidth || ''}\u0000${code}`;
 }
 
 /**
@@ -86,19 +154,27 @@ async function loadMermaid() {
     return mermaidPromise;
 }
 
-/** 按皮肤初始化 Mermaid；同一主题批次只初始化一次。 */
-function configureMermaid(mermaid, profile) {
-    if (configuredThemeKey === profile.key) return;
-    mermaid.initialize(createMermaidConfig(profile));
-    configuredThemeKey = profile.key;
+/** 让 Mermaid 原生排版状态图的 SVG 标签，避免 WebKit 的 HTML 标签尺寸波动。 */
+function configureMermaid(mermaid, profile, code) {
+    // Mermaid 在首次初始化时注册图表类型检测器。
+    if (configuredThemeKey === null) {
+        mermaid.initialize(createMermaidConfig(profile));
+        configuredThemeKey = `${profile.key}:true`;
+    }
+    const htmlLabels = !mermaid.detectType(code).startsWith('stateDiagram');
+    const key = `${profile.key}:${htmlLabels}`;
+    if (configuredThemeKey === key) return;
+    mermaid.initialize(createMermaidConfig(profile, htmlLabels));
+    configuredThemeKey = key;
 }
 
 /**
  * 自动美化流程图：给 subgraph 和节点分配不同配色
  */
 function polishFlowchart(svgElement, profile) {
+    if (!svgElement.getAttribute('aria-roledescription')?.startsWith('flowchart')) return;
     const allNodes = svgElement.querySelectorAll('.node');
-    if (allNodes.length === 0) return; // 不是 flowchart
+    if (allNodes.length === 0) return;
 
     const clusters = svgElement.querySelectorAll('.cluster');
     const palettes = profile.flowchartPalettes;
@@ -117,30 +193,12 @@ function polishFlowchart(svgElement, profile) {
         rect.setAttribute('rx', String(profile.clusterRadius));
         rect.setAttribute('ry', String(profile.clusterRadius));
 
-        // cluster label 样式 + 移到左上角
+        // 只设置分组颜色，标题位置和尺寸使用 Mermaid 原生布局。
         const labelEl = cluster.querySelector('.cluster-label');
         if (labelEl) {
             const labelText = labelEl.querySelector('.nodeLabel');
             if (labelText) {
                 labelText.style.color = palette.label;
-                labelText.style.fontWeight = '600';
-                labelText.style.fontSize = '12px';
-            }
-            // label 的 transform 是绝对坐标，直接改为 rect 左上角
-            const rx = parseFloat(rect.getAttribute('x')) || 0;
-            const ry = parseFloat(rect.getAttribute('y')) || 0;
-            // mermaid 内部有 2x 缩放（label translate 值 ≈ rect 坐标 * 2）
-            const existingT = labelEl.getAttribute('transform') || '';
-            const tm = existingT.match(/translate\(\s*([^,]+),\s*([^)]+)\)/);
-            const rectCenterX = rx + (parseFloat(rect.getAttribute('width')) || 0) / 2;
-            if (tm) {
-                const curTx = parseFloat(tm[1]);
-                const curTy = parseFloat(tm[2]);
-                // 推算缩放因子
-                const scale = curTy > 0 && ry > 0 ? curTy / ry : (curTx / rectCenterX || 1);
-                const newTx = (rx + 12) * scale;
-                const newTy = (ry + 4) * scale;
-                labelEl.setAttribute('transform', `translate(${newTx}, ${newTy})`);
             }
         }
 
@@ -740,7 +798,7 @@ function showMermaidFallback(element, code, error, uniqueId = '') {
             document.getElementById(uniqueId)?.remove();
         }
         element.setAttribute('data-processed', 'true');
-        element.classList.remove('mermaid--clickable');
+        element.classList.remove('mermaid--rendered');
         element.classList.add('mermaid--failed');
         element.innerHTML = '';
         const fallback = document.createElement('pre');
@@ -967,8 +1025,11 @@ function addTooltipsToNodes(svgElement, mermaidCode) {
     svgElement.style.cursor = 'pointer';
 }
 
-/** 挂载独立 SVG 实例并恢复交互，缓存原始 SVG 不会重复累积圆点、裁剪或事件。 */
-function mountMermaidSvg(element, cached, code, profile) {
+/**
+ * 挂载独立 SVG 实例并恢复交互，缓存原始 SVG 不会重复累积圆点、裁剪或事件。
+ * 保留 Mermaid 生成的宽度上限，避免窄图在宽页面里被放大。
+ */
+function mountMermaidSvg(element, cached, code, profile, layoutWidth) {
     viewportObserver.forget(element);
     element.removeAttribute('data-mermaid-deferred');
     const id = allocateMermaidRenderId(element);
@@ -978,38 +1039,64 @@ function mountMermaidSvg(element, cached, code, profile) {
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     svg.style.overflow = 'visible';
     svg.style.display = 'block';
-    svg.style.maxWidth = '100%';
     svg.style.background = 'transparent';
-    stripSvgBackground(svg);
-    polishFlowchart(svg, profile);
-    polishSequence(svg, profile);
-    thinAxisTicks(svg);
-    addTooltipsToNodes(polishXYChart(svg, code, profile) || svg, code);
+    if (!cached.pele && !layoutWidth && !svg.getAttribute('aria-roledescription')?.startsWith('stateDiagram')) {
+        stripSvgBackground(svg);
+        polishFlowchart(svg, profile);
+        polishSequence(svg, profile);
+        thinAxisTicks(svg);
+        addTooltipsToNodes(polishXYChart(svg, code, profile) || svg, code);
+    }
     element.style.minHeight = '';
     element.setAttribute('data-processed', 'true');
     element.setAttribute('data-mermaid-theme', profile.key);
+    element.setAttribute('data-mermaid-layout-width', layoutWidth || '');
     element.classList.remove('mermaid--failed');
-    element.classList.add('mermaid--clickable');
+    element.classList.add('mermaid--rendered');
     cached.height = element.offsetHeight;
 }
 
 /** 缓存命中不加载 Mermaid；异步布局返回后只允许当前源码和主题写回。 */
-async function renderSingleMermaid(element, code, profile, shouldCommit) {
+async function renderSingleMermaid(element, code, profile, layoutWidth, shouldCommit) {
     let renderId = '';
     try {
         if (!shouldCommit()) return;
-        const key = getMermaidCacheKey(code, profile);
+        const key = getMermaidCacheKey(code, profile, layoutWidth);
         let cached = renderScheduler.getCached(key);
+        if (!cached) {
+            try {
+                const { renderPeleMermaid } = await import('virtual:mark2-mermaid-trial');
+                if (!shouldCommit()) return;
+                if (renderPeleMermaid) {
+                    renderId = allocateMermaidRenderId(element);
+                    const svg = await renderPeleMermaid(code, renderId, layoutWidth, profile, document.documentElement);
+                    if (!shouldCommit()) return;
+                    cached = { svg, renderId, pele: true, height: 0 };
+                    renderScheduler.setCached(key, cached);
+                }
+            } catch (error) {
+                console.warn('[MermaidRenderer] Pele 回退到官方渲染器', error);
+            }
+        }
         if (!cached) {
             const mermaid = await loadMermaid();
             if (!shouldCommit()) return;
-            configureMermaid(mermaid, profile);
+            configureMermaid(mermaid, profile, code);
             renderId = allocateMermaidRenderId(element);
-            const { svg } = await mermaid.render(renderId, code, getMermaidRenderHost());
-            cached = { svg: stripEmptyDimensionAttrs(svg), renderId, height: 0 };
+            const host = getMermaidRenderHost(layoutWidth);
+            const first = await mermaid.render(renderId, code, host);
+            let svg = stripEmptyDimensionAttrs(first.svg);
+            const fittingWidth = getGanttWidthForLabels(host, svg, layoutWidth);
+            if (fittingWidth > layoutWidth && shouldCommit()) {
+                renderId = allocateMermaidRenderId(element);
+                const fitted = await mermaid.render(renderId, code, getMermaidRenderHost(fittingWidth));
+                svg = stripEmptyDimensionAttrs(fitted.svg);
+            }
+            if (!shouldCommit()) return;
+            cached = { svg, renderId, height: 0 };
             renderScheduler.setCached(key, cached);
         }
-        if (shouldCommit()) mountMermaidSvg(element, cached, code, profile);
+        if (shouldCommit()) mountMermaidSvg(element, cached, code, profile, layoutWidth);
     } catch (error) {
         if (shouldCommit()) {
             element.style.minHeight = '';
@@ -1041,18 +1128,23 @@ export async function renderMermaidIn(rootElement, { eager = false } = {}) {
         ];
         const tasks = [];
         for (const element of candidates) {
+            const code = getMermaidCodeFromElement(element);
+            if (!code) { element.setAttribute('data-processed', 'true'); continue; }
+            const gantt = isGanttSource(code);
+            element.classList.toggle('mermaid--gantt', gantt);
+            const layoutWidth = gantt ? getGanttLayoutWidth(element) : 0;
+            if (gantt) observeGanttWidth(element, layoutWidth);
             if (element.getAttribute('data-processed') === 'true'
                 && element.getAttribute('data-mermaid-theme') === profile.key
+                && (element.getAttribute('data-mermaid-layout-width') || '') === String(layoutWidth || '')
                 && element.querySelector('svg') && !element.classList.contains('mermaid--failed')) {
                 viewportObserver.forget(element);
                 element.removeAttribute('data-mermaid-deferred');
                 continue;
             }
-            const code = getMermaidCodeFromElement(element);
-            if (!code) { element.setAttribute('data-processed', 'true'); continue; }
             element.setAttribute('data-mermaid-code', encodeMermaidCode(code));
             element.setAttribute('data-processed', 'false');
-            const key = getMermaidCacheKey(code, profile);
+            const key = getMermaidCacheKey(code, profile, layoutWidth);
             const cached = renderScheduler.getCached(key);
             // 首次打开先预留位置；主题切换保留现有 SVG，避免整篇文档闪空或滚动跳动。
             if (!element.querySelector('svg')) element.style.minHeight = `${cached?.height || 160}px`;
@@ -1067,7 +1159,7 @@ export async function renderMermaidIn(rootElement, { eager = false } = {}) {
                 isCurrent: () => element.isConnected && revision === themeRevision
                     && getMermaidCodeFromElement(element) === code,
                 priority: () => mermaidRenderPriority(element),
-                run: shouldCommit => renderSingleMermaid(element, code, profile, shouldCommit),
+                run: shouldCommit => renderSingleMermaid(element, code, profile, layoutWidth, shouldCommit),
             }));
         }
         const results = await Promise.allSettled(tasks);
@@ -1083,7 +1175,7 @@ export async function renderMermaidIn(rootElement, { eager = false } = {}) {
     }
 }
 
-/** 外观变化仅使旧任务失效，保留有界主题缓存；Classic 明暗滤镜不再触发布局重绘。 */
+/** 外观变化使旧任务失效，并优先更新可见图表，保留有界主题缓存。 */
 export function invalidateMermaidTheme() {
     themeRevision += 1;
     if (typeof document === 'undefined') return Promise.resolve();

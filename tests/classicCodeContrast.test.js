@@ -59,3 +59,20 @@ test('Classic 暗色配色完整覆盖主要语法色并保持清晰', async () 
         }
     }
 });
+
+/** 黑白深色界面保持灰阶，鸢尾深色仅让强调色保留明显紫调。 */
+test('Classic 黑白和鸢尾深色的主要背景保持中性', async () => {
+    const css = await readFile(new URL('../styles/color-schemes/classic.css', import.meta.url), 'utf8');
+    const surfaceRoles = ['sidebar', 'content', 'md-paper', 'surface', 'inline-code', 'settings-surface'];
+    for (const [scheme, limit] of [['default', 0], ['violet', 5]]) {
+        const color = role => readPaletteColor(css, scheme, `--classic-palette-${role}`);
+        const roles = scheme === 'default' ? [...surfaceRoles, 'accent', 'link', 'ink', 'muted'] : surfaceRoles;
+        for (const role of roles) {
+            const channels = color(role).slice(1).match(/../g).map(channel => Number.parseInt(channel, 16));
+            assert.ok(Math.max(...channels) - Math.min(...channels) <= limit, `${scheme} ${role}`);
+        }
+        assert.equal(color('content'), color('md-paper'));
+        assert.ok(contrast(color('link'), color('md-paper')) >= 4.5);
+        assert.ok(contrast(color('settings-primary-text'), color('settings-primary')) >= 4.5);
+    }
+});

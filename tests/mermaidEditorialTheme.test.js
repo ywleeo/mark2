@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createMermaidConfig, resolveMermaidThemeProfile } from '../src/config/mermaidThemes.js';
-import { shouldPreserveMermaidSvgColors } from '../src/components/markdown-editor/MermaidExportHandler.js';
 import {
     allocateMermaidRenderId,
     hasInteractiveChartValues,
@@ -31,7 +30,7 @@ function createThemeRoot(
 /** Classic 皮肤继续使用原配色，避免新皮肤影响默认主题。 */
 test('Classic Mermaid 保留原有蓝色主题', () => {
     const profile = resolveMermaidThemeProfile(createThemeRoot('classic', 'dark'));
-    assert.equal(profile.key, 'classic-default');
+    assert.equal(profile.key, 'classic-default-dark');
     assert.equal(profile.editorial, false);
     assert.equal(profile.flowchartPalettes[0].nodeBorder, '#4a90f4');
     assert.equal(profile.themeVariables.primaryColor, '#eef4ff');
@@ -46,10 +45,41 @@ test('Classic Mermaid 跟随皮肤配色变量', () => {
         '--classic-palette-chart-series': '#2f7d5a, #477b96, #94752e, #7b5c88',
     }));
 
-    assert.equal(forest.key, 'classic-forest');
+    assert.equal(forest.key, 'classic-forest-light');
     assert.equal(forest.themeVariables.activationBorderColor, '#2f7d5a');
     assert.equal(forest.flowchartPalettes[0].nodeBg, '#cce9d9');
     assert.match(forest.themeVariables.xyChart.plotColorPalette, /#2f7d5a/);
+});
+
+/** Classic 切换明暗模式时应分别缓存 SVG，并为标签、箭头和任务使用可读配色。 */
+test('Classic Mermaid 按明暗外观区分缓存并生成可读配色', () => {
+    const light = resolveMermaidThemeProfile(createThemeRoot('classic', 'light', 'default', {
+        '--classic-palette-ink': '#24292f',
+        '--classic-palette-md-paper': '#ffffff',
+        '--classic-palette-muted': '#57606a',
+        '--classic-palette-chart-grid': '#e2e8f0',
+        '--classic-palette-chart-theme-secondary': '#f3eeff',
+        '--classic-palette-chart-secondary-border': '#8b6cf6',
+    }));
+    const dark = resolveMermaidThemeProfile(createThemeRoot('classic', 'dark', 'default', {
+        '--classic-palette-ink': '#f0f3f8',
+        '--classic-palette-md-paper': '#151c25',
+    }));
+
+    assert.equal(light.key, 'classic-default-light');
+    assert.notEqual(light.key, dark.key);
+    const { themeVariables } = createMermaidConfig(light);
+    assert.equal(themeVariables.edgeLabelBackground, '#ffffff');
+    assert.equal(themeVariables.labelBackgroundColor, '#ffffff');
+    assert.equal(themeVariables.arrowheadColor, '#57606a');
+    assert.equal(themeVariables.primaryTextColor, '#24292f');
+    assert.equal(themeVariables.signalColor, '#24292f');
+    assert.equal(themeVariables.sequenceNumberColor, '#ffffff');
+    assert.equal(themeVariables.gridColor, '#e2e8f0');
+    assert.equal(themeVariables.activeTaskBkgColor, '#f3eeff');
+    assert.equal(themeVariables.activeTaskBorderColor, '#8b6cf6');
+    assert.equal(dark.themeVariables.textColor, '#24292f');
+    assert.equal(dark.themeVariables.edgeLabelBackground, '#ffffff');
 });
 
 /** Editorial 浅色和深色必须分别使用纸墨配色，不能回退到默认蓝色。 */
@@ -88,11 +118,25 @@ test('Editorial Mermaid 配置覆盖主要图表类型', () => {
     const config = createMermaidConfig(profile);
 
     assert.equal(config.theme, 'base');
-    assert.equal(config.flowchart.htmlLabels, true);
+    assert.equal(config.htmlLabels, true);
+    assert.equal(createMermaidConfig(profile, false).htmlLabels, false);
+    assert.equal(config.gantt.useMaxWidth, false);
+    assert.equal(config.gantt.fontSize, 13);
     assert.equal(config.themeVariables.actorBorder, '#9c4b37');
     assert.equal(config.themeVariables.noteBorderColor, '#a47b43');
     assert.match(config.themeVariables.xyChart.plotColorPalette, /#9c4b37/);
     assert.match(config.themeVariables.fontFamily, /--editor-font-family/);
+});
+
+/** Editorial 深色甘特图使用主题中的任务底色和网格色，避免浅底配浅字。 */
+test('Editorial 甘特图为深浅外观提供完成项和交替分组颜色', () => {
+    const light = resolveMermaidThemeProfile(createThemeRoot('editorial', 'light')).themeVariables;
+    const dark = resolveMermaidThemeProfile(createThemeRoot('editorial', 'dark')).themeVariables;
+
+    assert.equal(light.doneTaskBkgColor, '#e7e2dc');
+    assert.equal(dark.doneTaskBkgColor, '#333733');
+    assert.equal(dark.altSectionBkgColor, '#2c312d');
+    assert.equal(dark.gridColor, '#596158');
 });
 
 /** Editorial 深色 SVG 使用原生深色配色，不能再经过 Classic 的反色滤镜。 */
@@ -112,11 +156,6 @@ test('Editorial Mermaid 绕过 Classic 深色反色滤镜并支持分享导出',
     assert.match(shareBuilder, /data-app-skin="\$\{settings\.skin\}" data-color-scheme="\$\{colorScheme\}" data-theme-appearance/);
 });
 
-/** 只有原生生成明暗配色的 Editorial SVG 才跳过弹窗滤镜。 */
-test('Mermaid 预览按皮肤选择原生配色或 Classic 反色滤镜', () => {
-    assert.equal(shouldPreserveMermaidSvgColors(createThemeRoot('editorial', 'dark')), true);
-    assert.equal(shouldPreserveMermaidSvgColors(createThemeRoot('classic', 'dark')), false);
-});
 
 /** 流程图矩形不是柱形数据，hover 时不应创建图表指示竖线。 */
 test('Mermaid 数值提示只识别含 bar 或 line 数据的图表', () => {
