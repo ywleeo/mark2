@@ -1,5 +1,6 @@
 import { createMermaidConfig, resolveMermaidThemeProfile } from '../config/mermaidThemes.js';
 import { MermaidRenderScheduler, MermaidViewportObserver } from './MermaidRenderScheduler.js';
+import { fitGanttLabels } from './mermaidGanttLabels.js';
 
 let mermaidPromise = null;
 let mermaidInstance = null;
@@ -10,7 +11,6 @@ let themeRevision = 0;
 // 普通图使用稳定宿主宽度。甘特图按正文宽度重新排布，窄栏用横向滚动保留日期与任务字号。
 const MERMAID_RENDER_HOST_WIDTH = 1200;
 const GANTT_MIN_LAYOUT_WIDTH = 480;
-const GANTT_MAX_AUTO_LAYOUT_WIDTH = 2400;
 const GANTT_HEADER = /^gantt[\t ]*(?:%%[^\r\n]*)?(?:\r?\n|$)/i;
 
 // mermaid.render(id, text) 不传第三个参数时，它会把临时渲染 div 直接挂到 document.body 上。
@@ -42,33 +42,6 @@ function getGanttLayoutWidth(element) {
     const { paddingLeft, paddingRight } = window.getComputedStyle(element);
     const availableWidth = element.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
     return Math.max(GANTT_MIN_LAYOUT_WIDTH, Math.floor(availableWidth));
-}
-
-/** 只根据 Mermaid 已绘制的任务尺寸扩展画布，任务条与文字由 Mermaid 重新排版。 */
-function getGanttWidthForLabels(host, renderedSvg, layoutWidth) {
-    if (!layoutWidth || layoutWidth >= GANTT_MAX_AUTO_LAYOUT_WIDTH) return layoutWidth;
-    host.innerHTML = renderedSvg;
-    try {
-        const svg = host.querySelector('svg[aria-roledescription="gantt"]');
-        // 文稿显式指定的画布宽度优先。
-        if (svg?.viewBox.baseVal.width !== layoutWidth) return layoutWidth;
-        const axisWidth = svg.querySelector('.grid .domain')?.getBBox().width || layoutWidth;
-        const bars = new Map(Array.from(svg.querySelectorAll('rect.task[id]'), bar => [bar.id, bar]));
-        const outside = svg.querySelectorAll('text.taskTextOutsideLeft[id], text.taskTextOutsideRight[id]');
-        let width = layoutWidth;
-        for (const label of outside) {
-            if (label.matches('.milestoneText, .vertText')) continue;
-            const bar = bars.get(label.id.replace(/-text$/, ''));
-            const barWidth = bar?.width.baseVal.value;
-            if (!(barWidth > 0)) continue;
-            // 日期轴宽度与任务条等比扩展，预留 2 px 吸收日期坐标的取整误差。
-            const extra = axisWidth * ((label.getBBox().width + 2) / barWidth - 1);
-            if (Number.isFinite(extra)) width = Math.max(width, Math.ceil(layoutWidth + extra));
-        }
-        return Math.min(GANTT_MAX_AUTO_LAYOUT_WIDTH, width);
-    } finally {
-        host.replaceChildren();
-    }
 }
 
 let ganttResizeObserver = null;
@@ -155,16 +128,16 @@ async function loadMermaid() {
 }
 
 /** 让 Mermaid 原生排版状态图的 SVG 标签，避免 WebKit 的 HTML 标签尺寸波动。 */
-function configureMermaid(mermaid, profile, code) {
+function configureMermaid(mermaid, profile, code, ganttBarHeight) {
     // Mermaid 在首次初始化时注册图表类型检测器。
     if (configuredThemeKey === null) {
         mermaid.initialize(createMermaidConfig(profile));
-        configuredThemeKey = `${profile.key}:true`;
+        configuredThemeKey = `${profile.key}:true:`;
     }
     const htmlLabels = !mermaid.detectType(code).startsWith('stateDiagram');
-    const key = `${profile.key}:${htmlLabels}`;
+    const key = `${profile.key}:${htmlLabels}:${ganttBarHeight || ''}`;
     if (configuredThemeKey === key) return;
-    mermaid.initialize(createMermaidConfig(profile, htmlLabels));
+    mermaid.initialize(createMermaidConfig(profile, htmlLabels, ganttBarHeight));
     configuredThemeKey = key;
 }
 
@@ -1069,7 +1042,12 @@ async function renderSingleMermaid(element, code, profile, layoutWidth, shouldCo
                 if (!shouldCommit()) return;
                 if (renderPeleMermaid) {
                     renderId = allocateMermaidRenderId(element);
-                    const svg = await renderPeleMermaid(code, renderId, layoutWidth, profile, document.documentElement);
+                    const root = document.documentElement;
+                    const render = height => renderPeleMermaid(code, renderId, layoutWidth, profile, root, height);
+                    let svg = await render();
+                    if (layoutWidth && shouldCommit()) {
+                        svg = await fitGanttLabels(getMermaidRenderHost(layoutWidth), svg, render, shouldCommit);
+                    }
                     if (!shouldCommit()) return;
                     cached = { svg, renderId, pele: true, height: 0 };
                     renderScheduler.setCached(key, cached);
@@ -1081,16 +1059,16 @@ async function renderSingleMermaid(element, code, profile, layoutWidth, shouldCo
         if (!cached) {
             const mermaid = await loadMermaid();
             if (!shouldCommit()) return;
-            configureMermaid(mermaid, profile, code);
             renderId = allocateMermaidRenderId(element);
             const host = getMermaidRenderHost(layoutWidth);
-            const first = await mermaid.render(renderId, code, host);
-            let svg = stripEmptyDimensionAttrs(first.svg);
-            const fittingWidth = getGanttWidthForLabels(host, svg, layoutWidth);
-            if (fittingWidth > layoutWidth && shouldCommit()) {
-                renderId = allocateMermaidRenderId(element);
-                const fitted = await mermaid.render(renderId, code, getMermaidRenderHost(fittingWidth));
-                svg = stripEmptyDimensionAttrs(fitted.svg);
+            /** 用官方 Mermaid 绘制初始画布或所需的多行任务高度。 */
+            const render = async height => {
+                configureMermaid(mermaid, profile, code, height);
+                return stripEmptyDimensionAttrs((await mermaid.render(renderId, code, host)).svg);
+            };
+            let svg = await render();
+            if (layoutWidth && shouldCommit()) {
+                svg = await fitGanttLabels(host, svg, render, shouldCommit);
             }
             if (!shouldCommit()) return;
             cached = { svg, renderId, height: 0 };

@@ -344,6 +344,66 @@
 .card-preview-card__content ul,
 .card-preview-card__content ol { margin: 0.1em 0; padding-left: 1.6em; }
 .card-preview-card__content li { margin: 0.08em 0; }
+
+/* 表格沿用卡片文字色，表头和网格在浅色与深色模板中均可辨认。 */
+.card-preview-card__content table {
+    width: 100%;
+    margin: 0.45em 0;
+    border-collapse: collapse;
+}
+
+.card-preview-card__content :is(th, td) {
+    padding: 0.28em 0.42em;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.card-preview-card__content th {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.card-preview-card__content th:not([align]) {
+    text-align: start;
+}
+
+/* 任务文字可以换行，但续行与第一行文字对齐，标记留在第一行。 */
+.card-preview-card__content ul:has(> .card-task):not(:has(> li:not(.card-task))) {
+    padding-inline-start: 0;
+}
+
+.card-preview-card__content .card-task {
+    display: grid;
+    grid-template-columns: 1em minmax(0, 1fr);
+    align-items: start;
+    column-gap: 0.48em;
+    list-style: none;
+}
+
+.card-preview-card__content .card-task__marker {
+    display: grid;
+    place-items: center;
+    width: 0.9em;
+    height: 0.9em;
+    margin-top: 0.34em;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 0.2em;
+    line-height: 1;
+}
+
+.card-preview-card__content .card-task[data-checked='false'] .card-task__marker {
+    opacity: 0.64;
+}
+
+.card-preview-card__content .card-math-block .katex-display {
+    margin: 0.45em 0;
+}
+
+.card-preview-card__content .card-math-block .katex-display > .katex {
+    white-space: normal;
+}
+
 .card-preview-card__content hr {
     border: none;
     height: 1px;
