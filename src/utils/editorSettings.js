@@ -9,6 +9,7 @@ import {
     resolveWorkspaceProfile,
 } from '../config/appSkins.js';
 import { setWritingModeState } from '../modules/writing-modes/writingModeState.js';
+import { isMac } from './platform.js';
 
 const store = createStore('editor');
 store.migrateFrom('mark2:editorSettings', 'settings');
@@ -242,8 +243,9 @@ export function applyEditorSettings(settings) {
     }));
     root.style.setProperty('color-scheme', resolvedAppearance);
 
-    // 同步原生窗口主题（影响 Windows 原生菜单栏颜色）
-    const nativeTheme = appearancePreference === 'system' ? null : resolvedAppearance;
+    // macOS 的 setTheme 作用于整个应用，传 null 让原生文件面板跟随系统。
+    // Windows 仍需同步原生窗口主题来更新菜单栏颜色。
+    const nativeTheme = isMac || appearancePreference === 'system' ? null : resolvedAppearance;
     getCurrentWindow().setTheme(nativeTheme).catch(() => {});
 
     loadTheme(resolveMarkdownTheme(prefs.skin, prefs.theme));
