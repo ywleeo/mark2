@@ -121,7 +121,23 @@ jobs:
             artifacts/arm64/Mark2_arm64.app.tar.gz
             artifacts/arm64/Mark2_arm64.app.tar.gz.sig
 
+      - name: Check macOS website update compatibility
+        id: website
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The legacy endpoint shares one version across architectures. Publishing
+          # an arm64-only update would also advertise it to existing Intel clients.
+          if curl -fsSL --max-time 20 'https://mark2app.com/api/app/version?platform=mac' |
+            jq -e '(.version | type == "string") and (.platforms | type == "object" and (has("darwin-x86_64") | not))' >/dev/null; then
+            echo 'sync=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'sync=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Skipping macOS website updates because the public feed could not be verified as Apple Silicon only. GitHub Release assets are already uploaded.'
+          fi
+
       - name: Sync DMG to R2
+        if: steps.website.outputs.sync == 'true'
         shell: bash
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -156,6 +172,7 @@ jobs:
           fi
 
       - name: Read signature and update macOS version
+        if: steps.website.outputs.sync == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -185,6 +202,7 @@ jobs:
             -d "$PAYLOAD"
 
       - name: Purge Cloudflare Cache for latest
+        if: steps.website.outputs.sync == 'true'
         shell: bash
         run: |
           curl -X POST "https://api.cloudflare.com/client/v4/zones/${{ secrets.CLOUDFLARE_ZONE_ID }}/purge_cache" \
