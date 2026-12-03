@@ -27,7 +27,7 @@ function applyPeleTheme(svg, root, editorial) {
 }
 
 /** 使用 Pele 的尺寸和布局参数；甘特图采用较宽的可滚动画布。 */
-export async function renderPeleMermaid(code, idPrefix, layoutWidth, profile, root) {
+export async function renderPeleMermaid(code, idPrefix, layoutWidth, profile, root, ganttBarHeight) {
     const width = Math.max(GANTT_DEFAULT_WIDTH, layoutWidth);
     const styles = root.ownerDocument.defaultView.getComputedStyle(root);
     const fontFamily = styles.getPropertyValue('--editor-font-family').trim()
@@ -38,7 +38,10 @@ export async function renderPeleMermaid(code, idPrefix, layoutWidth, profile, ro
         responsive: false,
         imageSchemes: [],
         fontFamily,
-        ...(layoutWidth ? { maxWidth: width, config: { gantt: { useWidth: width } } } : {}),
+        ...(layoutWidth ? {
+            maxWidth: width,
+            config: { gantt: { useWidth: width, ...(ganttBarHeight ? { barHeight: ganttBarHeight } : {}) } },
+        } : {}),
     });
     const document = new DOMParser().parseFromString(result.svg, 'image/svg+xml');
     const svg = document.documentElement;

@@ -359,9 +359,10 @@ export function resolveMermaidThemeProfile(root = null) {
  * 构造 Mermaid 初始化配置，使所有图表类型共享同一套皮肤变量。
  * @param {object} profile - resolveMermaidThemeProfile 的返回值。
  * @param {boolean} htmlLabels - 状态图默认使用 Mermaid 原生 SVG 标签。
+ * @param {number} [ganttBarHeight] - 甘特图折行所需的任务条高度。
  * @returns {object} Mermaid 初始化参数。
  */
-export function createMermaidConfig(profile, htmlLabels = true) {
+export function createMermaidConfig(profile, htmlLabels = true, ganttBarHeight) {
     return {
         startOnLoad: false,
         securityLevel: 'strict',
@@ -380,6 +381,7 @@ export function createMermaidConfig(profile, htmlLabels = true) {
             useMaxWidth: false,
             fontSize: 13,
             sectionFontSize: 13,
+            ...(ganttBarHeight ? { barHeight: ganttBarHeight } : {}),
         },
         sequence: {
             width: 120,

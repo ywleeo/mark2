@@ -7,6 +7,7 @@ import { pickPaths } from '../../api/filesystem.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { CARD_TEMPLATES } from './cardTemplates.js';
 import { renderCardToDataUrl } from './cardExportPipeline.js';
+import { prepareCardHtml } from './cardContent.js';
 import { t } from '../../i18n/index.js';
 import { cardExportIcons } from '../../icons/uiIcons.js';
 
@@ -176,8 +177,7 @@ export class CardExportFlow {
         root.appendChild(label);
 
         const textEl = cardEl.querySelector('.card-preview-card__content');
-        // code mode: preserve syntax highlighting classes; 其他模板做轻度清理
-        textEl.innerHTML = tpl.codeMode ? html : this._sanitizeRawForCard(html);
+        textEl.innerHTML = html;
         // Expand cards use a uniform font size (controlled by header A-/A+); no per-card auto-scaling
         const fontSize = this._expandFontSize ?? tpl.baseFontSize ?? 13.5;
         textEl.style.fontSize = `${fontSize}px`;
@@ -223,6 +223,7 @@ export class CardExportFlow {
 
         if (this._expandMode) this._exitExpandMode();
 
+        const cardHtml = html ? prepareCardHtml(html) : '';
         this.items.forEach(item => {
             item.state = 'idle';
             item.root.classList.remove('is-active', 'is-done', 'is-selected', 'has-overflow');
@@ -230,7 +231,7 @@ export class CardExportFlow {
             item.textEl.style.fontSize = '';
             item.textEl.style.fontWeight = '';
             if (html) {
-                item.textEl.innerHTML = this._sanitizeRaw(html);
+                item.textEl.innerHTML = cardHtml;
             } else {
                 item.textEl.textContent = text;
             }
@@ -387,8 +388,9 @@ export class CardExportFlow {
 
     _rawSplit(tpl, fontSize = null) {
         const maxH = tpl.contentMaxHeight;
-        const baseHtml = this._sanitizeRaw(this._selectedHtml);
-        if (!maxH) return [baseHtml || this._selectedText];
+        // 测量和最终预览使用同一份 HTML，避免清理后再改变表格与任务项高度。
+        const baseHtml = prepareCardHtml(this._selectedHtml, { compact: !tpl.codeMode });
+        if (!maxH) return [baseHtml || this._escapeHtml(this._selectedText)];
 
         const div = document.createElement('div');
         div.innerHTML = baseHtml || '';
@@ -412,6 +414,7 @@ export class CardExportFlow {
                 lis.forEach((li, i) => {
                     items.push({
                         kind: 'li',
+                        list: node,
                         listTag: tag,
                         start: baseStart != null ? baseStart + i : null,
                         html: li.outerHTML,
@@ -430,7 +433,7 @@ export class CardExportFlow {
                 const it = arr[i];
                 if (it.kind === 'li') {
                     let j = i + 1;
-                    while (j < arr.length && arr[j].kind === 'li' && arr[j].listTag === it.listTag) j++;
+                    while (j < arr.length && arr[j].list === it.list) j++;
                     const inner = arr.slice(i, j).map(g => g.html).join('');
                     const startAttr = it.listTag === 'ol' && it.start != null && it.start !== 1
                         ? ` start="${it.start}"` : '';
@@ -513,45 +516,7 @@ export class CardExportFlow {
         if (current.length) pages.push(itemsToHtml(current));
 
         document.body.removeChild(measureCard);
-        return pages.length ? pages : [baseHtml || this._selectedText];
-    }
-
-    // ── Sanitization ──────────────────────────────────────────
-
-    _sanitizeRaw(html) {
-        const div = document.createElement('div');
-        div.innerHTML = html;
-        div.querySelectorAll('script,style').forEach(el => el.remove());
-        div.querySelectorAll('*').forEach(el => {
-            [...el.attributes].forEach(attr => {
-                if (attr.name.startsWith('on') || attr.name === 'style') el.removeAttribute(attr.name);
-            });
-        });
-        return div.innerHTML;
-    }
-
-    _sanitizeRawForCard(html) {
-        if (!html) return '';
-        const div = document.createElement('div');
-        div.innerHTML = html;
-        div.querySelectorAll('script, style, img, video, audio, iframe').forEach(el => el.remove());
-        const kept = new Set(['p', 'br', 'hr', 'strong', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-            'blockquote', 'ul', 'ol', 'li', 'code', 'pre']);
-        const walk = (node) => {
-            for (const child of [...node.childNodes]) {
-                if (child.nodeType !== Node.ELEMENT_NODE) continue;
-                const tag = child.tagName.toLowerCase();
-                if (kept.has(tag)) {
-                    while (child.attributes.length) child.removeAttribute(child.attributes[0].name);
-                    walk(child);
-                } else {
-                    while (child.firstChild) child.parentNode.insertBefore(child.firstChild, child);
-                    child.remove();
-                }
-            }
-        };
-        walk(div);
-        return div.innerHTML;
+        return pages.length ? pages : [baseHtml || this._escapeHtml(this._selectedText)];
     }
 
     // ── Layout helpers ────────────────────────────────────────
