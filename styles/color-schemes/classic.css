@@ -3,7 +3,7 @@
  * Classic 的布局、密度与交互继续由公共样式负责，避免配色反向侵入结构规则。
  */
 
-/* 黑白方案只为默认 Markdown 主题提供原始颜色；应用外壳继续使用升级前的公共默认值。 */
+/* 黑白浅色保留默认 Markdown 颜色和公共外壳配色。 */
 :root[data-app-skin='classic'][data-theme-appearance='light']:not([data-color-scheme]),
 :root[data-app-skin='classic'][data-color-scheme='default'][data-theme-appearance='light'] {
     --classic-palette-sidebar: #f7f7f8;
@@ -58,38 +58,40 @@
     --classic-palette-chart-series: #5b8ff9, #5ad8a6, #f6bd16, #e86452, #6dc8ec, #945fb9, #ff9845, #1e9493, #ff99c3;
 }
 
+/* 黑白深色的正文、控件和强调色均使用灰阶，代码与图表保留可区分的数据色。 */
+:root[data-app-skin='classic'][data-theme-appearance='dark']:not([data-color-scheme]),
 :root[data-app-skin='classic'][data-color-scheme='default'][data-theme-appearance='dark'] {
-    --classic-palette-sidebar: #18191a;
+    --classic-palette-sidebar: #1b1b1b;
     --classic-palette-content: #151515;
-    --classic-palette-md-paper: #151c25;
-    --classic-palette-ink: #f0f3f8;
-    --classic-palette-muted: #b5bdc9;
-    --classic-palette-rule: #333d4f;
-    --classic-palette-heading-rule: #2f3847;
-    --classic-palette-checkbox-border: #404a59;
-    --classic-palette-surface: #222a38;
-    --classic-palette-inline-code: #1f2632;
-    --classic-palette-accent: #4cc9ff;
-    --classic-palette-accent-hover: #8cc5ff;
-    --classic-palette-link: #58a6ff;
-    --classic-palette-accent-soft: rgba(76, 201, 255, 0.16);
-    --classic-palette-accent-faint: rgba(76, 201, 255, 0.075);
-    --classic-palette-blockquote-border: #3f5166;
-    --classic-palette-hr: #2c3542;
-    --classic-palette-checkbox-checked: #2ea0437f;
-    --classic-palette-checkmark: #f6f8fa;
-    --classic-palette-syntax-bg: #1e2633;
-    --classic-palette-syntax-ink: #eff4fc;
-    --classic-palette-syntax-comment: #a5afbe;
+    --classic-palette-md-paper: #151515;
+    --classic-palette-ink: #ebebeb;
+    --classic-palette-muted: #b5b5b5;
+    --classic-palette-rule: #383838;
+    --classic-palette-heading-rule: #343434;
+    --classic-palette-checkbox-border: #666666;
+    --classic-palette-surface: #262626;
+    --classic-palette-inline-code: #222222;
+    --classic-palette-accent: #bdbdbd;
+    --classic-palette-accent-hover: #dfdfdf;
+    --classic-palette-link: #d6d6d6;
+    --classic-palette-accent-soft: rgba(255, 255, 255, 0.11);
+    --classic-palette-accent-faint: rgba(255, 255, 255, 0.06);
+    --classic-palette-blockquote-border: #565656;
+    --classic-palette-hr: #333333;
+    --classic-palette-checkbox-checked: #bdbdbd;
+    --classic-palette-checkmark: #ebebeb;
+    --classic-palette-syntax-bg: #202020;
+    --classic-palette-syntax-ink: #ebebeb;
+    --classic-palette-syntax-comment: #ababab;
     --classic-palette-syntax-keyword: #ff9b8c;
     --classic-palette-syntax-value: #8cc5ff;
     --classic-palette-syntax-string: #b8e4ff;
     --classic-palette-syntax-title: #e1c8ff;
     --classic-palette-syntax-deletion: #ffc0b9;
-    --classic-palette-settings-surface: #1c1c1e;
+    --classic-palette-settings-surface: #1f1f1f;
     --classic-palette-settings-primary: #e5e5e5;
     --classic-palette-settings-primary-hover: #ffffff;
-    --classic-palette-settings-primary-text: #1c1c1e;
+    --classic-palette-settings-primary-text: #1f1f1f;
     --classic-palette-chart-theme-primary: #eef4ff;
     --classic-palette-chart-theme-secondary: #f3eeff;
     --classic-palette-chart-theme-tertiary: #edf8f0;
@@ -107,8 +109,9 @@
     --classic-palette-chart-neutral-soft-border: #4ade80;
     --classic-palette-chart-note: #fffbeb;
     --classic-palette-chart-note-border: #e2d5a0;
-    --classic-palette-chart-grid: #e2e8f0;
+    --classic-palette-chart-grid: #dedede;
     --classic-palette-chart-series: #5b8ff9, #5ad8a6, #f6bd16, #e86452, #6dc8ec, #945fb9, #ff9845, #1e9493, #ff99c3;
+    --markdown-link-decoration: underline;
 }
 
 /*
@@ -273,59 +276,61 @@
     --classic-palette-chart-series: #7656a8, #4d7399, #4f7f5d, #9a7a35, #9270bd, #6388ad, #6c946f, #ad8c4b, #80748d;
 }
 
+/* 鸢尾深色以炭灰区分正文、侧栏和控件，淡紫用于链接和交互状态。 */
 :root[data-app-skin='classic'][data-color-scheme='violet'][data-theme-appearance='dark'] {
-    --classic-palette-sidebar: #1e1a23;
-    --classic-palette-content: #18151c;
-    --classic-palette-md-paper: #18151c;
-    --classic-palette-ink: #f3eff7;
-    --classic-palette-muted: #c2b7cc;
-    --classic-palette-rule: #44384f;
-    --classic-palette-surface: #292231;
-    --classic-palette-inline-code: #251f2d;
-    --classic-palette-accent: #b59add;
-    --classic-palette-accent-hover: #c8afe9;
-    --classic-palette-link: #c1a5e8;
-    --classic-palette-accent-soft: rgba(181, 154, 221, 0.17);
-    --classic-palette-accent-faint: rgba(181, 154, 221, 0.08);
-    --classic-palette-blockquote-border: #604d70;
-    --classic-palette-hr: #392f43;
-    --classic-palette-checkbox-checked: rgba(181, 154, 221, 0.62);
-    --classic-palette-checkmark: #f3eff7;
-    --classic-palette-syntax-bg: #241e2b;
-    --classic-palette-syntax-ink: #f1edf5;
-    --classic-palette-syntax-comment: #b7adbf;
+    --classic-palette-sidebar: #1e1f22;
+    --classic-palette-content: #17181b;
+    --classic-palette-md-paper: #17181b;
+    --classic-palette-ink: #eae9eb;
+    --classic-palette-muted: #b8b7be;
+    --classic-palette-rule: #3b3c42;
+    --classic-palette-surface: #27282c;
+    --classic-palette-inline-code: #222327;
+    --classic-palette-accent: #b29bc9;
+    --classic-palette-accent-hover: #c6b0dc;
+    --classic-palette-link: #c4add9;
+    --classic-palette-accent-soft: rgba(178, 155, 201, 0.14);
+    --classic-palette-accent-faint: rgba(178, 155, 201, 0.055);
+    --classic-palette-blockquote-border: #6b6077;
+    --classic-palette-hr: #33343a;
+    --classic-palette-checkbox-checked: #b29bc9;
+    --classic-palette-checkmark: #eae9eb;
+    --classic-palette-syntax-bg: #222327;
+    --classic-palette-syntax-ink: #eae9eb;
+    --classic-palette-syntax-comment: #a8a7ae;
     --classic-palette-syntax-keyword: #f49abb;
     --classic-palette-syntax-value: #9ac8ed;
     --classic-palette-syntax-string: #b9d994;
-    --classic-palette-syntax-title: #d6b8f2;
+    --classic-palette-syntax-title: #cbb6db;
     --classic-palette-syntax-deletion: #ffadb9;
-    --classic-palette-settings-surface: #201b25;
-    --classic-palette-settings-primary: #b59add;
-    --classic-palette-settings-primary-hover: #c8afe9;
-    --classic-palette-settings-primary-text: #201728;
-    --classic-palette-chart-theme-primary: #f1ebf8;
+    --classic-palette-settings-surface: #202125;
+    --classic-palette-settings-primary: #b29bc9;
+    --classic-palette-settings-primary-hover: #c6b0dc;
+    --classic-palette-settings-primary-text: #201d25;
+    --classic-palette-chart-theme-primary: #eeeef1;
     --classic-palette-chart-theme-secondary: #edf3f8;
     --classic-palette-chart-theme-tertiary: #edf6ed;
-    --classic-palette-chart-primary: #e2d7f2;
-    --classic-palette-chart-primary-border: #7656a8;
-    --classic-palette-chart-primary-soft-border: #9b83bc;
+    --classic-palette-chart-primary: #e7e7ec;
+    --classic-palette-chart-primary-border: #77638e;
+    --classic-palette-chart-primary-soft-border: #9c91aa;
     --classic-palette-chart-secondary: #d8e4f2;
     --classic-palette-chart-secondary-border: #4d7399;
     --classic-palette-chart-secondary-soft-border: #829fba;
     --classic-palette-chart-tertiary: #dcebdc;
     --classic-palette-chart-tertiary-border: #4f7f5d;
     --classic-palette-chart-tertiary-soft-border: #82a88c;
-    --classic-palette-chart-neutral: #e8e4ec;
-    --classic-palette-chart-neutral-border: #716a79;
-    --classic-palette-chart-neutral-soft-border: #9c96a2;
+    --classic-palette-chart-neutral: #e7e7e9;
+    --classic-palette-chart-neutral-border: #71717a;
+    --classic-palette-chart-neutral-soft-border: #9b9ba4;
     --classic-palette-chart-note: #f2e7c9;
     --classic-palette-chart-note-border: #9a7a35;
-    --classic-palette-chart-grid: #d8d0e1;
+    --classic-palette-chart-grid: #d7d7dc;
     --classic-palette-chart-series: #7656a8, #4d7399, #4f7f5d, #9a7a35, #9270bd, #6388ad, #6c946f, #ad8c4b, #80748d;
 }
 
 /* 将 Classic 配色语义映射到全局组件变量，组件无需认识具体方案名称。 */
-:root[data-app-skin='classic']:is([data-color-scheme='forest'], [data-color-scheme='violet']) {
+:root[data-app-skin='classic']:is([data-color-scheme='forest'], [data-color-scheme='violet']),
+:root[data-app-skin='classic'][data-theme-appearance='dark']:is([data-color-scheme='default'], :not([data-color-scheme])) {
     --scrollbar-thumb-color: color-mix(in srgb, var(--classic-palette-muted) 62%, transparent);
     --scrollbar-thumb-hover-color: color-mix(in srgb, var(--classic-palette-muted) 82%, transparent);
     --sidebar-bg: var(--classic-palette-sidebar);

@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite';
+import { fileURLToPath } from 'node:url';
 
 // 渠道由构建入口传递，避免未知值意外退回功能更宽的发行版。
 const distribution = process.env.MARK2_DISTRIBUTION || 'github';
 if (!['github', 'mas'].includes(distribution)) throw new Error('无效的 MARK2_DISTRIBUTION');
 const privacyPolicyUrl = process.env.MARK2_PRIVACY_POLICY_URL || '';
+const enablePele = process.env.VITE_MARK2_PELE !== '0';
+const trialRendererId = 'virtual:mark2-mermaid-trial';
 if (privacyPolicyUrl && new URL(privacyPolicyUrl).protocol !== 'https:') throw new Error('隐私政策必须使用 HTTPS');
 
 export default defineConfig({
@@ -12,6 +15,19 @@ export default defineConfig({
     __MARK2_PRIVACY_POLICY_URL__: JSON.stringify(privacyPolicyUrl),
   },
   plugins: [{
+    name: 'mark2-mermaid-trial',
+    /** 默认加载 Pele，必要时可在构建阶段只使用官方 Mermaid。 */
+    resolveId(id) {
+      if (id !== trialRendererId) return null;
+      return enablePele
+        ? fileURLToPath(new URL('./src/utils/peleMermaidRenderer.js', import.meta.url))
+        : `\0${trialRendererId}`;
+    },
+    /** 关闭试用时，用空导出保留现有 Mermaid 渲染路径。 */
+    load(id) {
+      return id === `\0${trialRendererId}` ? 'export const renderPeleMermaid = null;' : null;
+    },
+  }, {
     name: 'mark2-distribution-proof',
     /** 构建后检查真实模块图，禁止 MAS 产物夹带站外更新实现。 */
     generateBundle(_options, bundle) {

@@ -878,19 +878,49 @@
     display: none;
 }
 
-.tiptap-editor .mermaid--clickable svg {
-    cursor: zoom-in;
+/* 留白放在图表容器上，避免从小图的 SVG 宽度里扣掉。 */
+.tiptap-editor .mermaid.mermaid--rendered,
+.tiptap-editor .mermaid.mermaid--gantt {
+    padding: 16px 24px 32px 32px;
 }
 
 .tiptap-editor .mermaid svg {
     display: block;
-    width: 100%;
+    max-width: 100%;
     height: auto;
+    margin-inline: auto;
     overflow: visible;
-    padding: 16px 24px 32px 32px;
     box-sizing: border-box;
     background: transparent;
     transition: filter 0.15s ease;
+}
+
+/* 甘特图达到最小排布宽度后横向滚动，保留实际字号。 */
+.tiptap-editor .mermaid.mermaid--gantt {
+    overflow-x: auto;
+}
+
+/* 和正文滚动条一样保持细轨道，避免 WebKit 恢复系统滚动槽。 */
+.tiptap-editor .mermaid--gantt::-webkit-scrollbar {
+    height: var(--scrollbar-size, 6px);
+    -webkit-appearance: none;
+}
+
+.tiptap-editor .mermaid--gantt::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.tiptap-editor .mermaid--gantt::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb-color, rgba(92, 92, 92, 0.68));
+    border-radius: 3px;
+}
+
+.tiptap-editor .mermaid--gantt::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover-color, rgba(82, 82, 82, 0.64));
+}
+
+.tiptap-editor .mermaid--gantt svg {
+    max-width: none;
 }
 
 /* video fence (```video) 渲染：占满段落宽度的等比视频块，无圆角阴影，跟图片视觉对齐 */
@@ -929,7 +959,7 @@
     font-size: 14px;
 }
 
-:root[data-theme-appearance='dark']:not([data-app-skin='editorial']) .tiptap-editor .mermaid svg {
+:root[data-theme-appearance='dark']:not([data-app-skin='editorial']) .tiptap-editor .mermaid svg:not(.pele) {
     filter: invert(0.88) hue-rotate(180deg);
 }
 
@@ -943,7 +973,8 @@
 }
 
 /* mermaid 图内部微调 */
-.tiptap-editor .mermaid svg text {
+/* 甘特图和状态机使用 Mermaid 排版时的字号及字体，挂载后不覆盖。 */
+.tiptap-editor .mermaid svg:not(.pele, [aria-roledescription='gantt'], [aria-roledescription^='stateDiagram']) text {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
     font-size: 13px;
     -webkit-font-smoothing: antialiased;
@@ -1288,7 +1319,7 @@
 
 /* 链接 */
 .tiptap-editor a {
-    text-decoration: none;
+    text-decoration: var(--markdown-link-decoration, none);
     cursor: text;
 }
 

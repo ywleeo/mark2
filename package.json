@@ -79,6 +79,7 @@
     "mermaid": "^11.12.1",
     "modern-screenshot": "^4.7.0",
     "pdfjs-dist": "^4.6.82",
+    "pele": "1.13.0",
     "prettier": "^3.8.1",
     "prosemirror-markdown": "^1.13.2",
     "turndown": "^7.2.1",

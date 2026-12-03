@@ -89,10 +89,8 @@ function readChartSeries(root, variableName, fallback) {
 }
 
 /** 根据 Classic 配色变量构造流程图分组颜色。 */
-function createClassicFlowchartPalettes(root) {
+function createClassicFlowchartPalettes(root, themeVariables) {
     const fallback = CLASSIC_FLOWCHART_PALETTES;
-    const paper = readPaletteVariable(root, '--classic-palette-md-paper', '#ffffff');
-    const ink = readPaletteVariable(root, '--classic-palette-ink', '#2c3e50');
     const series = readChartSeries(
         root,
         '--classic-palette-chart-series',
@@ -101,22 +99,24 @@ function createClassicFlowchartPalettes(root) {
     const roles = ['primary', 'secondary', 'tertiary', 'neutral'];
 
     return roles.map((role, index) => ({
-        bg: paper,
+        bg: themeVariables.edgeLabelBackground,
         border: readPaletteVariable(root, `--classic-palette-chart-${role}-soft-border`, fallback[index].border),
         nodeBg: readPaletteVariable(root, `--classic-palette-chart-${role}`, fallback[index].nodeBg),
         nodeBorder: readPaletteVariable(root, `--classic-palette-chart-${role}-border`, fallback[index].nodeBorder),
-        text: ink,
+        text: themeVariables.textColor,
         label: series[index] || fallback[index].label,
     }));
 }
 
 /** 根据 Classic 配色语义变量生成完整 Mermaid 主题。 */
-function createClassicThemeVariables(root) {
+function createClassicThemeVariables(root, appearance) {
     const read = (name, fallback) => readPaletteVariable(root, name, fallback);
-    const ink = read('--classic-palette-ink', '#2c3e50');
-    const muted = read('--classic-palette-muted', '#64748b');
-    const paper = read('--classic-palette-md-paper', '#ffffff');
-    const surface = read('--classic-palette-surface', '#f8fafc');
+    const dark = appearance === 'dark';
+    // Classic 深色 SVG 由 CSS 反色，底色和文字需要先以浅底深字生成。
+    const ink = dark ? '#24292f' : read('--classic-palette-ink', '#2c3e50');
+    const muted = dark ? '#57606a' : read('--classic-palette-muted', '#64748b');
+    const paper = dark ? '#ffffff' : read('--classic-palette-md-paper', '#ffffff');
+    const surface = dark ? '#f6f8fa' : read('--classic-palette-surface', '#f8fafc');
     const accent = read('--classic-palette-accent', '#5b8ff9');
     const primary = read('--classic-palette-chart-theme-primary', '#eef4ff');
     const primaryBorder = read('--classic-palette-chart-primary-border', '#4a90f4');
@@ -145,7 +145,10 @@ function createClassicThemeVariables(root) {
         tertiaryTextColor: ink,
         tertiaryBorderColor: tertiaryBorder,
         lineColor: muted,
+        arrowheadColor: muted,
         textColor: ink,
+        signalColor: ink,
+        sequenceNumberColor: paper,
         noteBkgColor: note,
         noteTextColor: ink,
         noteBorderColor: noteBorder,
@@ -153,6 +156,10 @@ function createClassicThemeVariables(root) {
         clusterBorder: grid,
         activationBorderColor: accent,
         edgeLabelBackground: paper,
+        labelBackgroundColor: paper,
+        gridColor: grid,
+        activeTaskBorderColor: secondaryBorder,
+        activeTaskBkgColor: secondary,
         pie1: series[0], pie2: series[1], pie3: series[2],
         pie4: series[3], pie5: series[4], pie6: series[5],
         pie7: series[6], pie8: series[7], pie9: series[8],
@@ -209,6 +216,7 @@ function createEditorialThemeVariables(appearance, root = null) {
     const tertiary = read('--editorial-palette-chart-tertiary', dark ? '#3b362b' : '#eee3cc');
     const tertiaryBorder = read('--editorial-palette-chart-tertiary-border', dark ? '#c3a36e' : '#9a7440');
     const neutralBorder = read('--editorial-palette-chart-neutral-soft-border', dark ? '#777b75' : '#9a9690');
+    const neutral = read('--editorial-palette-chart-neutral', dark ? '#333733' : '#e7e2dc');
     const note = read('--editorial-palette-chart-note', dark ? '#3d3627' : '#f0e2c3');
     const noteBorder = read('--editorial-palette-chart-note-border', dark ? '#c3a36e' : '#a47b43');
     const grid = read('--editorial-palette-chart-grid', dark ? '#596158' : '#cfc5b7');
@@ -255,17 +263,22 @@ function createEditorialThemeVariables(appearance, root = null) {
         noteBkgColor: note,
         noteTextColor: ink,
         noteBorderColor: noteBorder,
-        stateBkg: surface,
+        stateBkg: primary,
         stateBorder: accent,
+        stateLabelColor: ink,
+        specialStateColor: accent,
         classText: ink,
         altBackground: alt,
         sectionBkgColor: section,
         sectionBkgColor2: paper,
+        altSectionBkgColor: alt,
         taskBkgColor: primary,
         taskBorderColor: accent,
         taskTextColor: ink,
         activeTaskBkgColor: secondary,
         activeTaskBorderColor: secondaryBorder,
+        doneTaskBkgColor: neutral,
+        doneTaskBorderColor: neutralBorder,
         gridColor: grid,
         todayLineColor: accent,
         git0: series[0], git1: series[1], git2: series[2], git3: series[3],
@@ -299,12 +312,12 @@ export function resolveMermaidThemeProfile(root = null) {
     const appearance = root?.dataset?.themeAppearance === 'dark' ? 'dark' : 'light';
     if (appSkin !== 'editorial') {
         const colorScheme = root?.dataset?.colorScheme || 'default';
-        const themeVariables = createClassicThemeVariables(root);
+        const themeVariables = createClassicThemeVariables(root, appearance);
         return {
-            key: `classic-${colorScheme}`,
+            key: `classic-${colorScheme}-${appearance}`,
             editorial: false,
             themeVariables,
-            flowchartPalettes: createClassicFlowchartPalettes(root),
+            flowchartPalettes: createClassicFlowchartPalettes(root, themeVariables),
             lineColor: themeVariables.lineColor,
             textColor: themeVariables.textColor,
             pointFill: themeVariables.edgeLabelBackground,
@@ -345,20 +358,28 @@ export function resolveMermaidThemeProfile(root = null) {
 /**
  * 构造 Mermaid 初始化配置，使所有图表类型共享同一套皮肤变量。
  * @param {object} profile - resolveMermaidThemeProfile 的返回值。
+ * @param {boolean} htmlLabels - 状态图默认使用 Mermaid 原生 SVG 标签。
  * @returns {object} Mermaid 初始化参数。
  */
-export function createMermaidConfig(profile) {
+export function createMermaidConfig(profile, htmlLabels = true) {
     return {
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
+        htmlLabels,
         themeVariables: profile.themeVariables,
+        // 日期线自带 currentColor；用 Mermaid 的样式入口让它继承主题网格色。
+        themeCSS: "&[aria-roledescription='gantt'] .grid .tick line { stroke: inherit; }",
         flowchart: {
             curve: 'basis',
             padding: 16,
             nodeSpacing: 40,
             rankSpacing: 50,
-            htmlLabels: true,
+        },
+        gantt: {
+            useMaxWidth: false,
+            fontSize: 13,
+            sectionFontSize: 13,
         },
         sequence: {
             width: 120,
