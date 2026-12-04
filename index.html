@@ -3,225 +3,264 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mark2 — 专注写作与阅读的 Markdown 桌面应用 | Tauri & AI</title>
-<meta name="description" content="Mark2 是一个小、快、简单、真正适合写作的 Markdown 桌面应用。基于 Tauri，安装包不到 30 MB。两种界面模式、两种写作模式，支持 Markdown 编辑、PDF 阅读、代码查看、公式与 Mermaid 图表、AI 辅助写作和一键卡片导出，本地文件、离线可用。">
-<meta name="keywords" content="Mark2, Markdown, Markdown 编辑器, Markdown 应用, Tauri, 桌面应用, 写作, 专注模式, 打字机模式, 笔记, 本地优先, PDF 阅读, 代码查看, Mermaid, KaTeX, AI 写作, 卡片导出, 离线, macOS, Windows">
+<title>Mark2 — 30 MB 的 Markdown 编辑器</title>
+<meta name="description" content="Mark2 是 Rust 写的 Mac Markdown 编辑器，30 MB，秒开。打开你平时放稿子的文件夹就能写，PDF、代码、图片都在里面，不用另开软件。">
+<link rel="icon" type="image/png" href="assets/app-icon.png">
+<link rel="apple-touch-icon" href="assets/app-icon.png">
 <meta name="robots" content="index, follow">
-<meta name="author" content="leeo">
-<meta name="theme-color" content="#fdfdfb">
+<meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://ywleeo.github.io/mark2/">
 <link rel="alternate" hreflang="zh-Hans" href="https://ywleeo.github.io/mark2/">
 <link rel="alternate" hreflang="en" href="https://ywleeo.github.io/mark2/en/">
 <link rel="alternate" hreflang="x-default" href="https://ywleeo.github.io/mark2/en/">
-<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 
-<!-- Open Graph（社交分享：微信/Telegram/x） -->
-<meta property="og:title" content="Mark2 — 专注写作与阅读的 Markdown 桌面应用">
-<meta property="og:description" content="小、快、简单、真正适合写作的 Markdown 应用。两种界面模式、两种写作模式，AI 融入写作过程，安装包不到 30 MB。">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://ywleeo.github.io/mark2/">
 <meta property="og:site_name" content="Mark2">
+<meta property="og:title" content="Mark2 — Markdown 编辑器的瑞士军刀">
+<meta property="og:description" content="30 MB，Rust 原生。支持多种 Markdown 渲染、代码高亮、公式图表、AI 续写，PDF、Excel、HTML、图片、音视频都能在同一个窗口里看。">
+<meta property="og:url" content="https://ywleeo.github.io/mark2/">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://ywleeo.github.io/mark2/assets/og-image.png?v=3">
+<meta property="og:image" content="https://ywleeo.github.io/mark2/assets/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Mark2 — 专注写作与阅读的 Markdown 桌面应用界面截图">
-
-<!-- Twitter Card -->
+<meta property="og:image:alt" content="Mark2 主界面">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Mark2 — 专注写作与阅读的 Markdown 桌面应用">
-<meta name="twitter:description" content="小、快、简单、真正适合写作的 Markdown 应用。两种界面模式、两种写作模式，AI 融入写作过程。">
-<meta name="twitter:image" content="https://ywleeo.github.io/mark2/assets/og-image.png?v=3">
-
-<!-- 结构化数据：帮助搜索引擎理解这是软件产品页 -->
+<meta name="twitter:title" content="Mark2 — Markdown 编辑器的瑞士军刀">
+<meta name="twitter:description" content="30 MB，Rust 原生。支持多种 Markdown 渲染、代码高亮、公式图表、AI 续写。">
+<meta name="twitter:image" content="https://ywleeo.github.io/mark2/assets/og-image.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Mark2",
-  "description": "小、快、简单、真正适合写作的 Markdown 桌面应用。基于 Tauri，安装包不到 30 MB，提供经典与编辑部两种界面模式、专注与打字机两种写作模式，支持 Markdown 编辑、PDF 阅读、代码查看、公式与 Mermaid 图表、AI 辅助写作和一键卡片导出。",
+  "description": "30 MB 的 Mac Markdown 编辑器，Rust 原生。支持多种 Markdown 渲染、代码高亮、公式与 Mermaid 图表、AI 续写，可预览 PDF、Excel、HTML、图片与音视频。",
   "url": "https://ywleeo.github.io/mark2/",
   "image": "https://ywleeo.github.io/mark2/assets/og-image.png",
   "applicationCategory": "ProductivityApplication",
-  "operatingSystem": "macOS",
-  "author": { "@type": "Person", "name": "leeo", "url": "https://github.com/ywleeo" }
+  "operatingSystem": "macOS"
 }
 </script>
-<link rel="stylesheet" href="assets/landing.css?v=8">
-<script type="module" src="assets/app-store.js"></script>
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="ambient" aria-hidden="true"><canvas class="charfield"></canvas></div>
+<a class="skip" href="#main">跳到内容</a>
 
-<header>
-  <div class="wrap nav">
-    <a class="brand" href="#" aria-label="Mark2"><img class="logo" src="assets/logo.svg" alt="Mark2 logo"></a>
-    <nav class="nav-links">
-      <a href="#modes">模式</a>
-      <a href="#features">功能</a>
-      <a href="#shots">截图</a>
-      <a href="#download">获取</a>
-      <a href="en/" lang="en">English</a>
+<header class="nav-bar">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Mark2 首页">
+      <img src="assets/app-icon.png" width="30" height="30" alt="">
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#layout">布局</a>
+      <a href="#toolbox">工具箱</a>
+      <a href="#safe">轻快</a>
+      <a class="nav-get" href="#get">获取</a>
+      <a class="nav-lang" href="en/" lang="en" hreflang="en">English</a>
     </nav>
   </div>
 </header>
 
-<section class="hero wrap">
-  <img class="hero-logo" src="assets/logo.svg" alt="Mark2">
-  <h1>Mark2</h1>
-  <p class="sub">在同一个 Markdown 工作区读 PDF、看代码、写文章。</p>
-  <div class="cta" id="download-cta">
-    <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">Mac App Store</a>
-    <a class="btn btn-ghost" href="https://github.com/ywleeo/mark2">查看源码</a>
-    <span class="os-note">一次购买，全部功能<span data-app-store-web hidden> · <a>在浏览器中查看</a></span></span>
-  </div>
-</section>
-
-<section id="modes">
-  <div class="wrap">
-    <div class="section-head">
-      <h2 class="section-title">两种界面模式</h2>
+<main id="main">
+  <section class="hero" id="top">
+    <div class="brand-hero">
+      <img src="assets/app-icon.png" width="104" height="104" alt="Mark2 图标">
+      <p class="bh-name">Mark2</p>
     </div>
-  </div>
-
-  <div class="mode-row">
-    <div class="wrap">
-      <div class="mode-text">
-        <h3>经典</h3>
-        <p>用文件树和标签页，在项目文件之间快速切换。</p>
-        <div class="chips">
-          <span class="chip"><i style="background:#24292f"></i>黑白</span>
-          <span class="chip"><i style="background:#3b5c48"></i>森绿</span>
-          <span class="chip"><i style="background:#5a416f"></i>鸢尾</span>
-        </div>
-      </div>
-      <figure><img src="assets/zh/classic.webp" alt="Mark2 经典模式：文件树工作区" loading="eager" width="1286" height="864"></figure>
-    </div>
-  </div>
-
-  <div class="mode-row flip warm">
-    <div class="wrap">
-      <div class="mode-text">
-        <h3>编辑部</h3>
-        <p>按标题找回最近写过的稿子，一次专注于一篇。</p>
-        <div class="chips">
-          <span class="chip"><i style="background:#9c4b37"></i>红陶</span>
-          <span class="chip"><i style="background:#3b5c48"></i>松墨</span>
-          <span class="chip"><i style="background:#5a416f"></i>靛青</span>
-        </div>
-      </div>
-      <figure><img src="assets/zh/editorial.webp" alt="Mark2 编辑部模式：文稿库工作台" loading="lazy" width="1286" height="864"></figure>
-    </div>
-  </div>
-
-  <div class="wrap"><p class="note">在「设置 → 通用 → 整体皮肤」切换。两套皮肤各自记住配色。</p></div>
-</section>
-
-<section id="writing" class="wrap">
-  <div class="section-head">
-    <h2 class="section-title">两种写作模式</h2>
-    <p class="section-sub">在「视图」菜单开启，可同时使用。</p>
-  </div>
-
-  <figure>
-    <img src="assets/zh/focus.webp" alt="Mark2 专注模式与打字机模式" loading="lazy" width="1838" height="1235">
-    <figcaption class="featured-cap">专注模式与打字机模式同时开启</figcaption>
-  </figure>
-
-  <div class="writing-modes">
-    <div class="item">
-      <h3>专注模式</h3>
-      <p>聚焦当前段落，淡化其余内容。支持 Markdown 和代码。</p>
-    </div>
-    <div class="item">
-      <h3>打字机模式</h3>
-      <p>让正在写的那一行停在编辑器中央。</p>
-    </div>
-  </div>
-</section>
-
-<section id="features" class="wrap">
-  <div class="section-head">
-    <h2 class="section-title">从资料到成稿</h2>
-  </div>
-  <div class="grid">
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></div><h3>阅读原始资料</h3><p>把 PDF、代码、图片和表格放在草稿旁。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div><h3>写下第一稿</h3><p>用可视化 Markdown 写作，随时切回源码。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div><h3>整理你的项目</h3><p>在两种界面布局中使用同一套本地文件。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5H6l7 7-7 7h12"/></svg></div><h3>公式与图表</h3><p>在 Markdown 中渲染 KaTeX 公式与 Mermaid 图表。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><h3>按需用 AI 修改</h3><p>续写、润色、翻译或与文稿对话。需自备 API Key，服务商费用另计。</p></div>
-    <div class="item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div><h3>导出与分享</h3><p>导出成稿和图片卡片，也可用 GitHub Token 分享 Gist 链接。</p></div>
-  </div>
-</section>
-
-<section id="shots" class="wrap">
-  <div class="section-head">
-    <h2 class="section-title">界面一览</h2>
-  </div>
-
-  <div class="shot-group">
-    <h3 class="shot-group-title">AI 辅助写作</h3>
-    <div class="shots">
-      <figure class="shot"><img src="assets/zh/ai-continue.webp" alt="AI 续写" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">续写</span><span class="desc">在光标处续写，生成内容以 Ghost Text 呈现，Tab 接受 / Esc 取消</span></figcaption></figure>
-      <figure class="shot"><img src="assets/zh/ai-doc.webp" alt="AI 文档对话" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">对话</span><span class="desc">和当前文档绑定的 AI 对话，按文档保存；结果可编辑、插入或开成新文档</span></figcaption></figure>
-    </div>
-  </div>
-
-  <div class="shot-group">
-    <h3 class="shot-group-title">阅读与图表</h3>
-    <div class="shots">
-      <figure class="shot"><img src="assets/zh/toc.webp" alt="文档目录" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">大纲</span><span class="desc">右侧文档大纲 · 长文快速定位与跳转</span></figcaption></figure>
-      <figure class="shot"><img src="assets/zh/mermaid.webp" alt="Mermaid 图表" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">Mermaid</span><span class="desc">流程图、时序图、状态图、甘特图在 Markdown 中直接渲染</span></figcaption></figure>
-    </div>
-  </div>
-
-  <div class="shot-group">
-    <h3 class="shot-group-title">技术内容</h3>
-    <div class="shots">
-      <figure class="shot"><img src="assets/zh/math.webp" alt="数学公式" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">KaTeX</span><span class="desc">数学公式渲染 · 适合笔记、教程与研究材料</span></figcaption></figure>
-      <figure class="shot"><img src="assets/zh/code.webp" alt="代码编辑" loading="lazy" width="1286" height="864"><figcaption class="cap"><span class="tag">代码</span><span class="desc">代码直接打开编辑 · 语法高亮、行号与中文注释</span></figcaption></figure>
-    </div>
-  </div>
-
-  <div class="shot-group">
-    <h3 class="shot-group-title">卡片导出</h3>
-    <figure>
-      <img src="assets/zh/card-export.webp" alt="内容生成卡片" loading="lazy" width="1838" height="1235">
-      <figcaption class="featured-cap">选中文档内容即可导出成图片卡片 · 多种排版风格，适合分享</figcaption>
-    </figure>
-  </div>
-  <p class="note"><a href="https://github.com/ywleeo/mark2/tree/main/demo/showcase/zh">查看中文样稿</a></p>
-</section>
-
-<section id="safety" class="wrap">
-  <div class="section-head">
-    <h2 class="section-title">不怕丢稿</h2>
-  </div>
-  <div class="grid cols-2">
-    <div class="item"><h3>崩溃恢复</h3><p>异常退出后，可将未保存的文稿找回到编辑器。</p></div>
-    <div class="item"><h3>版本历史</h3><p>在「文件 → 版本历史」预览、恢复旧稿，确认后再保存。</p></div>
-    <div class="item"><h3>工作区搜索</h3><p>全文搜索已打开的文件和文件夹，支持正则并可跳转到结果。</p></div>
-    <div class="item"><h3>保险箱</h3><p>用 AES-256-GCM 加密条目，主密钥由系统钥匙串保管。</p></div>
-  </div>
-</section>
-
-<section id="download" class="wrap">
-  <div class="download-panel">
-    <h2 class="section-title">获取 Mark2</h2>
-    <p class="download-requirements">Apple 芯片 Mac · macOS 13 或更新版本</p>
+    <h1><span class="h1-main">Markdown 编辑器的瑞士军刀</span><span class="h1-sub">30 MB，Rust 原生。速度快，优雅且强大。</span></h1>
+    <p class="deck">支持多种 Markdown 渲染效果，代码语法高亮，Mermaid、LaTeX，外接 OpenAI 标准 API，Gist 发布。<br>支持 PDF、Excel、HTML、图片、音视频文件预览。<br>简单易上手，拖文件/文件夹直接打开编辑。</p>
     <div class="cta">
-      <a class="btn btn-primary" data-app-store href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">Mac App Store</a>
-      <p class="os-note">一次购买，无订阅<span data-app-store-web hidden> · <a>网页版商店</a></span></p>
+      <a class="store" href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">
+        <svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+        <span><small>下载于</small><strong>Mac App Store</strong></span>
+      </a>
     </div>
-  </div>
-</section>
 
-<footer>
-  <div class="wrap foot">
-    <p class="line">基于 <a href="https://tauri.app" target="_blank" rel="noopener">Tauri</a> 构建 · <a href="https://github.com/ywleeo/mark2/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> · <a href="zh/privacy.html">隐私政策</a> · 由 <a href="https://github.com/ywleeo" target="_blank" rel="noopener">leeo</a> 维护</p>
+    <ul class="facts">
+      <li><b>Rust</b> 构建</li>
+      <li><b>30 MB</b> 安装包</li>
+      <li><b>多种文件</b> 编辑与预览</li>
+    </ul>
+
+    <div class="stage">
+      <img src="assets/zh/ai-doc.webp" width="2400" height="1434" alt="Mark2 主界面：文件树、标签页与正文">
+    </div>
+  </section>
+
+  <section class="section" id="layout">
+    <div class="sec-head">
+      <div class="sec-head-main">
+        <span class="eyebrow">01 · 布局</span>
+        <h2>两种布局</h2>
+      </div>
+      <p>同一套文件，两种找法。换布局，文件不动。</p>
+    </div>
+
+    <div class="layouts">
+      <article class="mode">
+        <figure><img src="assets/zh/classic.webp" width="1600" height="956" alt="经典布局：文件树与标签页"></figure>
+        <div class="mode-copy">
+          <h3>经典</h3>
+          <p>文件树与标签页，按项目整理。</p>
+          <ul class="skins">
+            <li><i style="--c:#e9e6df"></i>黑白</li>
+            <li><i style="--c:#5d7f68"></i>森绿</li>
+            <li><i style="--c:#8a6d9e"></i>鸢尾</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="mode">
+        <figure><img src="assets/zh/editorial.webp" width="1600" height="956" alt="编辑部布局"></figure>
+        <div class="mode-copy">
+          <h3>编辑部</h3>
+          <p>按标题找回旧稿，一次只写一篇。</p>
+          <ul class="skins">
+            <li><i style="--c:#c1765f"></i>红陶</li>
+            <li><i style="--c:#5d7f68"></i>松墨</li>
+            <li><i style="--c:#8a6d9e"></i>靛青</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+
+    <div class="theme-band">
+      <div class="theme-head">
+        <h3>深色模式</h3>
+        <p>还有多种深色样式可选。</p>
+      </div>
+      <div class="theme-row">
+        <figure>
+          <div class="shot"><img src="assets/zh/classic-dark.webp" width="1600" height="952" alt="经典布局的深色界面：文件树、标签页与正文"></div>
+          <figcaption>经典 · 深色</figcaption>
+        </figure>
+        <figure>
+          <div class="shot"><img src="assets/zh/editorial-dark.webp" width="1600" height="952" alt="编辑部布局的深色界面：文档列表与正文"></div>
+          <figcaption>编辑部 · 深色</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="focus-band" id="focus" aria-labelledby="focus-title">
+    <div class="focus-text" aria-hidden="true">
+      <p>当我睁开眼睛，刺眼的光线迫使我眯了起来。天花板上的日光灯管嗡嗡作响，惨白的光映在一个我完全不认识的房间里。空气中弥漫着消毒水的味道，混着一股隐约的铁锈气息。我试图撑起身体，却发现手臂酸软得几乎不听使唤，指尖触到身下的床单，冰凉而粗糙。</p>
+      <p>"醒了？"一个低沉的声音从右侧传来。</p>
+      <p>我偏过头，看到一个穿灰色外套的男人坐在床边的铁椅上，手里捏着一只皱巴巴的纸杯。他看上去四十出头，眼窝深陷，像是很久没有好好睡过觉。他没有起身，只是用一种审视的目光打量着我，仿佛在确认什么。</p>
+      <p>"你现在在第七病区，"他打断我，把纸杯放到床头柜上，"有人三天前把你从河里捞上来。没有身份证，没有手机，什么都没有。"他顿了顿，"你记得自己是谁吗？"</p>
+    </div>
+    <div class="focus-scrim"></div>
+    <div class="focus-inner">
+      <div class="focus-copy">
+        <span class="eyebrow">02 · 写作</span>
+        <h2 id="focus-title">支持 Focus、Typewriter 模式，<br>沉浸式写作。</h2>
+        <p class="focus-deck">开双栏，稿子和 AI 并排；也可以只留正在写的一行。</p>
+        <div class="focus-notes">
+          <div><span>双栏模式</span>稿子与 AI 并排</div>
+          <div><span>Focus 与 Typewriter</span>只留当前行</div>
+        </div>
+      </div>
+      <figure class="focus-figure">
+        <div class="shot"><img src="assets/zh/ai-write.webp" width="2400" height="1435" alt="AI 续写：Ghost Text 出现在光标后，Tab 接受，Esc 取消"></div>
+        <figcaption class="focus-ai">AI 续写、润色、翻译，生成结果直接插进文档。续写以 Ghost Text 出现在光标后，<span class="nb">Tab 接受</span>，<span class="nb">Esc 取消</span>。<span class="focus-fine">需自备 <span class="nb">API Key</span>，服务商费用另计。</span></figcaption>
+      </figure>
+      <figure class="focus-figure">
+        <div class="shot"><img src="assets/zh/split.webp" width="2400" height="1428" alt="双栏模式：两篇文稿左右并排，左边编辑、右边预览"></div>
+        <figcaption class="focus-ai">两篇文稿左右并排，一边写、一边看，不用来回切标签。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="toolbox">
+    <div class="sec-head">
+      <div class="sec-head-main">
+        <span class="eyebrow">03 · 工具</span>
+        <h2>工具箱</h2>
+      </div>
+      <p>公式、卡片、大纲，都在同一个窗口里。</p>
+    </div>
+
+    <div class="tool-row">
+      <article class="tile tile-wide">
+        <figure><img src="assets/zh/formula.webp" width="1600" height="956" alt="Markdown 中的 LaTeX 公式渲染"></figure>
+        <div class="tile-copy">
+          <h3>公式与图表</h3>
+          <p>KaTeX 与 Mermaid，写在 Markdown 里就能看。</p>
+        </div>
+      </article>
+      <article class="tile">
+        <figure><img src="assets/zh/card-export.webp" width="1600" height="956" alt="选中文档内容导出图片卡片"></figure>
+        <h3>卡片导出</h3>
+        <p>选一段文字，导出成可以直接分享的图。</p>
+      </article>
+      <article class="tile">
+        <figure><img src="assets/zh/outline.webp" width="1600" height="956" alt="Mermaid 流程图与右侧文档大纲"></figure>
+        <h3>大纲</h3>
+        <p>长文看结构，点一下跳过去。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="safe">
+    <div class="sec-head">
+      <div class="sec-head-main">
+        <span class="eyebrow">04 · 轻快</span>
+        <h2>轻快，不丢稿</h2>
+      </div>
+      <p>启动、体积、文件、恢复，四件事都交代清楚。</p>
+    </div>
+    <div class="safe-grid">
+      <div>
+        <h3>Rust 内核</h3>
+        <p>Tauri 后端用 Rust 写。启动快，占用小。</p>
+      </div>
+      <div>
+        <h3>不到 30 MB</h3>
+        <p>不打包 Chromium，装完就能写。</p>
+      </div>
+      <div>
+        <h3>本地文件</h3>
+        <p>文件夹原地打开，不导入、不上传。</p>
+      </div>
+      <div>
+        <h3>不丢稿</h3>
+        <p>崩溃恢复、版本历史、全文搜索、AES-256 保险箱。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="get" id="get">
+    <div class="get-panel">
+      <div class="get-copy">
+        <div class="get-head">
+          <img src="assets/app-icon.png" width="56" height="56" alt="">
+          <h2>获取 Mark2</h2>
+        </div>
+      </div>
+      <ul class="get-facts">
+        <li><span>系统</span>macOS 13 或更新</li>
+        <li><span>芯片</span>Apple 芯片 Mac</li>
+        <li><span>购买</span>一次买断，无订阅</li>
+      </ul>
+      <div class="get-action">
+        <a class="store" href="https://apps.apple.com/cn/app/mark2/id6751408900?mt=12">
+          <svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
+          <span><small>下载于</small><strong>Mac App Store</strong></span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <p>Mark2，基于 <a href="https://tauri.app" target="_blank" rel="noopener">Tauri</a> 构建。MIT License。</p>
+    <p><a href="https://ywleeo.github.io/mark2/zh/privacy.html">隐私政策</a></p>
   </div>
 </footer>
 
-
+<script type="module" src="assets/ambient.js"></script>
 </body>
 </html>
