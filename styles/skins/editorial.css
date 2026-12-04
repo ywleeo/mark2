@@ -712,9 +712,21 @@
     margin-top: 0.25em;
 }
 
-/* 居中模式已有页宽手柄，避免与皮肤的栏目宽度限制叠加两次。 */
+/* 单栏按可用宽度展开，窄编辑区的留白以栏宽为上限。 */
 :root[data-app-skin='editorial'] .view-pane.markdown-pane.content-centered .markdown-content {
+    --markdown-centered-preferred-width: var(--markdown-editorial-single-width, 100%);
     max-width: none;
+    padding-inline: min(clamp(36px, 8vw, 120px), 11%);
+}
+
+/* 双栏正文使用各栏的可用宽度，只留出容纳页宽手柄和正文的边距。 */
+:root[data-app-skin='editorial'] body.is-dual-pane .view-pane.markdown-pane.content-centered .markdown-content {
+    --markdown-centered-preferred-width: var(--markdown-editorial-dual-width, 100%);
+    padding-inline: 12px;
+}
+
+:root[data-app-skin='editorial'] body.is-dual-pane .view-pane.markdown-pane.content-centered .tiptap-editor {
+    padding-inline: 8px;
 }
 
 @media (max-width: 720px) {
@@ -728,5 +740,8 @@
     :root[data-app-skin='editorial'] .document-history-controls { padding-right: 4px; }
     :root[data-app-skin='editorial'] .view-pane.markdown-pane .markdown-content {
         padding: 24px 24px 48px;
+    }
+    :root[data-app-skin='editorial'] .view-pane.markdown-pane.content-centered .markdown-content {
+        padding-inline: min(24px, 11%);
     }
 }

@@ -969,11 +969,14 @@
 
 /* 居中排版模式 */
 .view-pane.markdown-pane.content-centered .markdown-content {
+    --markdown-centered-gutter: 24px;
+    --markdown-centered-width-limit: 1600px;
+    --markdown-centered-preferred-width: var(--markdown-centered-width, clamp(720px, 72%, 980px));
     display: block;
 }
 
 .view-pane.markdown-pane.content-centered .markdown-content .tiptap-editor {
-    width: min(var(--markdown-centered-width, clamp(720px, 72%, 980px)), calc(100% - 24px));
+    width: min(var(--markdown-centered-preferred-width), var(--markdown-centered-width-limit), calc(100% - var(--markdown-centered-gutter)));
     max-width: none;
     margin-left: auto;
     margin-right: auto;

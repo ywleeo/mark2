@@ -15,8 +15,14 @@ import { createStore } from '../../services/storage.js';
 
 const store = createStore('toolbar');
 const CENTERED_WIDTH_MIN = 360;
-const CENTERED_WIDTH_MAX = 1600;
-const CENTERED_WIDTH_GUTTER = 24;
+const CENTERED_WIDTH_KEY = 'contentCenteredWidth';
+const EDITORIAL_SINGLE_WIDTH_KEY = 'editorialSingleCenteredWidth';
+const EDITORIAL_DUAL_WIDTH_KEY = 'editorialDualCenteredWidth';
+const CENTERED_WIDTH_PROPERTIES = [
+    [CENTERED_WIDTH_KEY, '--markdown-centered-width'],
+    [EDITORIAL_SINGLE_WIDTH_KEY, '--markdown-editorial-single-width'],
+    [EDITORIAL_DUAL_WIDTH_KEY, '--markdown-editorial-dual-width'],
+];
 const CENTERED_WIDTH_EDGE_HIT_RADIUS = 18;
 const CENTERED_WIDTH_HANDLE_HALF_HEIGHT = 36;
 
@@ -573,7 +579,7 @@ export class MarkdownToolbar {
     }
 
     /**
-     * 把全局 Markdown 页宽投影到主、副栏，并把原有页宽手柄挂到当前活动栏。
+     * 把 Markdown 页宽投影到主、副栏，并把原有页宽手柄挂到当前活动栏。
      * 居中布局由面板创建时固定启用，不再依赖工具栏按钮或历史开关值。
      */
     syncPageWidthLayout() {
@@ -582,16 +588,18 @@ export class MarkdownToolbar {
     }
 
     /**
-     * 将用户保存的居中页宽应用到 markdown pane。
+     * 投影 Classic 和 Editorial 单、双栏的页宽偏好，由 CSS 按当前布局选择。
      * 没有保存值时走 CSS 自适应宽度。
      */
     applyCenteredContentWidth(markdownPane) {
-        const width = Number(store.get('contentCenteredWidth', 0));
-        if (Number.isFinite(width) && width > 0) {
-            markdownPane.style.setProperty('--markdown-centered-width', `${width}px`);
-            return;
+        for (const [key, property] of CENTERED_WIDTH_PROPERTIES) {
+            const width = Number(store.get(key, 0));
+            if (Number.isFinite(width) && width > 0) {
+                markdownPane.style.setProperty(property, `${width}px`);
+            } else {
+                markdownPane.style.removeProperty(property);
+            }
         }
-        markdownPane.style.removeProperty('--markdown-centered-width');
     }
 
     /**
@@ -655,20 +663,28 @@ export class MarkdownToolbar {
             }
         };
 
+        /** 以当前栏实际可排版的宽度作为拖动边界。 */
         const onPointerDown = (event) => {
             const editorEl = this.getCenteredEditorElement(markdownPane);
             const contentEl = markdownPane.querySelector('.markdown-content');
             const edge = this.pageWidthHoverState?.edge;
             if (!editorEl || !contentEl || !edge) return false;
 
-            const contentRect = contentEl.getBoundingClientRect();
+            const maxWidth = this.getCenteredWidthMax(contentEl);
+            if (!(maxWidth > 0)) return false;
+
             const editorRect = editorEl.getBoundingClientRect();
+            const isEditorial = document.documentElement.dataset.appSkin === 'editorial';
+            const editorialKey = document.body.classList.contains('is-dual-pane')
+                ? EDITORIAL_DUAL_WIDTH_KEY : EDITORIAL_SINGLE_WIDTH_KEY;
             this.pageWidthDragState = {
                 pointerId: event.pointerId,
                 edge,
                 startX: event.clientX,
                 startWidth: editorRect.width,
-                maxWidth: this.getCenteredWidthMax(contentRect.width),
+                lastWidth: editorRect.width,
+                maxWidth,
+                preferenceKey: isEditorial ? editorialKey : CENTERED_WIDTH_KEY,
             };
         };
 
@@ -677,6 +693,7 @@ export class MarkdownToolbar {
             handle.classList.add('is-dragging');
         };
 
+        /** 只保存真正改变正文宽度的拖动，避免窄栏到顶时压窄另一栏。 */
         const onPointerMove = (event) => {
             const state = this.pageWidthDragState;
             if (!state || event.pointerId !== state.pointerId) return;
@@ -686,9 +703,16 @@ export class MarkdownToolbar {
                 state.startWidth + (event.clientX - state.startX) * 2 * direction,
             );
             const width = this.clampPageWidth(rawWidth, state.maxWidth);
-            store.set('contentCenteredWidth', width);
-            // 页宽是正文排版偏好，拖拽时主、副栏一起变。
-            this.applyCenteredContentWidthToPanes();
+            if (Math.abs(width - state.lastWidth) >= 0.5) {
+                state.lastWidth = width;
+                // Editorial 拖到最宽时恢复自适应，调整栏宽后正文随可用空间展开。
+                if (state.preferenceKey !== CENTERED_WIDTH_KEY && width === state.maxWidth) {
+                    store.remove(state.preferenceKey);
+                } else {
+                    store.set(state.preferenceKey, width);
+                }
+                this.applyCenteredContentWidthToPanes();
+            }
             this.pageWidthHoverState = { edge: state.edge, clientY: event.clientY };
             this.updatePageWidthHandlePosition();
         };
@@ -788,17 +812,20 @@ export class MarkdownToolbar {
     }
 
     /**
-     * 根据容器宽度限制可拖拽页宽。
+     * 从容器内容盒扣除手柄留白，和 CSS 的实际页宽上限保持一致。
      */
-    getCenteredWidthMax(contentWidth) {
-        return Math.max(CENTERED_WIDTH_MIN, Math.min(CENTERED_WIDTH_MAX, contentWidth - CENTERED_WIDTH_GUTTER));
+    getCenteredWidthMax(contentEl) {
+        const style = getComputedStyle(contentEl);
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const gutter = parseFloat(style.getPropertyValue('--markdown-centered-gutter'));
+        const limit = parseFloat(style.getPropertyValue('--markdown-centered-width-limit'));
+        return Math.max(0, Math.min(limit, contentEl.clientWidth - padding - gutter));
     }
 
     /**
-     * 限制页宽在可读范围内。
+     * 保留正常阅读下限，极窄栏以栏内的可用宽度为准。
      */
-    clampPageWidth(width, maxWidth = CENTERED_WIDTH_MAX) {
-        const upper = Math.max(CENTERED_WIDTH_MIN, maxWidth);
-        return Math.min(Math.max(width, CENTERED_WIDTH_MIN), upper);
+    clampPageWidth(width, maxWidth) {
+        return Math.min(Math.max(width, CENTERED_WIDTH_MIN), maxWidth);
     }
 }

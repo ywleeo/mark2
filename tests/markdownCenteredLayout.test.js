@@ -73,7 +73,18 @@ test('Markdown 页宽拖拽支持更大的缩放范围', async () => {
     const css = await readFile(new URL('../styles/markdown-toolbar.css', import.meta.url), 'utf8');
 
     assert.match(source, /const CENTERED_WIDTH_MIN = 360/);
-    assert.match(source, /const CENTERED_WIDTH_MAX = 1600/);
-    assert.match(source, /const CENTERED_WIDTH_GUTTER = 24/);
-    assert.match(css, /calc\(100% - 24px\)/);
+    assert.match(source, /contentEl\.clientWidth - padding - gutter/);
+    assert.match(source, /getPropertyValue\('--markdown-centered-gutter'\)/);
+    assert.match(source, /getPropertyValue\('--markdown-centered-width-limit'\)/);
+    assert.match(css, /--markdown-centered-width-limit:\s*1600px/);
+    assert.match(css, /--markdown-centered-gutter:\s*24px/);
+    assert.match(css, /calc\(100% - var\(--markdown-centered-gutter\)\)/);
+});
+
+/** Editorial 单、双栏分别选择各自的页宽，旧共享值不再限制单栏。 */
+test('Editorial 单双栏默认占满可用栏宽并各自记住手动页宽', async () => {
+    const css = await readFile(new URL('../styles/skins/editorial.css', import.meta.url), 'utf8');
+    assert.match(css, /\[data-app-skin='editorial'\] \.view-pane\.markdown-pane\.content-centered \.markdown-content\s*\{[^}]*var\(--markdown-editorial-single-width, 100%\)/);
+    assert.match(css, /body\.is-dual-pane[^{}]*\.markdown-content\s*\{[^}]*--markdown-editorial-dual-width, 100%[^}]*padding-inline:\s*12px/);
+    assert.match(css, /body\.is-dual-pane[^{}]*\.tiptap-editor\s*\{[^}]*padding-inline:\s*8px/);
 });
