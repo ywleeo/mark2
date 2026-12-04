@@ -398,6 +398,16 @@
 
     "about.description": "A minimal Markdown editor built with Tauri.",
     "about.version": "Version {version}",
+    "about.licenses": "Open Source Licenses",
+
+    "licenses.title": "Open Source Licenses",
+    "licenses.note": "Select a third-party component to read its license.",
+    "licenses.searchPlaceholder": "Search by name or license",
+    "licenses.count": "{count} components",
+    "licenses.loadFailed": "Could not load the license list.",
+    "licenses.noText": "The license text for this component is unavailable.",
+    "licenses.projectWebsite": "Project website",
+    "licenses.close": "Close",
 
     "fileMenu.createFile.title": "Create File",
     "fileMenu.createFile.error": "Failed to create file: {error}",

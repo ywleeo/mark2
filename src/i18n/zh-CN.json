@@ -398,6 +398,16 @@
 
     "about.description": "基于 Tauri 构建的极简 Markdown 编辑器。",
     "about.version": "版本 {version}",
+    "about.licenses": "开源许可",
+
+    "licenses.title": "开放源代码许可",
+    "licenses.note": "选择第三方组件以查看其许可全文。",
+    "licenses.searchPlaceholder": "搜索名称或许可证",
+    "licenses.count": "共 {count} 个组件",
+    "licenses.loadFailed": "许可清单加载失败。",
+    "licenses.noText": "此组件的许可全文暂不可用。",
+    "licenses.projectWebsite": "项目主页",
+    "licenses.close": "关闭",
 
     "fileMenu.createFile.title": "创建文件",
     "fileMenu.createFile.error": "新建文件失败: {error}",

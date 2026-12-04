@@ -5,6 +5,11 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, createBuildPlan } from './distribution.mjs';
 import { run } from './process.mjs';
 
+/** 在读取发行清单前校验它是否完整并匹配锁定的依赖。 */
+async function checkLicenses(plan) {
+    await run(process.execPath, [resolve(ROOT, 'tools/generate-licenses.mjs'), '--check'], { env: plan.env });
+}
+
 /** 剥离渠道参数后原样传递 Tauri CLI 参数，兼容 --target 和 --bundles。 */
 export async function main(argv = process.argv.slice(2)) {
     const { values, tokens } = parseArgs({ args: argv, strict: false, allowPositionals: true, tokens: true,
@@ -25,10 +30,12 @@ export async function main(argv = process.argv.slice(2)) {
         return;
     }
     if (values['frontend-only']) {
+        await checkLicenses(plan);
         await run(process.execPath, [resolve(ROOT, 'node_modules/vite/bin/vite.js'), 'build'], { env: plan.env });
         return;
     }
     console.log(`[build] channel=${channel}; frontend=${plan.frontendDir}; target=${plan.targetDir}`);
+    if (channel === 'github') await checkLicenses(plan);
     await run(process.execPath, [resolve(ROOT, 'node_modules/@tauri-apps/cli/tauri.js'), ...plan.args], { env: plan.env });
 }
 

@@ -8,6 +8,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { listFonts } from '../api/filesystem.js';
+import { DISTRIBUTION } from '../config/distribution.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { loadCoreModules } from './coreModules.js';
 import { t } from '../i18n/index.js';
@@ -132,8 +133,10 @@ export function createWindowLifecycle({
         settingsDialog.open(appState.getEditorSettings());
     }
 
+    /** 展示当前发行渠道的产品链接和第三方署名。 */
     async function showAboutDialog() {
         const version = await getVersion();
+        const websiteUrl = DISTRIBUTION === 'mas' ? 'https://ywleeo.github.io/mark2/' : 'https://mark2app.com';
 
         const overlay = document.createElement('div');
         overlay.className = 'about-overlay';
@@ -146,9 +149,11 @@ export function createWindowLifecycle({
             <div class="about-version">${t('about.version', { version })}</div>
             <div class="about-description">${t('about.description')}</div>
             <div class="about-links">
-                <a class="about-link" data-url="https://github.com/ywleeo/mark2">GitHub</a>
-                <a class="about-link" data-url="https://mark2app.com">Website</a>
+                ${DISTRIBUTION === 'github' ? '<a class="about-link" href="https://github.com/ywleeo/mark2">GitHub</a>' : ''}
+                <a class="about-link" href="${websiteUrl}">Website</a>
+                <button type="button" class="about-link about-link-button about-licenses-link">${t('about.licenses')}</button>
             </div>
+            <div class="about-icons">Uicons by <a class="about-icons-link" href="https://www.flaticon.com/uicons">Flaticon</a></div>
             <div class="about-divider"></div>
             <div class="about-copyright">© ${new Date().getFullYear()} Mark2 Contributors</div>
         `;
@@ -156,28 +161,34 @@ export function createWindowLifecycle({
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
-        const closeDialog = () => overlay.remove();
+        /** 关闭对话框时同时清理其全局键盘监听。 */
+        const closeDialog = () => {
+            overlay.remove();
+            document.removeEventListener('keydown', onKeydown);
+        };
+
+        /** 支持用 Escape 关闭关于对话框。 */
+        const onKeydown = (event) => {
+            if (event.key === 'Escape') closeDialog();
+        };
 
         // 点击链接用系统浏览器打开
-        dialog.querySelectorAll('.about-link[data-url]').forEach(link => {
-            addClickHandler(link, async (e) => {
-                e.preventDefault();
-                const { invoke } = await import('@tauri-apps/api/core');
-                invoke('open_path_in_browser', { path: link.dataset.url });
-            });
+        dialog.querySelectorAll('a[href]').forEach(link => {
+            addClickHandler(link, () => {
+                void invoke('open_path_in_browser', { path: link.href }).catch(console.warn);
+            }, { preventDefault: true });
+        });
+
+        addClickHandler(dialog.querySelector('.about-licenses-link'), async () => {
+            closeDialog();
+            const { openLicensesDialog } = await import('../components/LicensesDialog.js');
+            await openLicensesDialog();
         });
 
         addClickHandler(overlay, (e) => {
             if (e.target === overlay) closeDialog();
         });
 
-        // ESC 关闭
-        const onKeydown = (e) => {
-            if (e.key === 'Escape') {
-                closeDialog();
-                document.removeEventListener('keydown', onKeydown);
-            }
-        };
         document.addEventListener('keydown', onKeydown);
     }
 
