@@ -91,3 +91,206 @@
     color: var(--settings-muted, #64748b);
     opacity: 0.7;
 }
+
+.about-link-button {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    line-height: inherit;
+}
+
+.about-icons {
+    font-size: 11px;
+    color: var(--settings-muted, #64748b);
+    margin: -8px 0 14px;
+    opacity: 0.8;
+}
+
+.about-icons-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+/* 开源许可弹窗 — 复用 About 的遮罩与面板语言 */
+
+.licenses-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--settings-backdrop, rgba(0, 0, 0, 0.35));
+    z-index: 10001;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.licenses-overlay,
+.licenses-overlay * {
+    -webkit-app-region: no-drag;
+}
+
+.licenses-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, 92vw);
+    height: min(72vh, 680px);
+    padding: 20px 22px 14px;
+    border-radius: var(--floating-panel-radius, 14px);
+    background: var(--settings-surface, #ffffffad);
+    box-shadow: 0 20px 60px rgba(14, 18, 27, 0.25);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    animation: about-fade-in 0.2s ease;
+}
+
+.licenses-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.licenses-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--settings-surface-contrast, #111827);
+}
+
+.licenses-close {
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--settings-muted, #64748b);
+    cursor: pointer;
+}
+
+.licenses-close:hover {
+    opacity: 0.7;
+}
+
+.licenses-note {
+    margin-bottom: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--settings-muted, #64748b);
+}
+
+.licenses-search {
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--settings-divider, rgba(15, 23, 42, 0.12));
+    border-radius: 8px;
+    background: var(--settings-input-bg, rgba(15, 23, 42, 0.03));
+    color: var(--settings-surface-contrast, #111827);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+}
+
+.licenses-search:focus {
+    border-color: var(--settings-primary, #2563eb);
+}
+
+.licenses-list {
+    flex: 1;
+    overflow-y: auto;
+    border-top: 1px solid var(--settings-divider, rgba(15, 23, 42, 0.08));
+    border-bottom: 1px solid var(--settings-divider, rgba(15, 23, 42, 0.08));
+}
+
+.license-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px minmax(130px, 1fr);
+    gap: 10px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.08);
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.license-row[hidden] {
+    display: none;
+}
+
+.license-row:hover {
+    background: rgba(127, 127, 127, 0.06);
+}
+
+.license-row.is-open {
+    background: rgba(127, 127, 127, 0.09);
+}
+
+.license-name {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--settings-surface-contrast, #111827);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.license-version {
+    font-size: 11px;
+    color: var(--settings-muted, #64748b);
+    font-variant-numeric: tabular-nums;
+}
+
+.license-id {
+    overflow: hidden;
+    font-size: 11px;
+    color: var(--settings-muted, #64748b);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.license-text {
+    max-height: 360px;
+    margin: 0;
+    padding: 10px 12px 14px;
+    overflow: auto;
+    background: rgba(127, 127, 127, 0.05);
+    color: var(--settings-muted, #64748b);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-bottom: 1px solid var(--settings-divider, rgba(15, 23, 42, 0.08));
+}
+
+.licenses-empty {
+    padding: 28px 12px;
+    font-size: 12px;
+    color: var(--settings-muted, #64748b);
+    text-align: center;
+}
+
+.licenses-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    font-size: 11px;
+    color: var(--settings-muted, #64748b);
+}
+
+.licenses-credit-link {
+    color: var(--settings-primary, #2563eb);
+    text-decoration: none;
+}
+
+.licenses-credit-link:hover {
+    opacity: 0.75;
+}

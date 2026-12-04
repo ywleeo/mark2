@@ -24,7 +24,8 @@
     "release:github": "bash ./scripts/release-github.sh",
     "release:mac": "bash ./scripts/release-github.sh --platform mac",
     "release:win": "bash ./scripts/release-github.sh --platform win",
-    "release:mas": "node tools/release/mas.mjs"
+    "release:mas": "node tools/release/mas.mjs",
+    "licenses:generate": "node tools/generate-licenses.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.8.1",
