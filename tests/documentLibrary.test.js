@@ -143,6 +143,30 @@ test('内容重载与临时文档不参与保存排序，未知的已保存路�
     assert.deepEqual(history.list().map(record => record.path), ['/docs/new.md', '/docs/existing.md']);
 });
 
+test('拖拽后的顺序重启可恢复，保存和重命名保留位置，新文档仍加入顶部', () => {
+    const store = storage();
+    const history = new DocumentHistory({ store, now: () => 10 });
+    const paths = ['a.md', 'hidden-one.md', 'hidden-two.md', 'b.md'].map(name => `/docs/${name}`);
+    for (const path of [...paths].reverse()) history.touch(path);
+    const [a, hiddenOne, hiddenTwo, b] = paths;
+    assert.equal(history.reorder(a, a, 'after'), false);
+    assert.equal(history.reorder('untitled://draft.md', b, 'before'), false);
+    assert.equal(history.reorder(b, hiddenTwo, 'after'), false);
+    assert.equal(history.reorder(a, b, 'after'), true);
+    assert.deepEqual(history.list().map(record => record.path), [hiddenOne, hiddenTwo, b, a]);
+
+    const reopened = new DocumentHistory({ store, now: () => 20 });
+    reopened.recordSave(a, { type: 'saved', contentChanged: true });
+    assert.equal(reopened.list().at(-1).lastSavedAt, 20);
+    reopened.rename(a, '/docs/renamed.md');
+    reopened.touch('/docs/new.md');
+    assert.deepEqual(reopened.list().map(record => record.path),
+        ['/docs/new.md', hiddenOne, hiddenTwo, b, '/docs/renamed.md']);
+    assert.equal(reopened.reorder(b, hiddenOne, 'before'), true);
+    assert.deepEqual(reopened.list().map(record => record.path),
+        ['/docs/new.md', b, hiddenOne, hiddenTwo, '/docs/renamed.md']);
+});
+
 test('文档模式连续打开复用预览，不增加固定 tab，也不清掉既有文档与未保存草稿', () => {
     const manager = createDocumentManager();
     manager.openDocument('/docs/classic.md', { pinned: true });

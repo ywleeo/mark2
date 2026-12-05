@@ -1,6 +1,7 @@
 /** Editorial 的文档列表视图，只呈现文档操作，导航与存储由控制器注入。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
+import { DocumentLibraryDrag } from './DocumentLibraryDrag.js';
 
 /** 文档目录的 DOM 与交互，列表刷新不重建搜索框或改变输入焦点。 */
 export class DocumentLibraryView {
@@ -27,6 +28,10 @@ export class DocumentLibraryView {
                 <nav class="document-library__list" aria-label="${t('documentLibrary.title')}"></nav>
             </section>`;
         this.list = host.querySelector('.document-library__list');
+        this.drag = new DocumentLibraryDrag(this.list, drop => {
+            this.keepScrollOnRender ||= Boolean(drop);
+            actions.finishDrag(drop);
+        });
         this.input = host.querySelector('input');
         this.status = host.querySelector('[role="status"]');
         this.onInput = () => actions.filter(this.input.value);
@@ -42,7 +47,13 @@ export class DocumentLibraryView {
             if (action === 'select') void actions.select(entry.dataset.path);
             if (action === 'remove') void actions.remove(entry.dataset.path);
             if (action === 'close') void actions.close(entry.dataset.path);
-        }, { shouldHandle: event => Boolean(event.target.closest('button[data-action]')), preventDefault: true });
+        }, {
+            shouldHandle: event => {
+                const button = event.target.closest('button[data-action]');
+                return Boolean(button) && !(this.list.contains(button) && this.drag.blocksActivation(event));
+            },
+            preventDefault: true,
+        });
     }
 
     /** 使用 textContent 渲染正文标题，避免文档内容被当作 HTML。 */
@@ -53,6 +64,7 @@ export class DocumentLibraryView {
             row.className = 'document-library__row';
             row.classList.toggle('is-active', entry.active);
             row.dataset.path = entry.path;
+            row.toggleAttribute('data-reorderable', !entry.temporary);
             const select = document.createElement('button');
             select.type = 'button';
             select.className = 'document-library__entry';
@@ -88,16 +100,24 @@ export class DocumentLibraryView {
             fragment.append(empty);
         }
         this.list.replaceChildren(fragment);
-        // 仅在切换或保存导致活动条目换位时跟随该条目；标题后台更新不抢阅读位置。
+        // 跟随切换或保存置顶的文稿，拖拽完成后保留用户所见的落点。
         const activePath = entries.find(entry => entry.active)?.path || null;
         const activeIndex = entries.findIndex(entry => entry.active);
-        if (activePath && (activePath !== this.activePath || activeIndex !== this.activeIndex)) {
+        if (activePath && (activePath !== this.activePath ||
+            (activeIndex !== this.activeIndex && !this.keepScrollOnRender))) {
             Array.from(this.list.children).find(row => row.dataset.path === activePath)
                 ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         this.activePath = activePath;
         this.activeIndex = activeIndex;
+        this.keepScrollOnRender = false;
     }
+
+    /** 指针手势期间延迟替换列表，保留正在操作的行。 */
+    isDragging() { return this.drag.state !== null; }
+
+    /** 切换工作区时清理正在显示的落点。 */
+    cancelDrag() { this.drag.finish(); }
 
     /** 显示打开失败或存储失败等当前操作反馈。 */
     setStatus(message = '') { this.status.textContent = message; this.status.hidden = !message; }
@@ -170,6 +190,7 @@ export class DocumentLibraryView {
     /** 卸载全部监听与视图。 */
     destroy() {
         this.cancelRename?.();
+        this.drag.destroy();
         this.clickCleanup?.();
         this.input.removeEventListener('input', this.onInput);
         this.host.replaceChildren();

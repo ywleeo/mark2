@@ -113,6 +113,25 @@
     width: 2px;
     background: var(--app-accent);
 }
+/* 插入线与当前文档的竖线分别绘制，拖动时不会遮盖选中标记。 */
+.document-library__row[data-drop-position]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 10px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--app-accent);
+    pointer-events: none;
+}
+.document-library__row[data-drop-position="before"]::after { top: 0; }
+.document-library__row[data-drop-position="after"]::after { bottom: 0; }
+.document-library__row.is-drag-source { opacity: 0.4; }
+.document-library__list.is-reordering,
+.document-library__list.is-reordering button { cursor: grabbing; }
+.document-library__row[data-reorderable] .document-library__entry {
+    user-select: none;
+    -webkit-user-select: none;
+}
 .document-library__entry {
     position: relative;
     display: flex;
