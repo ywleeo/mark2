@@ -195,7 +195,7 @@ test('统一 prompt 根据上下文判断文体并携带可选灵感', () => {
     assert.match(prompts.userPrompt, /<BeforeCursorMarkdown>/);
 });
 
-test('编辑内容或光标变化后，请求会话立即失效', () => {
+test('移动光标不影响续写，改动文稿后不展示旧结果，取消会中止请求', () => {
     const originalDoc = { eq: other => other === originalDoc };
     const changedDoc = { eq: other => other === changedDoc };
     const view = {
@@ -206,6 +206,12 @@ test('编辑内容或光标变化后，请求会话立即失效', () => {
     const snapshot = session.begin(view);
 
     assert.equal(session.isCurrent(snapshot, view), true);
+    view.state = { doc: originalDoc, selection: { from: 9, to: 9 } };
+    assert.equal(session.isCurrent(snapshot, view), true);
+    assert.equal(snapshot.signal.aborted, false);
     view.state = { doc: changedDoc, selection: { from: 6, to: 6 } };
     assert.equal(session.isCurrent(snapshot, view), false);
+    session.cancel();
+    assert.equal(snapshot.signal.aborted, true);
+    assert.equal(session.isActive(snapshot, view), false);
 });

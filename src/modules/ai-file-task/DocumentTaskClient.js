@@ -1,4 +1,4 @@
-import { requestDocumentTaskStream } from './DocumentTaskStreamTransport.js';
+import { requestCompletionStream } from '../ai-assistant/services/CompletionStreamTransport.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
 import { aiService } from '../ai-assistant/aiService.js';
 import { normalizeAiBaseUrl } from '../../api/aiProxy.js';
@@ -14,9 +14,9 @@ const logger = createLogger('ai-file-task');
  */
 export class DocumentTaskClient {
     /**
-     * @param {{request?:typeof requestDocumentTaskStream}} [options] - 可替换请求实现
+     * @param {{request?:typeof requestCompletionStream}} [options] - 可替换请求实现
      */
-    constructor({ request = requestDocumentTaskStream } = {}) {
+    constructor({ request = requestCompletionStream } = {}) {
         this.request = request;
     }
 

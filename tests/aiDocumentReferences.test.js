@@ -7,7 +7,7 @@ import { DocumentTaskEngine } from '../src/modules/ai-file-task/DocumentTaskEngi
 import { DocumentTaskSession } from '../src/modules/ai-file-task/DocumentTaskSession.js';
 import { DocumentTaskTimer, formatTaskDuration } from '../src/modules/ai-file-task/DocumentTaskTimer.js';
 import { DocumentTaskResultStore } from '../src/modules/ai-file-task/DocumentTaskResultStore.js';
-import { requestDocumentTaskStream } from '../src/modules/ai-file-task/DocumentTaskStreamTransport.js';
+import { requestCompletionStream } from '../src/modules/ai-assistant/services/CompletionStreamTransport.js';
 
 /** 构造模型工具调用。 */
 function tool(name, args) {
@@ -92,7 +92,7 @@ test('Stop 在无首包时立即取消代理、释放监听，不等轮询且迟
     let callbacks;
     let cancels = 0;
     let cleaned = 0;
-    const promise = requestDocumentTaskStream({ url: 'http://fixture', body: {}, signal: task.signal }, {
+    const promise = requestCompletionStream({ url: 'http://fixture', body: {}, signal: task.signal }, {
         startStream: async options => { callbacks = options; return () => cleaned++; },
         cancelStream: async () => { cancels++; }, checkIntervalMs: 60000,
     });

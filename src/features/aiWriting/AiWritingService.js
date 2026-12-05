@@ -3,17 +3,15 @@ import { t } from '../../i18n/index.js';
 import { aiService } from '../../modules/ai-assistant/aiService.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
 import { parseNonStreamingResponse } from '../../modules/ai-assistant/services/nonStreamingResponseParser.js';
+import { requestCompletionStream } from '../../modules/ai-assistant/services/CompletionStreamTransport.js';
 import { requestCompletion } from '../inlineCompletion/CompletionEngine.js';
 import { getForcedToolCallCompatibility } from '../../modules/ai-assistant/providerCompatibility.js';
-import {
-    createWritingIdeasTool,
-    createWritingIdeasToolChoice,
-    parseWritingIdeasToolResponse,
-} from './WritingIdeasTool.js';
+import { parseWritingIdeasToolResponse } from './WritingIdeasTool.js';
 import {
     buildSelectionRewriteContext,
     buildSelectionRewriteRequestBody,
     buildWritingIdeaContext,
+    buildWritingIdeasRequestBody,
 } from './AiWritingBuilders.js';
 
 export {
@@ -46,73 +44,33 @@ function sanitizeRewrite(raw) {
 /**
  * 请求 AI 给当前光标或选区提供写作灵感。
  * @param {{selectedText: string, beforeSelection: string, afterSelection: string, outline: string}} context - 写作上下文
- * @returns {Promise<Array<{id:string,type:string,typeLabel:string,text:string,why:string}>>}
+ * @param {{signal?:AbortSignal,onActivity?:Function}} [options] - 取消与模型输出活动回调
+ * @returns {Promise<Array<{id:string,type:string,text:string,why:string}>>}
  */
-export async function requestWritingIdeas(context) {
+export async function requestWritingIdeas(context, { signal, onActivity } = {}) {
     const provider = aiService.getProviderForScene('completion');
     const model = aiService.getModelForScene('completion');
     if (!provider?.apiKey || !model) {
         throw new Error(t('inlineCompletion.error.noConfig'));
     }
 
-    const scopeInstruction = context.selectedText
-        ? '用户选中了文档中的一段内容。围绕选区提供可继续展开、换角度、补例子或优化结构的灵感。'
-        : '用户在光标处卡住了。根据当前上下文提供下一步可写的灵感。';
     const compatibility = getForcedToolCallCompatibility(provider, model);
-    const ideasTool = createWritingIdeasTool({ strict: compatibility.strictToolSchema });
-
-    const userPrompt = `<DocumentOutline>
-${context.outline || '(无)'}
-</DocumentOutline>
-
-<BeforeCursorOrSelection>
-${context.beforeSelection || '(无)'}
-</BeforeCursorOrSelection>
-
-<SelectedText>
-${context.selectedText || '(无)'}
-</SelectedText>
-
-<AfterCursorOrSelection>
-${context.afterSelection || '(无)'}
-</AfterCursorOrSelection>`;
-
-    const res = await aiProxyJsonRequest({
-        method: 'POST',
-        url: `${compatibility.baseUrl}/chat/completions`,
-        apiKey: provider.apiKey,
-        body: {
-            model,
-            temperature: Math.max(aiService.getTemperature(), 0.7),
-            messages: [
-                {
-                    role: 'system',
-                    content: `你是写作编辑，不要替作者直接写完整正文。
-${scopeInstruction}
-
-要求：
-1. 给 5 条具体、可执行、贴合原文风格的写作灵感。
-2. 每条只给一个明确方向，避免空泛建议。
-3. 不要输出解释性前言。
-4. 灵感只提供“下一步可以写什么”，不要写完整故事梗概、结局、主题总结或人生感悟。
-5. 灵感应保留未解决的问题或冲突，方便继续展开。
-6. 必须调用 ${ideasTool.function.name} 提交结果，不要在正文中输出结果。`,
-                },
-                { role: 'user', content: userPrompt },
-            ],
-            tools: [ideasTool],
-            tool_choice: createWritingIdeasToolChoice(),
-            ...compatibility.body,
-        },
-    });
-
-    if (res.status < 200 || res.status >= 300) {
-        const errData = (() => { try { return JSON.parse(res.body || '{}'); } catch { return {}; } })();
-        throw new Error(errData.error?.message || t('inlineCompletion.error.apiFailed', { status: res.status }));
+    let response;
+    try {
+        response = await requestCompletionStream({
+            url: `${compatibility.baseUrl}/chat/completions`,
+            apiKey: provider.apiKey,
+            signal,
+            onActivity,
+            body: buildWritingIdeasRequestBody(context, { model, temperature: aiService.getTemperature(), compatibility }),
+        });
+    } catch (error) {
+        if (error?.code === 'AI_IDLE_TIMEOUT') throw new Error(t('aiWriting.ideasTimeout'));
+        throw error;
     }
 
     try {
-        const ideas = parseWritingIdeasToolResponse(res.body);
+        const ideas = parseWritingIdeasToolResponse(response.body);
         if (ideas.length === 0) throw new Error(t('aiWriting.error.noIdeas'));
         return ideas;
     } catch (error) {
@@ -125,9 +83,10 @@ ${scopeInstruction}
  * 根据一条灵感生成可放到光标处的正文续写。
  * @param {string} ideaText - 灵感内容
  * @param {{selectedText: string, beforeSelection: string, afterSelection: string, outline: string}} context - 写作上下文
+ * @param {{signal?:AbortSignal}} [options] - 可选取消信号
  * @returns {Promise<string>} 正文续写
  */
-export async function requestIdeaExpansion(ideaText, context) {
+export async function requestIdeaExpansion(ideaText, context, { signal } = {}) {
     const completionContext = context.completionContext || {
         beforeCursor: context.beforeSelection || '',
         afterCursor: context.afterSelection || '',
@@ -144,7 +103,7 @@ export async function requestIdeaExpansion(ideaText, context) {
             instruction: '自然延续当前段落。',
         },
     };
-    return requestCompletion(completionContext, { ideaText });
+    return requestCompletion({ ...completionContext, sourceSelection: context.selectedText }, { ideaText, signal });
 }
 
 /**

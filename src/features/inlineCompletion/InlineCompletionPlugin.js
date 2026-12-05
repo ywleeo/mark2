@@ -3,6 +3,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { t } from '../../i18n/index.js';
 import { aiService } from '../../modules/ai-assistant/aiService.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
+import { createAiWorkStatus } from '../../components/AiWorkStatus.js';
 
 export const inlineCompletionPluginKey = new PluginKey('inlineCompletion');
 
@@ -201,32 +202,16 @@ function appendInlineMarks(parent, text) {
     }
 }
 
+/** 创建行内工作状态或已生成的续写预览。 */
 function createGhostWidget(text, loading, error) {
     if (loading) {
-        const status = document.createElement('span');
-        status.className = 'inline-completion-writing';
-        status.setAttribute('aria-label', t('inlineCompletion.writing'));
-
-        const label = document.createElement('span');
-        label.textContent = t('inlineCompletion.writing');
-
-        const dots = document.createElement('span');
-        dots.className = 'inline-completion-writing__dots';
-        for (let i = 0; i < 3; i += 1) {
-            const dot = document.createElement('span');
-            dot.textContent = '.';
-            dots.appendChild(dot);
-        }
-
-        status.append(label, dots, createSettingsButton());
+        const status = createAiWorkStatus(t('inlineCompletion.writing'), { inline: true });
+        status.appendChild(createSettingsButton());
         return markInlineCompletionWidget(status);
     }
 
     if (error) {
-        const status = document.createElement('span');
-        status.className = 'inline-completion-status inline-completion-status--error';
-        status.textContent = error;
-        return markInlineCompletionWidget(status);
+        return markInlineCompletionWidget(createAiWorkStatus(error, { activity: 'error', inline: true }));
     }
 
     const wrapper = document.createElement('span');
@@ -281,7 +266,7 @@ export function createInlineCompletionPlugin(handlers) {
                 if (meta?.type === 'clear') {
                     return { text: '', pos: null, loading: false, error: '', insertionMode: 'inline' };
                 }
-                if ((tr.docChanged || tr.selectionSet) && (value.text || value.loading || value.error)) {
+                if ((tr.docChanged || tr.selectionSet) && (value.text || value.error)) {
                     return { text: '', pos: null, loading: false, error: '', insertionMode: 'inline' };
                 }
                 if (value.pos != null) {

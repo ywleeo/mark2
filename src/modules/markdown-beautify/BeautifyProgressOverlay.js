@@ -1,5 +1,6 @@
 import { t } from '../../i18n/index.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
+import { createAiWorkStatus } from '../../components/AiWorkStatus.js';
 
 /**
  * 锁定 Markdown 编辑区并显示可取消的排版进度层。
@@ -20,11 +21,10 @@ export function showBeautifyProgressOverlay(markdownEditor, onCancel = null) {
         mask.style.cssText = `left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
         mask.innerHTML = `
             <div class="beautify-mask__inner">
-                <div class="beautify-mask__spinner"></div>
-                <span>${t('beautify.loading')}</span>
                 <button type="button" class="beautify-mask__cancel">${t('common.cancel')}</button>
             </div>
         `;
+        mask.querySelector('.beautify-mask__inner').prepend(createAiWorkStatus(t('beautify.loading')));
         document.body.appendChild(mask);
         clickCleanup = addClickHandler(mask.querySelector('.beautify-mask__cancel'), () => onCancel?.(), {
             preventDefault: true,

@@ -1,5 +1,6 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { createAiWorkStatus } from '../../components/AiWorkStatus.js';
 
 export const selectionRewritePluginKey = new PluginKey('selectionRewrite');
 
@@ -76,18 +77,11 @@ export function createSelectionRewritePlugin({ onCancel } = {}) {
  * @returns {HTMLElement} 状态节点
  */
 function createSelectionRewriteStatus(value) {
-    const status = document.createElement('span');
-    status.className = `selection-rewrite-status selection-rewrite-status--${value.status}`;
+    const status = createAiWorkStatus(value.message, {
+        activity: value.status === 'loading' ? 'working' : value.status,
+        inline: true,
+    });
     status.setAttribute('contenteditable', 'false');
     status.setAttribute('data-selection-rewrite-widget', 'true');
-    status.setAttribute('role', 'status');
-
-    const indicator = document.createElement('span');
-    indicator.className = 'selection-rewrite-status__indicator';
-    indicator.setAttribute('aria-hidden', 'true');
-
-    const label = document.createElement('span');
-    label.textContent = value.message;
-    status.append(indicator, label);
     return status;
 }

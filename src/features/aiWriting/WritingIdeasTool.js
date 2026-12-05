@@ -1,14 +1,6 @@
 const TOOL_NAME = 'submit_writing_ideas';
 const IDEA_TYPES = new Set(['angle', 'example', 'structure', 'question', 'title']);
 
-const IDEA_TYPE_LABELS = {
-    angle: '角度',
-    example: '例子',
-    structure: '结构',
-    question: '问题',
-    title: '标题',
-};
-
 /**
  * 生成写作灵感的 function calling 定义。
  * @param {{strict?:boolean}} options - 是否要求 provider 严格校验 JSON Schema。
@@ -38,11 +30,11 @@ export function createWritingIdeasTool({ strict = false } = {}) {
                                 },
                                 text: {
                                     type: 'string',
-                                    description: '具体、可执行的下一步写作方向。',
+                                    description: 'A concrete next step, written in the language of the source prose.',
                                 },
                                 why: {
                                     type: 'string',
-                                    description: '这条灵感为什么适合当前上下文。',
+                                    description: 'Why the idea fits the context, written in the language of the source prose.',
                                 },
                             },
                             required: ['type', 'text', 'why'],
@@ -67,7 +59,7 @@ export function createWritingIdeasToolChoice() {
 }
 
 /**
- * 从非流式响应中定位指定的 function call，兼容旧版 function_call 字段。
+ * 从合并后的响应中定位指定的 function call，兼容旧版 function_call 字段。
  * @param {object} data - OpenAI-compatible 响应对象
  * @returns {{name:string,arguments:unknown}|null} function call
  */
@@ -103,7 +95,7 @@ function parseToolArguments(rawArguments) {
 /**
  * 校验并规范化 function call 中的灵感条目。
  * @param {unknown} value - function arguments.ideas
- * @returns {Array<{id:string,type:string,typeLabel:string,text:string,why:string}>} UI 可用的灵感
+ * @returns {Array<{id:string,type:string,text:string,why:string}>} UI 可用的灵感
  */
 function validateWritingIdeas(value) {
     if (!Array.isArray(value)) return [];
@@ -117,7 +109,6 @@ function validateWritingIdeas(value) {
         ideas.push({
             id: `idea-${ideas.length}`,
             type: item.type,
-            typeLabel: IDEA_TYPE_LABELS[item.type],
             text: item.text.trim(),
             why: item.why.trim(),
         });
@@ -128,7 +119,7 @@ function validateWritingIdeas(value) {
 /**
  * 从 AI 响应的 function call 中读取写作灵感。
  * @param {string} body - API 原始响应体
- * @returns {Array<{id:string,type:string,typeLabel:string,text:string,why:string}>} UI 可用的灵感
+ * @returns {Array<{id:string,type:string,text:string,why:string}>} UI 可用的灵感
  */
 export function parseWritingIdeasToolResponse(body) {
     let data;

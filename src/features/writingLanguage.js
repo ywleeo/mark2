@@ -1,0 +1,2 @@
+/** Guidance shared by creative tools that write back into the source document. */
+export const DOCUMENT_WRITING_LANGUAGE_RULE = 'Write in the natural language of the source prose. Use the selection and nearby prose to identify the language at the writing location, with document headings as a fallback. Preserve the local language in multilingual documents. An isolated quotation does not change the language of the surrounding prose. The instruction and interface languages, code, and optional ideas do not determine the output language.';

@@ -4,39 +4,54 @@
 export class CompletionSession {
     constructor() {
         this.sequence = 0;
+        this.controller = null;
     }
+
+    /** 判断是否还在等待本轮续写。 */
+    get isRunning() { return this.controller !== null; }
 
     /**
      * 开始新请求并记录文档、选区快照。
      * @param {import('@tiptap/pm/view').EditorView} view - ProseMirror view
-     * @returns {{id:number,doc:object,from:number,to:number}} 请求快照
+     * @returns {{id:number,doc:object,from:number,to:number,signal:AbortSignal}} 请求快照
      */
     begin(view) {
         const { state } = view;
+        this.cancel();
+        this.controller = new AbortController();
         return {
-            id: ++this.sequence,
+            id: this.sequence,
             doc: state.doc,
             from: state.selection.from,
             to: state.selection.to,
+            signal: this.controller.signal,
         };
     }
 
-    /** 让当前请求失效。 */
+    /** 中止当前请求，同时屏蔽晚到的结果。 */
     cancel() {
         this.sequence += 1;
+        this.controller?.abort();
+        this.controller = null;
+    }
+
+    /** 判断是否仍由本轮请求负责清理显示状态。 */
+    isActive(snapshot, view) {
+        return Boolean(snapshot && view && !view.isDestroyed && snapshot.id === this.sequence);
+    }
+
+    /** 仅释放本轮请求，以免覆盖之后开始的续写。 */
+    finish(snapshot) {
+        if (snapshot.id === this.sequence) this.controller = null;
     }
 
     /**
-     * 判断请求返回时编辑器是否仍停留在原始内容和光标位置。
+     * 判断请求返回时原始文稿是否仍可用于展示建议。光标可自由移动。
      * @param {object} snapshot - begin 返回的快照
      * @param {import('@tiptap/pm/view').EditorView} view - 当前 view
      * @returns {boolean} 是否仍可展示结果
      */
     isCurrent(snapshot, view) {
-        if (!snapshot || !view || view.isDestroyed || snapshot.id !== this.sequence) return false;
-        const { state } = view;
-        return state.doc.eq(snapshot.doc)
-            && state.selection.from === snapshot.from
-            && state.selection.to === snapshot.to;
+        return this.isActive(snapshot, view) && view.state.doc.eq(snapshot.doc);
     }
 }

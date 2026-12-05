@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CompletionStream } from '../src/modules/ai-assistant/services/CompletionStream.js';
-import { requestDocumentTaskStream } from '../src/modules/ai-file-task/DocumentTaskStreamTransport.js';
+import { requestCompletionStream } from '../src/modules/ai-assistant/services/CompletionStreamTransport.js';
 import { parseNonStreamingResponse } from '../src/modules/ai-assistant/services/nonStreamingResponseParser.js';
 import { parseDocumentTaskAgentTurn } from '../src/modules/ai-file-task/DocumentTaskAgentTools.js';
 
@@ -22,6 +22,26 @@ test('任意文本分片还原中文正文，思考只计数，SSE 心跳不是�
     assert.equal(parseNonStreamingResponse(response.body).content, '中文正文🌲');
     assert.equal(response.reasoningLength, '只用于内部思考'.length);
     assert.ok(!response.body.includes('只用于内部思考'));
+});
+
+test('流式活动只由真实模型增量触发，完整结束后才交付工具参数', async () => {
+    let activity = 0;
+    const result = await requestCompletionStream({ ...request(), onActivity: () => activity++ }, {
+        startStream: async options => {
+            options.onChunk(': heartbeat\r\n\r\n' + event({ role: 'assistant' }) + 'data: {"usage":{"completion_tokens":3}}\n\n');
+            assert.equal(activity, 0);
+            options.onChunk(event({ reasoning_content: 'internal reasoning' }));
+            assert.equal(activity, 1);
+            options.onChunk(event({ tool_calls: [{ function: { name: 'apply_ideas', arguments: '{"ideas":' } }] }));
+            assert.equal(activity, 2);
+            options.onChunk(event({ tool_calls: [{ function: { arguments: '[]}' } }] }, 'tool_calls'));
+            options.onChunk('data: [DONE]\n\n');
+            return () => {};
+        },
+        cancelStream: async () => true,
+    });
+    assert.equal(activity, 3);
+    assert.equal(JSON.parse(result.body).choices[0].message.tool_calls[0].function.arguments, '{"ideas":[]}');
 });
 
 test('工具名字和 JSON 参数分片完整合并后才可执行，保持多个调用的顺序', () => {
@@ -46,7 +66,7 @@ test('兼容网关返回普通 JSON；中断的 SSE 不当成完整回复', () =
 
 test('生成总时长超过 idle 数值不会由前端误截断，后端是无数据计时的唯一来源', async () => {
     let cleanupCount = 0;
-    const result = await requestDocumentTaskStream(request(), {
+    const result = await requestCompletionStream(request(), {
         startStream: async options => {
             assert.equal(options.body.stream, true);
             assert.equal(options.idleTimeoutMs, 5);
@@ -61,7 +81,7 @@ test('生成总时长超过 idle 数值不会由前端误截断，后端是无�
 });
 
 test('后端无响应超时成为可恢复的状态，不混淆为生成总时限', async () => {
-    await assert.rejects(requestDocumentTaskStream(request(), {
+    await assert.rejects(requestCompletionStream(request(), {
         startStream: async options => { queueMicrotask(() => options.onError('AI_IDLE_TIMEOUT: no response data')); return () => {}; },
         cancelStream: async () => true,
     }), { code: 'AI_IDLE_TIMEOUT' });
@@ -70,7 +90,7 @@ test('后端无响应超时成为可恢复的状态，不混淆为生成总时�
 test('结束事件早于启动返回时也会释放晚到的监听，并取消已经完成的后端连接', async () => {
     let cleanups = 0;
     let cancels = 0;
-    const promise = requestDocumentTaskStream(request(), {
+    const promise = requestCompletionStream(request(), {
         startStream: async options => {
             options.onChunk(event({ content: '已完成' }, 'stop') + 'data: [DONE]\n\n');
             return () => cleanups++;
@@ -84,12 +104,12 @@ test('结束事件早于启动返回时也会释放晚到的监听，并取消�
 });
 
 test('任务失效时不启动请求；等待流数据时取消也会清理监听', async () => {
-    await assert.rejects(requestDocumentTaskStream({ ...request(), isActive: () => false }, {
+    await assert.rejects(requestCompletionStream({ ...request(), isActive: () => false }, {
         startStream: () => assert.fail('must not start'), cancelStream: async () => true,
     }), { code: 'AI_TASK_CANCELLED' });
     let active = true;
     let cleanup = 0;
-    const promise = requestDocumentTaskStream({ ...request(), isActive: () => active }, {
+    const promise = requestCompletionStream({ ...request(), isActive: () => active }, {
         checkIntervalMs: 1,
         startStream: async () => { active = false; return () => cleanup++; },
         cancelStream: async () => true,
@@ -106,7 +126,7 @@ test('SSE 的 BOM、CR 换行与多行 data 事件兼容', () => {
 });
 
 test('服务商明确返回错误不伪装成空回复恢复，错误中的测试密钥遮罩', async () => {
-    await assert.rejects(requestDocumentTaskStream(request(), {
+    await assert.rejects(requestCompletionStream(request(), {
         startStream: async options => {
             queueMicrotask(() => options.onChunk('data: {"error":{"message":"invalid fixture-key"}}\n\n'));
             return () => {};

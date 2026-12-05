@@ -1,4 +1,5 @@
 import { withAiMarkdownOutputRules } from '../../utils/aiMarkdownOutputRules.js';
+import { DOCUMENT_WRITING_LANGUAGE_RULE } from '../writingLanguage.js';
 
 /**
  * 将当前位置格式转换成稳定的 prompt 数据。
@@ -37,7 +38,9 @@ export function buildCompletionPrompts(context, { lengthHint, ideaText = '', ret
 6. 自己判断原文是叙事、说明、观点、技术还是结构化内容，不要把非叙事文档改写成故事。
 7. 叙事文本只推进下一个具体动作、场景、对话或冲突，不要在本次续写中总结主题或完结故事。
 8. 说明、观点和技术文本应延续当前论证、步骤或信息结构，不要虚构人物和情节。
-9. 长度控制在 ${lengthHint} 左右；保证结尾语句完整，但不要为了完整而收束全文。`);
+9. 长度控制在 ${lengthHint} 左右；保证结尾语句完整，但不要为了完整而收束全文。
+
+${DOCUMENT_WRITING_LANGUAGE_RULE}`);
 
     const userPrompt = `<DocumentOutline>
 ${context.outline || '(无)'}
@@ -57,7 +60,11 @@ ${context.beforeCursor || '(无)'}
 
 <AfterCursorMarkdown>
 ${context.afterCursor || '(无)'}
-</AfterCursorMarkdown>
+</AfterCursorMarkdown>${context.sourceSelection ? `
+
+<SourceSelection>
+${context.sourceSelection}
+</SourceSelection>` : ''}
 
 <OptionalIdea>
 ${ideaText || '(无；根据上下文自然续写)'}
