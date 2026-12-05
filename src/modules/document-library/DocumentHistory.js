@@ -1,4 +1,4 @@
-/** 已使用文档的持久化索引；只有新增或内容保存成功才调整顺序，不复制正文或管理文件夹。 */
+/** 已使用文档的持久化索引，保存文档元数据和侧栏顺序。 */
 import { createStore } from '../../services/storage.js';
 import { normalizeFsPath, getPathIdentityKey } from '../../utils/pathUtils.js';
 
@@ -33,6 +33,7 @@ export class DocumentHistory {
         const saved = store.get('catalog', {});
         this.records = normalizeRecords(saved?.records);
         this.migrated = saved?.migrated === true;
+        this.manualOrder = saved?.manualOrder === true;
         this.listeners = new Set();
     }
 
@@ -42,7 +43,9 @@ export class DocumentHistory {
     /** 持久化元数据并通知订阅方；容量不足时保留内存内容并报告失败。 */
     persist() {
         this.records = normalizeRecords(this.records);
-        const ok = this.store.set('catalog', { records: this.records, migrated: this.migrated });
+        const ok = this.store.set('catalog', {
+            records: this.records, migrated: this.migrated, manualOrder: this.manualOrder,
+        });
         for (const listener of this.listeners) listener({ persisted: ok !== false });
         return ok !== false;
     }
@@ -72,7 +75,7 @@ export class DocumentHistory {
         return this.persist();
     }
 
-    /** 只有成功写入有变化的内容才置顶；忽略失败、重载和无修改的重复保存。 */
+    /** 成功写入后更新保存时间，自动顺序下才将已有文档置顶。 */
     recordSave(path, event) {
         if (event?.type !== 'saved' || event.contentChanged !== true) return false;
         const normalized = savedPath(path);
@@ -80,8 +83,29 @@ export class DocumentHistory {
         const key = getPathIdentityKey(normalized);
         const existing = this.records.find(record => getPathIdentityKey(record.path) === key);
         const savedAt = this.now();
-        const record = { ...(existing || { path: normalized, title: '' }), lastUsedAt: savedAt, lastSavedAt: savedAt };
-        this.records = [record, ...this.records.filter(item => getPathIdentityKey(item.path) !== key)];
+        const record = existing || { path: normalized, title: '' };
+        Object.assign(record, { lastUsedAt: savedAt, lastSavedAt: savedAt });
+        if (!existing || !this.manualOrder) {
+            this.records = [record, ...this.records.filter(item => item !== existing)];
+        }
+        return this.persist();
+    }
+
+    /** 按两篇文档的相对落点提交排序，搜索隐藏项继续保持彼此的相对位置。 */
+    reorder(sourcePath, targetPath, position) {
+        const sourceKey = getPathIdentityKey(sourcePath);
+        const targetKey = getPathIdentityKey(targetPath);
+        if (sourceKey === targetKey || !['before', 'after'].includes(position)) return false;
+
+        const sourceIndex = this.records.findIndex(record => getPathIdentityKey(record.path) === sourceKey);
+        const targetIndex = this.records.findIndex(record => getPathIdentityKey(record.path) === targetKey);
+        if (sourceIndex < 0 || targetIndex < 0) return false;
+
+        const insertIndex = targetIndex + (position === 'after' ? 1 : 0) - (sourceIndex < targetIndex ? 1 : 0);
+        if (sourceIndex === insertIndex) return false;
+        const [source] = this.records.splice(sourceIndex, 1);
+        this.records.splice(insertIndex, 0, source);
+        this.manualOrder = true;
         return this.persist();
     }
 

@@ -22,6 +22,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
     let frame = null;
     let titleTimer = null;
     let availabilityCheck = null;
+    let refreshAfterDrag = false;
     const pendingEdits = new Set();
     const isWriting = isDocumentWorkspace;
 
@@ -59,6 +60,11 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         frame = requestAnimationFrame(() => {
             frame = null;
             if (isWriting()) {
+                if (view.isDragging()) {
+                    refreshAfterDrag = true;
+                    return;
+                }
+                refreshAfterDrag = false;
                 view.render(entries(), query);
                 for (const record of history.list()) titleReader.ensure(record.path, record.title);
                 for (const doc of documentManager.getOpenDocuments()) {
@@ -115,6 +121,10 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         open: () => executeCommand(COMMAND_IDS.APP_OPEN_FILE),
         fullSearch: () => executeCommand(COMMAND_IDS.WORKSPACE_SEARCH),
         filter: value => { query = value; refresh(); },
+        finishDrag: drop => {
+            if (drop) history.reorder(drop.source, drop.target, drop.position);
+            if (refreshAfterDrag) refresh();
+        },
         select,
         remove: path => remove(path).catch(error => { view.setStatus(error?.message || t('documentLibrary.openFailed')); }),
         close,
@@ -157,7 +167,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
     /** 编辑、重载和保存会更新标题；防抖避免每次输入都写文档索引。 */
     const unsubscribeContent = documentRegistry?.subscribe?.(({ path, event }) => {
         if (!['content', 'reload', 'saved'].includes(event?.type)) return;
-        // 顺序由成功保存驱动；标题刷新和打开/激活事件都只更新显示内容。
+        // 自动顺序随保存更新，手动调整过的列表保留用户指定的位置。
         history.recordSave(path, event);
         pendingEdits.add(path);
         clearTimeout(titleTimer);
@@ -173,7 +183,10 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
     /** 文档模式切换与文件夹模式使用独立视图，隐藏的文件树仍负责已有文件导航。 */
     const syncProfile = () => {
         contextMenu.hideMenu();
-        if (!isWriting()) view.cancelRename?.();
+        if (!isWriting()) {
+            view.cancelRename?.();
+            view.cancelDrag();
+        }
         host.hidden = !isWriting();
         refresh();
         void checkAvailability();
