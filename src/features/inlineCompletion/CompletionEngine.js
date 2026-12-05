@@ -1,4 +1,4 @@
-import { aiProxyJsonRequest } from '../../api/aiProxy.js';
+import { requestCompletionStream } from '../../modules/ai-assistant/services/CompletionStreamTransport.js';
 import { t } from '../../i18n/index.js';
 import { aiService } from '../../modules/ai-assistant/aiService.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
@@ -37,15 +37,15 @@ function getLengthPreset() {
  * @param {object} options - 请求参数
  * @returns {Promise<ReturnType<typeof parseNonStreamingResponse>>} 模型正文与诊断信息
  */
-async function requestOnce({ provider, model, prompts, temperature }) {
+async function requestOnce({ provider, model, prompts, temperature, signal }) {
     const baseUrl = aiService.getBaseUrlForScene('completion');
     let response;
     try {
-        response = await aiProxyJsonRequest({
-            method: 'POST',
+        response = await requestCompletionStream({
             url: `${baseUrl}/chat/completions`,
             apiKey: provider.apiKey,
-            timeoutMs: COMPLETION_TIMEOUT_MS,
+            idleTimeoutMs: COMPLETION_TIMEOUT_MS,
+            signal,
             body: {
                 model,
                 temperature,
@@ -62,13 +62,8 @@ async function requestOnce({ provider, model, prompts, temperature }) {
         throw error;
     }
 
-    if (response.status < 200 || response.status >= 300) {
-        const errorData = (() => {
-            try { return JSON.parse(response.body || '{}'); } catch { return {}; }
-        })();
-        throw new Error(errorData.error?.message || t('inlineCompletion.error.apiFailed', { status: response.status }));
-    }
-    return parseNonStreamingResponse(response.body);
+    const parsed = parseNonStreamingResponse(response.body);
+    return { ...parsed, reasoningLength: response.reasoningLength ?? parsed.reasoningLength };
 }
 
 /**
@@ -98,10 +93,11 @@ function logResponseSummary(model, attempt, response, sanitized) {
 /**
  * 统一执行直接续写和按灵感续写。
  * @param {object} context - CompletionContextBuilder 生成的上下文
- * @param {{ideaText?:string}} options - 可选写作方向
+ * @param {{ideaText?:string,signal?:AbortSignal}} options - 写作方向与取消信号
  * @returns {Promise<string>} 可直接插入的 Markdown
  */
-export async function requestCompletion(context, { ideaText = '' } = {}) {
+export async function requestCompletion(context, { ideaText = '', signal } = {}) {
+    signal?.throwIfAborted();
     const provider = aiService.getProviderForScene('completion');
     const model = aiService.getModelForScene('completion');
     if (!provider?.apiKey || !model) throw new Error(t('inlineCompletion.error.noConfig'));
@@ -113,6 +109,7 @@ export async function requestCompletion(context, { ideaText = '' } = {}) {
         model,
         prompts,
         temperature: aiService.getTemperature(),
+        signal,
     });
     const first = sanitizeCompletionWithMeta(firstResponse.content, context, lengthPreset.maxChars);
     logResponseSummary(model, 1, firstResponse, first);
@@ -130,6 +127,7 @@ export async function requestCompletion(context, { ideaText = '' } = {}) {
         model,
         prompts: retryPrompts,
         temperature: Math.min(aiService.getTemperature(), 0.5),
+        signal,
     });
     const retry = sanitizeCompletionWithMeta(retryResponse.content, context, lengthPreset.maxChars);
     logResponseSummary(model, 2, retryResponse, retry);
@@ -140,8 +138,9 @@ export async function requestCompletion(context, { ideaText = '' } = {}) {
 /**
  * 保留旧调用名称，所有入口最终都进入统一引擎。
  * @param {object} context - 续写上下文
+ * @param {{signal?:AbortSignal}} [options] - 可选取消信号
  * @returns {Promise<string>} 续写文本
  */
-export function requestInlineCompletion(context) {
-    return requestCompletion(context);
+export function requestInlineCompletion(context, options) {
+    return requestCompletion(context, options);
 }

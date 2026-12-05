@@ -7,6 +7,9 @@ import {
 } from '../src/features/aiWriting/WritingIdeasTool.js';
 import { getForcedToolCallCompatibility } from '../src/modules/ai-assistant/providerCompatibility.js';
 import { PROVIDER_PRESETS } from '../src/modules/ai-assistant/providerPresets.js';
+import { buildWritingIdeasRequestBody, buildSelectionRewriteRequestBody } from '../src/features/aiWriting/AiWritingBuilders.js';
+import { buildCompletionPrompts } from '../src/features/inlineCompletion/CompletionPromptBuilder.js';
+import { trackWritingIdeasActivity } from '../src/features/aiWriting/WritingIdeasActivity.js';
 
 /**
  * 构造五条符合 function schema 的灵感。
@@ -86,7 +89,7 @@ test('Ideas 只从 function arguments 读取并校验五条结果', () => {
 
     assert.equal(parsed.length, 5);
     assert.equal(parsed[0].text, '换一个叙事视角');
-    assert.equal(parsed[0].typeLabel, '角度');
+    assert.equal(parsed[0].type, 'angle');
 });
 
 test('Ideas 不再从 message content 解析自由文本或 JSON', () => {
@@ -109,4 +112,42 @@ test('Ideas 拒绝缺少条目或字段不合法的 function arguments', () => {
 
     assert.deepEqual(parseWritingIdeasToolResponse(createToolResponse({ ideas: missingItem })), []);
     assert.deepEqual(parseWritingIdeasToolResponse(createToolResponse({ ideas: invalidType })), []);
+});
+
+test('英文文稿给出灵感及理由的语言，展开保留英文原始选区', () => {
+    const selectedText = 'She had one bag, and the lighthouse was still dark.';
+    const request = buildWritingIdeasRequestBody({ selectedText }, {
+        model: 'fixture', temperature: 0.5,
+        compatibility: { strictToolSchema: true, body: { thinking: { type: 'disabled' } } },
+    });
+    assert.match(request.messages[0].content, /natural language of the source prose/);
+    assert.ok(request.messages[1].content.includes(selectedText));
+    const fields = request.tools[0].function.parameters.properties.ideas.items.properties;
+    assert.match(fields.text.description, /language of the source prose/);
+    assert.match(fields.why.description, /language of the source prose/);
+    const completion = buildCompletionPrompts({ sourceSelection: selectedText }, { lengthHint: 'a paragraph', ideaText: '追查光源' });
+    assert.match(completion.systemPrompt, /optional ideas do not determine/);
+    assert.ok(completion.userPrompt.includes(`<SourceSelection>\n${selectedText}\n</SourceSelection>`));
+    const rewrite = buildSelectionRewriteRequestBody({ mode: 'polish', model: 'fixture', userPrompt: selectedText });
+    assert.match(rewrite.messages[0].content, /natural language of the source prose/);
+});
+
+test('灵感活动持续到最后一个片段后的静默阈值，恢复输出后重新活动', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const states = [];
+    const activity = trackWritingIdeasActivity(state => states.push(state), 12);
+    assert.deepEqual(states, []);
+    t.mock.timers.tick(12);
+    activity.receive();
+    t.mock.timers.tick(9);
+    activity.receive();
+    t.mock.timers.tick(9);
+    assert.deepEqual(states, ['quiet', 'streaming']);
+    t.mock.timers.tick(3);
+    activity.receive();
+    assert.deepEqual(states, ['quiet', 'streaming', 'quiet', 'streaming']);
+    activity.stop();
+    t.mock.timers.tick(24);
+    activity.receive();
+    assert.equal(states.length, 4);
 });

@@ -15,6 +15,7 @@ export class CompletionStream {
         this.dataLines = [];
         this.content = '';
         this.reasoningLength = 0;
+        this.activityCount = 0;
         this.calls = new Map();
         this.finishReason = '';
         this.completionTokens = null;
@@ -73,6 +74,9 @@ export class CompletionStream {
         this.finishReason = choice?.finish_reason || this.finishReason;
         if (Number.isFinite(payload.usage?.completion_tokens)) this.completionTokens = payload.usage.completion_tokens;
         const calls = parsed.toolCallDeltas || (delta.function_call ? [{ index: 0, id: 'legacy-call', function: delta.function_call }] : []);
+        if (parsed.answerDelta || parsed.reasoningDelta || calls.some(call => call.function?.name || call.function?.arguments)) {
+            this.activityCount += 1;
+        }
         for (const deltaCall of calls) {
             const index = deltaCall.index || 0;
             const call = this.calls.get(index) || { id: '', type: 'function', function: { name: '', arguments: '' } };

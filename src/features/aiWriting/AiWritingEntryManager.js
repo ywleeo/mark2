@@ -3,6 +3,8 @@ import { addClickHandler } from '../../utils/PointerHelper.js';
 import { createAiWritingBadge } from './AiWritingBadge.js';
 import { createLineGutterAnchor } from './AiWritingPositioning.js';
 import { buildWritingIdeaContext, requestIdeaExpansion, requestWritingIdeas } from './AiWritingService.js';
+import { trackWritingIdeasActivity } from './WritingIdeasActivity.js';
+import { createAiWorkStatus, updateAiWorkStatus } from '../../components/AiWorkStatus.js';
 
 /**
  * AI 写作入口管理器。
@@ -40,6 +42,7 @@ export class AiWritingEntryManager {
         this.viewportResizeObserver = null;
         this.lastCompactHintPosition = null;
         this.requestSeq = 0;
+        this.ideasRequest = null;
         this.expandedHintOpenedAt = 0;
         this.suppressedUntilSelectionChange = false;
         this.lastSelectionKey = '';
@@ -50,8 +53,15 @@ export class AiWritingEntryManager {
         this.transactionHandler = ({ transaction }) => this.handleTransaction(transaction);
         this.keydownHandler = () => this.handleTyping();
         this.viewportChangeHandler = () => this.scheduleHintPositionUpdate();
+        // 捕获 Esc，即使用户已把焦点移出编辑器或浮层也能取消。
+        this.documentEscapeHandler = event => {
+            if (event.key !== 'Escape' || !this.panelEl) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            this.hidePanel();
+        };
         this.documentPointerHandler = (event) => {
-            if (this.panelEl && !this.panelEl.contains(event.target) && !this.hintEl?.contains(event.target)) {
+            if (!this.ideasRequest && this.panelEl && !this.panelEl.contains(event.target) && !this.hintEl?.contains(event.target)) {
                 this.hidePanel();
             }
             if (this.hintEl?.classList.contains('ai-writing-cursor-hint--expanded')
@@ -79,6 +89,7 @@ export class AiWritingEntryManager {
         document.addEventListener('scroll', this.viewportChangeHandler, true);
         window.addEventListener('resize', this.viewportChangeHandler);
         document.addEventListener('mousedown', this.documentPointerHandler, true);
+        document.addEventListener('keydown', this.documentEscapeHandler, true);
     }
 
     destroy() {
@@ -96,6 +107,7 @@ export class AiWritingEntryManager {
         document.removeEventListener('scroll', this.viewportChangeHandler, true);
         window.removeEventListener('resize', this.viewportChangeHandler);
         document.removeEventListener('mousedown', this.documentPointerHandler, true);
+        document.removeEventListener('keydown', this.documentEscapeHandler, true);
         this.clearHintPositionFrame();
         this.hideHint({ immediate: true });
         this.hidePanel();
@@ -114,7 +126,7 @@ export class AiWritingEntryManager {
     handleTransaction(transaction) {
         if (transaction?.docChanged) {
             this.hideHintForEditorActivity();
-            this.hidePanel();
+            if (!this.ideasRequest) this.hidePanel();
             this.suppressedUntilSelectionChange = false;
         }
         if (this.cursorEntryEnabled) this.scheduleCursorHint();
@@ -569,44 +581,55 @@ export class AiWritingEntryManager {
         }
     }
 
+    /** 打开灵感面板并跟踪本次请求，完成前只显示活动状态。 */
     async openInspiration({ range = null, anchor = null } = {}) {
         const state = this.editor?.state;
-        if (!state) return;
+        if (!state || this.ideasRequest) return;
         const normalizedRange = Number.isFinite(range?.from) && Number.isFinite(range?.to)
             ? { from: range.from, to: range.to }
             : null;
         this.panelAnchor = anchor;
         this.panelInsertPosition = normalizedRange?.to ?? state.selection?.from ?? null;
         const requestId = ++this.requestSeq;
+        const request = new AbortController();
+        this.ideasRequest = request;
         this.hideHint();
-        this.showPanel({ loading: true });
-
-        const selected = normalizedRange
-            ? this.getRangeMarkdown?.(normalizedRange.from, normalizedRange.to)
-            : (state.selection.empty ? '' : this.getSelectedMarkdown?.());
-        const context = buildWritingIdeaContext(
-            state,
-            selected || '',
-            this.getMarkdown?.() || '',
-            this.markdownSerializer,
-            normalizedRange,
-        );
+        const panel = this.showPanel({ loading: true, trackIdeas: true });
+        const status = panel.querySelector('.ai-work-status');
+        const activity = trackWritingIdeasActivity(next => {
+            if (requestId !== this.requestSeq || this.panelEl !== panel) return;
+            updateAiWorkStatus(status, next, t(next === 'streaming' ? 'aiWriting.ideasStreaming' : 'aiWriting.ideasQuiet'));
+            this.positionElementAtCursor(panel, {
+                offsetY: 10, position: this.panelInsertPosition, anchor: this.panelAnchor,
+            });
+        });
+        this.panelCleanups.push(() => activity.stop());
         try {
-            const ideas = await requestWritingIdeas(context);
+            const selected = normalizedRange
+                ? this.getRangeMarkdown?.(normalizedRange.from, normalizedRange.to)
+                : (state.selection.empty ? '' : this.getSelectedMarkdown?.());
+            const context = buildWritingIdeaContext(state, selected || '', this.getMarkdown?.() || '', this.markdownSerializer, normalizedRange);
+            const ideas = await requestWritingIdeas(context, { signal: request.signal, onActivity: () => activity.receive() });
             if (requestId !== this.requestSeq) return;
+            if (!this.editor.state.doc.eq(state.doc)) throw new Error(t('aiWriting.error.documentChanged'));
             this.showPanel({ ideas, context });
         } catch (error) {
             if (requestId !== this.requestSeq) return;
             console.warn('[AiWriting] ideas failed', error);
             this.showPanel({ error: error?.message || t('aiWriting.error') });
+        } finally {
+            activity.stop();
+            if (this.ideasRequest === request) this.ideasRequest = null;
         }
     }
 
-    showPanel({ loading = false, ideas = [], context = null, error = '' } = {}) {
+    /** 渲染等待、失败或完整灵感列表。 */
+    showPanel({ loading = false, trackIdeas = false, ideas = [], context = null, error = '' } = {}) {
         this.hidePanel(false);
 
         const panel = document.createElement('div');
         panel.className = 'ai-writing-inspiration-panel';
+        panel.classList.toggle('ai-writing-inspiration-panel--pending', loading);
         panel.addEventListener('mousedown', event => {
             event.stopPropagation();
         });
@@ -626,9 +649,9 @@ export class AiWritingEntryManager {
         panel.appendChild(header);
 
         if (loading) {
-            const loadingEl = document.createElement('div');
-            loadingEl.className = 'ai-writing-inspiration-panel__status';
-            loadingEl.textContent = t('aiWriting.thinking');
+            const loadingEl = createAiWorkStatus(t(trackIdeas ? 'aiWriting.ideasWaiting' : 'aiWriting.thinking'), {
+                activity: trackIdeas ? 'waiting' : 'working',
+            });
             panel.appendChild(loadingEl);
         } else if (error) {
             const errorEl = document.createElement('div');
@@ -646,6 +669,7 @@ export class AiWritingEntryManager {
             position: this.panelInsertPosition,
             anchor: this.panelAnchor,
         });
+        return panel;
     }
 
     createIdeaItem(idea, context) {
@@ -654,7 +678,7 @@ export class AiWritingEntryManager {
 
         const type = document.createElement('div');
         type.className = 'ai-writing-idea__type';
-        type.textContent = idea.typeLabel || idea.type;
+        type.textContent = t(`aiWriting.ideaType.${idea.type}`);
 
         const text = document.createElement('div');
         text.className = 'ai-writing-idea__text';
@@ -678,8 +702,13 @@ export class AiWritingEntryManager {
         return item;
     }
 
+    /** 关闭面板时取消请求，替换面板时保留本轮请求的生命周期。 */
     hidePanel(cancelRequest = true) {
-        if (cancelRequest) this.requestSeq += 1;
+        if (cancelRequest) {
+            this.requestSeq += 1;
+            this.ideasRequest?.abort();
+            this.ideasRequest = null;
+        }
         this.panelCleanups.forEach(cleanup => cleanup?.());
         this.panelCleanups = [];
         this.panelEl?.remove();
@@ -690,12 +719,18 @@ export class AiWritingEntryManager {
         }
     }
 
+    /** 按选中的灵感续写，并沿用浮层的 Esc 取消行为。 */
     async expandIdea(idea, context) {
+        if (this.ideasRequest) return;
         const requestId = ++this.requestSeq;
+        const request = new AbortController();
+        const doc = this.editor.state.doc;
+        this.ideasRequest = request;
         this.showPanel({ loading: true });
         try {
-            const text = await requestIdeaExpansion(idea.text, context);
+            const text = await requestIdeaExpansion(idea.text, context, { signal: request.signal });
             if (requestId !== this.requestSeq) return;
+            if (!this.editor.state.doc.eq(doc)) throw new Error(t('aiWriting.error.documentChanged'));
             this.inlineCompletionManager?.showSuggestion(
                 text,
                 this.panelInsertPosition ?? this.editor?.state?.selection?.from,
@@ -706,6 +741,8 @@ export class AiWritingEntryManager {
             if (requestId !== this.requestSeq) return;
             console.warn('[AiWriting] expand idea failed', error);
             this.showPanel({ error: error?.message || t('aiWriting.error') });
+        } finally {
+            if (this.ideasRequest === request) this.ideasRequest = null;
         }
     }
 

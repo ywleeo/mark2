@@ -19,6 +19,10 @@ export class InlineCompletionManager {
         this.insertMarkdownAtCursor = insertMarkdownAtCursor;
         this.session = new CompletionSession();
         this.handleKeydown = (event) => this.onKeydown(event);
+        // 空白处点击可以移走编辑器焦点；等待期间 Esc 仍可停止请求。
+        this.handleDocumentEscape = event => {
+            if (event.key === 'Escape' && this.session.isRunning) this.onKeydown(event);
+        };
         this.plugin = createInlineCompletionPlugin({
             onRequest: (view) => this.request(view),
             onAccept: (text, pos, insertionMode) => this.accept(text, pos, insertionMode),
@@ -26,8 +30,10 @@ export class InlineCompletionManager {
         });
         this.editor.registerPlugin(this.plugin);
         this.editor.view?.dom?.addEventListener('keydown', this.handleKeydown, true);
+        document.addEventListener('keydown', this.handleDocumentEscape, true);
     }
 
+    /** 接受当前建议、取消当前请求或启动续写。 */
     onKeydown(event) {
         const value = inlineCompletionPluginKey.getState(this.editor.state);
         if (value?.text && event.key === 'Tab') {
@@ -38,7 +44,7 @@ export class InlineCompletionManager {
             return;
         }
 
-        if ((value?.text || value?.loading || value?.error) && event.key === 'Escape') {
+        if ((this.session.isRunning || value?.text || value?.loading || value?.error) && event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation?.();
@@ -82,7 +88,7 @@ export class InlineCompletionManager {
     }
 
     /**
-     * 在指定位置展示续写建议，并保留其结构化插入模式。
+     * 在指定位置展示续写建议，保留用户当前焦点和结构化插入模式。
      * @param {string} text - 建议文本
      * @param {number|null} pos - 展示位置
      * @param {'inline'|'block'} insertionMode - 接受建议时使用的插入模式
@@ -92,16 +98,13 @@ export class InlineCompletionManager {
         const view = this.editor.view;
         if (!view || view.isDestroyed || !text) return;
         const insertPos = Math.min(pos ?? view.state.selection.from, view.state.doc.content.size);
-        const tr = view.state.tr
-            .setSelection(TextSelection.create(view.state.doc, insertPos))
-            .setMeta(inlineCompletionPluginKey, {
-                type: 'suggest',
-                pos: insertPos,
-                text,
-                insertionMode,
-            });
+        const tr = view.state.tr.setMeta(inlineCompletionPluginKey, {
+            type: 'suggest',
+            pos: insertPos,
+            text,
+            insertionMode,
+        });
         view.dispatch(tr);
-        view.focus();
     }
 
     clear() {
@@ -114,8 +117,9 @@ export class InlineCompletionManager {
         this.session.cancel();
     }
 
+    /** 续写绑定发起时的文稿和位置，点击其他位置不会打断生成。 */
     async request(view) {
-        if (!view || view.composing) return;
+        if (!view || view.composing || this.session.isRunning) return;
         const { state } = view;
         if (!state.selection.empty) return;
 
@@ -133,20 +137,14 @@ export class InlineCompletionManager {
                 this.getMarkdown?.() || '',
                 this.markdownSerializer,
             );
-            const completion = await requestInlineCompletion(context);
-            if (!this.session.isCurrent(snapshot, view)) return;
-            view.dispatch(view.state.tr
-                .setSelection(TextSelection.create(view.state.doc, pos))
-                .setMeta(inlineCompletionPluginKey, {
-                    type: 'suggest',
-                    pos,
-                    text: completion,
-                    insertionMode: context.currentFormat?.insertionMode || 'inline',
-                }));
-            view.focus();
+            const completion = await requestInlineCompletion(context, { signal: snapshot.signal });
+            if (!this.session.isActive(snapshot, view)) return;
+            if (!this.session.isCurrent(snapshot, view)) { this.clear(); return; }
+            this.showSuggestion(completion, pos, context.currentFormat?.insertionMode || 'inline');
             logger.debug('request:success', { length: completion.length });
         } catch (error) {
-            if (!this.session.isCurrent(snapshot, view)) return;
+            if (!this.session.isActive(snapshot, view)) return;
+            if (!this.session.isCurrent(snapshot, view)) { this.clear(); return; }
             console.warn('[InlineCompletion] request:failed', error);
             view.dispatch(view.state.tr.setMeta(inlineCompletionPluginKey, {
                 type: 'error',
@@ -157,11 +155,14 @@ export class InlineCompletionManager {
                 if (!this.session.isCurrent(snapshot, view)) return;
                 view.dispatch(view.state.tr.setMeta(inlineCompletionPluginKey, { type: 'clear' }));
             }, 1800);
+        } finally {
+            this.session.finish(snapshot);
         }
     }
 
     destroy() {
         this.cancel();
+        document.removeEventListener('keydown', this.handleDocumentEscape, true);
         this.editor.view?.dom?.removeEventListener('keydown', this.handleKeydown, true);
         try {
             this.editor.unregisterPlugin(inlineCompletionPluginKey);

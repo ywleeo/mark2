@@ -32,10 +32,8 @@ export class ToolbarAiMenu {
                 <path d="M6 8L10 12L14 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `;
-        this.cleanups.push(addClickHandler(trigger, (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.toggle();
+        this.cleanups.push(addClickHandler(trigger, () => this.toggle(), {
+            shouldHandle: event => event.type === 'click', preventDefault: true,
         }));
 
         const panel = document.createElement('div');
@@ -56,7 +54,15 @@ export class ToolbarAiMenu {
         this.onKeydown = event => {
             if (this.isOpen && event.key === 'Escape') this.close();
         };
-        this.onViewportChange = () => this.close();
+        // 鼠标按下菜单按钮时保留编辑器焦点和选区，键盘仍可直接激活按钮。
+        const preserveSelection = event => {
+            if (event.button === 0 && event.target.closest?.('button')) event.preventDefault();
+        };
+        [this.trigger, this.panel].forEach(element => {
+            element.addEventListener('mousedown', preserveSelection);
+            this.cleanups.push(() => element.removeEventListener('mousedown', preserveSelection));
+        });
+        this.onViewportChange = () => { if (this.isOpen) this.position(); };
         document.addEventListener('mousedown', this.onDocumentPointer, true);
         document.addEventListener('keydown', this.onKeydown);
         window.addEventListener('resize', this.onViewportChange);
@@ -123,10 +129,7 @@ export class ToolbarAiMenu {
                     <span class="toolbar-ai-panel__hint">${t(descriptionKey)}</span>
                 </span>
             `;
-            this.itemCleanups.push(addClickHandler(button, (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (button.disabled) return;
+            this.itemCleanups.push(addClickHandler(button, () => {
                 const payload = {
                     action: item.action,
                     range: this.snapshot?.selectionRange ? { ...this.snapshot.selectionRange } : null,
@@ -134,7 +137,10 @@ export class ToolbarAiMenu {
                 };
                 this.close();
                 this.onAction(payload);
-            }, { shouldHandle: () => !button.disabled }));
+            }, {
+                shouldHandle: event => event.type === 'click' && this.isOpen && !button.disabled,
+                preventDefault: true,
+            }));
             this.panel.appendChild(button);
         }
     }
