@@ -12,7 +12,9 @@ export class DocumentLibraryDrag {
 
     /** 按下只记录候选条目，超过阈值再进入拖拽，保留普通点击。 */
     begin(event) {
-        if (!event.isPrimary || event.button !== 0 || this.state) return;
+        if (!event.isPrimary || event.button !== 0) return;
+        // 上一次手势可能只派发了 click，新的主键按下必须从当前条目重新开始。
+        this.finish();
         this.suppressActivation = false;
         const row = event.target.closest('.document-library__entry')?.closest('[data-reorderable]');
         if (!row) return;
@@ -30,7 +32,7 @@ export class DocumentLibraryDrag {
         }, options);
         window.addEventListener('blur', () => this.finish(), { signal: listeners.signal });
         this.list.addEventListener('lostpointercapture', event => {
-            if (event.pointerId === this.state?.pointerId) this.finish();
+            if (this.state?.active && event.pointerId === this.state.pointerId) this.finish();
         }, options);
         window.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || !this.state?.active) return;
@@ -44,6 +46,11 @@ export class DocumentLibraryDrag {
     move(event) {
         const state = this.state;
         if (event.pointerId !== state?.pointerId) return;
+        // 丢失 pointerup 后的悬停移动不能让旧条目进入拖拽或提交落点。
+        if ((event.buttons & 1) === 0) {
+            this.finish();
+            return;
+        }
         if (!state.active) {
             if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 5) return;
             this.list.setPointerCapture(state.pointerId);

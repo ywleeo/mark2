@@ -2,7 +2,8 @@
 import { basename, dirname, getPathIdentityKey } from '../../utils/pathUtils.js';
 
 /** 合并文档目录与工作区状态；关闭的临时文档不会从历史重新出现。 */
-export function buildDocumentLibraryEntries({ records = [], openDocuments = [], activePath = null, titles = new Map(), query = '' }) {
+export function buildDocumentLibraryEntries({ records = [], openDocuments = [], activePath = null,
+    titles = new Map(), query = '', matchesBody = null }) {
     const openByPath = new Map(openDocuments.map(doc => [getPathIdentityKey(doc.path), doc]));
     const entries = records.map(record => {
         const doc = openByPath.get(getPathIdentityKey(record.path));
@@ -17,5 +18,6 @@ export function buildDocumentLibraryEntries({ records = [], openDocuments = [], 
     const needle = query.trim().toLocaleLowerCase();
     return entries
         .map(entry => ({ ...entry, active: getPathIdentityKey(entry.path) === getPathIdentityKey(activePath) }))
-        .filter(entry => !needle || `${entry.label}\n${entry.filename}\n${entry.location}`.toLocaleLowerCase().includes(needle));
+        .filter(entry => !needle || `${entry.label}\n${entry.filename}\n${entry.location}`.toLocaleLowerCase().includes(needle)
+            || matchesBody?.(entry.path, needle));
 }

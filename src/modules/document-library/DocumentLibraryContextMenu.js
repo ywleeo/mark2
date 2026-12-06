@@ -7,7 +7,6 @@ import { t } from '../../i18n/index.js';
 /** 文档目录专有动作沿用文件菜单的图标尺寸和圆角线条。 */
 const iconOptions = { className: 'file-tree-context-menu__icon', strokeWidth: 1.8 };
 const documentMenuIcons = {
-    open: lineIcon('<path d="M13 3H9a2 2 0 0 0-2 2v3m0 8v3a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9l-6-6Zm1 0v6h6M3 12h10m-3-3 3 3-3 3"/>', iconOptions),
     save: lineIcon('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2ZM7 3v5h9V3M7 21v-8h10v8"/>', iconOptions),
     close: lineIcon('<path d="m6 6 12 12M18 6 6 18"/>', iconOptions),
     remove: lineIcon('<path d="M4 6h16M4 12h12M4 18h6m5 0h5"/>', iconOptions),
@@ -15,10 +14,9 @@ const documentMenuIcons = {
 
 /** 右键只标记目标，不激活文档或改变列表顺序。 */
 export class DocumentLibraryContextMenu extends FileTreeContextMenu {
-    /** 注入目标是否已打开及动作回调，保存/关闭沿用现有文档生命周期。 */
-    constructor({ container, isOpen, onAction, onError }) {
+    /** 注入文档操作及错误回调，保存和关闭沿用现有文档生命周期。 */
+    constructor({ container, onAction, onError }) {
         super({ container });
-        this.isOpen = isOpen;
         this.onAction = onAction;
         this.onError = onError;
     }
@@ -26,11 +24,11 @@ export class DocumentLibraryContextMenu extends FileTreeContextMenu {
     /** 在收到目标路径后再生成菜单，未保存文档不出现磁盘操作。 */
     renderMenuContent() {
         if (!this.targetPath) return '';
-        const labels = { open: t('documentLibrary.open'), save: t('menu.save'),
+        const labels = { save: t('menu.save'),
             'open-secondary': t('contextMenu.openInSecondary'), rename: t('contextMenu.rename'),
             move: t('contextMenu.moveTo'), 'copy-path': t('contextMenu.copyPath'), reveal: this.getRevealMenuLabel(),
             close: t('documentLibrary.close'), remove: t('documentLibrary.remove'), delete: t('contextMenu.delete') };
-        const actions = getDocumentContextActions(this.targetPath, this.isOpen(this.targetPath));
+        const actions = getDocumentContextActions(this.targetPath);
         return actions.map(action => this.renderMenuItem(action, labels[action], documentMenuIcons[action] ?? this.getMenuIcon(action),
             action === 'delete' ? 'danger' : '')).join('');
     }

@@ -645,9 +645,11 @@ export function createAppBootstrap({
             fileTree,
             documentRegistry,
             untitledFileManager,
+            editorRegistry,
             handleFileSelect,
             handleTabClose,
             getCurrentPath: () => appState.getCurrentFile(),
+            getActiveViewMode: () => appState.getActiveViewMode(),
             saveDocument: () => saveCurrentFile(),
             executeCommand: (commandId, payload = {}) => commandManager.executeCommand(commandId, payload, { source: 'document-library' }),
         });

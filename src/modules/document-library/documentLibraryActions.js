@@ -2,11 +2,10 @@
 import { basename, dirname, normalizeFsPath } from '../../utils/pathUtils.js';
 import { COMMAND_IDS } from '../../core/commands/commandIds.js';
 
-/** 临时文档只提供保存和关闭；磁盘文件复用既有文件操作及确认流程。 */
-export function getDocumentContextActions(path, isOpen) {
+/** 临时文档可保存或关闭；已保存文档统一通过移除动作关闭并移出侧栏。 */
+export function getDocumentContextActions(path) {
     if (path.startsWith('untitled://')) return ['save', 'close'];
-    return ['open', 'open-secondary', 'rename', 'move', 'copy-path', 'reveal',
-        ...(isOpen ? ['close'] : []), 'remove', 'delete'];
+    return ['open-secondary', 'rename', 'move', 'copy-path', 'reveal', 'remove', 'delete'];
 }
 
 /** 校验单个文件名并构造同目录目标，避免重命名被解释成跨目录移动。 */
@@ -21,9 +20,8 @@ export function documentRenameDestination(path, name) {
 export function createDocumentContextActions({ select, close, remove, saveDocument, history, fileTree, fileService, executeCommand, requestName }) {
     return async (action, path) => {
         // 再次校验动作，防止菜单打开后路径变更或非法动作触发磁盘操作。
-        if (!getDocumentContextActions(path, true).includes(action)) return;
+        if (!getDocumentContextActions(path).includes(action)) return;
         switch (action) {
-            case 'open': return select(path);
             case 'save':
                 // 保存主栏中刚激活的目标，不能落入仍持有焦点的副栏全局保存命令。
                 if (await select(path)) return saveDocument(path);
