@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DocumentHistory } from '../src/modules/document-library/DocumentHistory.js';
 import { buildDocumentLibraryEntries } from '../src/modules/document-library/documentLibraryModel.js';
+import { DocumentLibraryDrag } from '../src/modules/document-library/DocumentLibraryDrag.js';
+import { findDocumentBodyMatches } from '../src/modules/document-library/documentLibrarySearch.js';
+import { getPathIdentityKey } from '../src/utils/pathUtils.js';
 import { extractDocumentTitle, DocumentTitleReader } from '../src/modules/document-library/documentTitle.js';
 import { createDocumentContextActions, getDocumentContextActions, documentRenameDestination }
     from '../src/modules/document-library/documentLibraryActions.js';
@@ -167,6 +170,37 @@ test('拖拽后的顺序重启可恢复，保存和重命名保留位置，新�
         ['/docs/new.md', b, hiddenOne, hiddenTwo, '/docs/renamed.md']);
 });
 
+test('侧栏漏收抬手后，悬停和下一次按下都不会沿用上一篇文档的拖拽候选', t => {
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+    t.after(() => {
+        if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+        else delete globalThis.window;
+    });
+    const list = new EventTarget();
+    list.classList = { remove() {} };
+    list.hasPointerCapture = () => false;
+    list.setPointerCapture = () => assert.fail('悬停不能捕获指针');
+    const drops = [];
+    const drag = new DocumentLibraryDrag(list, drop => drops.push(drop));
+    t.after(() => drag.destroy());
+    const first = { dataset: { path: '/first.md' }, classList: { remove() {} } };
+    const second = { dataset: { path: '/second.md' }, classList: { remove() {} } };
+    /** 模拟同一个主指针按下文档标题。 */
+    const press = row => drag.begin({ isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0,
+        target: { closest: () => ({ closest: () => row }) } });
+
+    press(first);
+    drag.move({ pointerId: 1, buttons: 0, clientX: 0, clientY: 40 });
+    assert.equal(drag.state, null);
+    press(first);
+    press(second);
+    assert.equal(drag.state.row, second);
+    drag.release({ pointerId: 1 });
+    assert.deepEqual(drops, [null, null, null]);
+    assert.equal(drag.blocksActivation({ type: 'pointerup' }), false);
+});
+
 test('文档模式连续打开复用预览，不增加固定 tab，也不清掉既有文档与未保存草稿', () => {
     const manager = createDocumentManager();
     manager.openDocument('/docs/classic.md', { pinned: true });
@@ -237,6 +271,43 @@ test('显示正文标题而不是文件名，标题、文件名和目录均可�
     assert.equal(buildDocumentLibraryEntries({ ...params, query: '春天' })[0].path, '/docs/b.md');
     assert.equal(buildDocumentLibraryEntries({ ...params, query: 'a.md' })[0].path, '/docs/a.md');
     assert.deepEqual(buildDocumentLibraryEntries({ ...params, activePath: '/docs/b.md' }).map(entry => entry.path), ['/docs/a.md', '/docs/b.md']);
+});
+
+test('侧栏搜索合并标题、已关闭文档正文和草稿正文，并保留原有列表顺序', async () => {
+    const records = [
+        { path: 'C:/Docs/Article.md', title: '一篇文章' },
+        { path: '/docs/removed.md', title: '另一篇文章' },
+        { path: '/docs/unreadable.md', title: 'Orchid 图鉴' },
+    ];
+    const signal = new AbortController().signal;
+    const matches = await findDocumentBodyMatches(
+        ['c:\\docs\\article.md', '/docs/removed.md', '/docs/unreadable.md'],
+        'orchid',
+        async path => {
+            if (path.endsWith('unreadable.md')) throw new Error('permission denied');
+            return '# 与关键词无关的标题\n\n只在正文出现的 Orchid。';
+        },
+        signal,
+    );
+    const draft = 'untitled://draft.md';
+    const content = new Map([[draft, '草稿里的 ORCHID'], ['/docs/removed.md', '']]);
+    const rows = buildDocumentLibraryEntries({
+        records, openDocuments: [{ path: draft, dirty: true }], query: '  ORCHID  ',
+        matchesBody: (path, needle) => content.has(path)
+            ? content.get(path).toLocaleLowerCase().includes(needle) : matches.has(getPathIdentityKey(path)),
+    });
+    assert.deepEqual(rows.map(row => row.path), ['C:/Docs/Article.md', '/docs/unreadable.md', draft]);
+});
+
+test('取消正文搜索后丢弃进行中读取的命中，也不再读取队列中的文档', async () => {
+    const controller = new AbortController();
+    const reads = [];
+    const search = findDocumentBodyMatches(['a', 'b', 'c', 'd'], 'keyword',
+        path => new Promise(resolve => reads.push({ path, resolve })), controller.signal);
+    controller.abort();
+    for (const read of reads) read.resolve('keyword');
+    assert.equal((await search).size, 0);
+    assert.deepEqual(reads.map(read => read.path), ['a', 'b', 'c']);
 });
 
 test('标题提取忽略元数据、注释和代码，支持 ATX、Setext 和无标题首句', () => {
@@ -344,25 +415,28 @@ function contextFixture(overrides = {}) {
     return { calls, history, dependencies, run: createDocumentContextActions(dependencies) };
 }
 
-test('右键菜单区分已关闭、已打开和临时文档，临时文档不能执行磁盘操作', async () => {
-    assert.deepEqual(getDocumentContextActions('untitled://draft.md', true), ['save', 'close']);
-    assert.equal(getDocumentContextActions('/docs/other.md', false).includes('close'), false);
-    assert.equal(getDocumentContextActions('/docs/other.md', true).includes('close'), true);
+test('右键菜单中临时文档可关闭，已保存文档可分栏打开和从列表移除', async () => {
+    assert.deepEqual(getDocumentContextActions('untitled://draft.md'), ['save', 'close']);
+    assert.deepEqual(getDocumentContextActions('/docs/other.md'),
+        ['open-secondary', 'rename', 'move', 'copy-path', 'reveal', 'remove', 'delete']);
     const fixture = contextFixture();
     for (const action of ['rename', 'move', 'delete', 'reveal', 'copy-path', 'open-secondary', 'remove']) {
         await fixture.run(action, 'untitled://draft.md');
     }
+    await fixture.run('open', '/docs/other.md');
+    await fixture.run('close', '/docs/other.md');
     assert.deepEqual(fixture.calls, []);
+    await fixture.run('close', 'untitled://draft.md');
+    assert.deepEqual(fixture.calls, [['close', 'untitled://draft.md']]);
 });
 
-test('非活动文档的右键操作绑定目标路径，复制、分栏、关闭、移除都不激活当前文档', async () => {
+test('非活动文档的右键操作绑定目标路径，复制、分栏、移除都不激活当前文档', async () => {
     const { run, calls, history } = contextFixture();
-    for (const action of ['copy-path', 'open-secondary', 'reveal', 'close', 'remove']) await run(action, '/docs/other.md');
+    for (const action of ['copy-path', 'open-secondary', 'reveal', 'remove']) await run(action, '/docs/other.md');
     assert.deepEqual(calls, [
         ['command', COMMAND_IDS.WORKSPACE_COPY_PATH, { path: '/docs/other.md', targetType: 'file' }],
         ['command', COMMAND_IDS.VIEW_OPEN_IN_SECONDARY, { path: '/docs/other.md', targetType: 'file' }],
         ['command', COMMAND_IDS.WORKSPACE_REVEAL_IN_FINDER, { path: '/docs/other.md', targetType: 'file' }],
-        ['close', '/docs/other.md'],
     ]);
     assert.deepEqual(history.list().map(record => record.path), ['/docs/current.md']);
 });

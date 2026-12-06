@@ -2,6 +2,7 @@
  * 源码位置与滚动管理器
  * 负责 sourcepos 属性的查询、光标定位以及滚动同步
  */
+import { findTextMatches } from '../../extensions/SearchExtension.js';
 
 /**
  * 找到覆盖目标源码行的最精确节点；跨度相同时优先可直接映射文本的 textblock。
@@ -419,6 +420,17 @@ export class SourceScrollManager {
     /** 清除由工作区搜索等外部导航创建的临时高亮。 */
     clearNavigationHighlight() {
         this._editor?.commands.clearNavigationHighlight?.();
+    }
+
+    /** 高亮可见正文的所有匹配，并将第一处滚到视口中央。 */
+    highlightTextMatches(query) {
+        const editor = this._editor;
+        if (!editor) return false;
+        const matches = findTextMatches(editor.state.doc, query);
+        if (!editor.commands.setNavigationHighlights(matches)) return false;
+        editor.view.dom.querySelector('.workspace-search-document-match')
+            ?.scrollIntoView({ block: 'center', inline: 'nearest' });
+        return true;
     }
 
     /** 光标在 viewport 内的相对纵坐标（0=顶 1=底）。看不到/未就绪返回 null。 */

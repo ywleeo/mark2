@@ -57,7 +57,7 @@ export class DocumentLibraryView {
     }
 
     /** 使用 textContent 渲染正文标题，避免文档内容被当作 HTML。 */
-    render(entries, query = '') {
+    render(entries, query = '', searching = false) {
         const fragment = document.createDocumentFragment();
         for (const entry of entries) {
             const row = document.createElement('div');
@@ -96,7 +96,8 @@ export class DocumentLibraryView {
         if (!entries.length) {
             const empty = document.createElement('p');
             empty.className = 'document-library__empty';
-            empty.textContent = t(query ? 'documentLibrary.noResults' : 'documentLibrary.empty');
+            empty.textContent = t(searching ? 'workspaceSearch.searching'
+                : query ? 'documentLibrary.noResults' : 'documentLibrary.empty');
             fragment.append(empty);
         }
         this.list.replaceChildren(fragment);

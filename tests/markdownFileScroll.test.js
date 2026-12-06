@@ -4,6 +4,9 @@ import test from 'node:test';
 import { EditorState } from '@tiptap/pm/state';
 import { ContentLoader } from '../src/components/markdown-editor/ContentLoader.js';
 import { TabStateManager } from '../src/components/markdown-editor/TabStateManager.js';
+import { SourceScrollManager } from '../src/components/markdown-editor/SourceScrollManager.js';
+import { NavigationHighlightExtension, navigationHighlightPluginKey } from '../src/extensions/NavigationHighlightExtension.js';
+import { SearchExtension, searchPluginKey } from '../src/extensions/SearchExtension.js';
 import { createMarkdownParser } from '../src/modules/markdownPipeline.js';
 import { createMarkdownTestSchema } from './helpers/markdownRoundTripHarness.js';
 
@@ -72,4 +75,60 @@ test('打开新 Markdown 文件时滚动到顶部，切回原标签页时恢复�
     assert.equal(frames.length, 1);
     frames.shift()();
     assert.equal(scrollContainer.scrollTop, 0);
+});
+
+test('侧栏首处与后续命中使用相同装饰，滚到首处且保留文内搜索状态', () => {
+    const parser = createMarkdownParser(createMarkdownTestSchema());
+    const doc = parser.parse('# 标题\n\n😀 **Orchid+**\n\n在下一段 orchid+，另有 orchidx。');
+    const [navigationPlugin] = NavigationHighlightExtension.config.addProseMirrorPlugins();
+    const [findPlugin] = SearchExtension.config.addProseMirrorPlugins.call({
+        options: SearchExtension.config.addOptions(),
+    });
+    const navigationCommands = NavigationHighlightExtension.config.addCommands();
+    const findCommands = SearchExtension.config.addCommands();
+    const scrollCalls = [];
+    const editor = {
+        state: EditorState.create({ doc, plugins: [navigationPlugin, findPlugin] }),
+        commands: {
+            /** 通过真实事务注册导航命中。 */
+            setNavigationHighlights(ranges) {
+                return navigationCommands.setNavigationHighlights(ranges)({
+                    state: editor.state, dispatch: tr => { editor.state = editor.state.apply(tr); },
+                });
+            },
+        },
+        view: {
+            dom: {
+                /** 模拟首个装饰元素及滚动行为。 */
+                querySelector(selector) {
+                    assert.equal(selector, '.workspace-search-document-match');
+                    return { scrollIntoView: options => scrollCalls.push(options) };
+                },
+            },
+            /** 模拟恢复标签页时安装缓存状态。 */
+            updateState(state) { editor.state = state; },
+        },
+    };
+    findCommands.setSearchTerm('下一段')({
+        state: editor.state, dispatch: tr => { editor.state = editor.state.apply(tr); },
+    });
+    const scrolling = new SourceScrollManager(() => editor, () => null);
+    assert.equal(scrolling.highlightTextMatches('orchid+'), true);
+    const ranges = navigationHighlightPluginKey.getState(editor.state);
+    assert.deepEqual(ranges.map(({ from, to }) => doc.textBetween(from, to)), ['Orchid+', 'orchid+']);
+    const decorations = navigationPlugin.props.decorations(editor.state).find();
+    assert.deepEqual(decorations.map(decoration => decoration.type.attrs.class),
+        ['workspace-search-document-match', 'workspace-search-document-match']);
+    assert.deepEqual(scrollCalls, [{ block: 'center', inline: 'nearest' }]);
+    assert.equal(searchPluginKey.getState(editor.state).searchTerm, '下一段');
+
+    const tabs = new TabStateManager({
+        getEditor: () => editor, getScrollContainer: () => null,
+        getCurrentMarkdown: () => 'source', getOriginalMarkdown: () => 'source',
+        setOriginalMarkdown() {}, setContentChanged() {},
+    });
+    tabs.save('result');
+    assert.equal(tabs.restore('result', 'source'), true);
+    assert.equal(navigationHighlightPluginKey.getState(editor.state), null);
+    assert.equal(searchPluginKey.getState(editor.state).searchTerm, '下一段');
 });
