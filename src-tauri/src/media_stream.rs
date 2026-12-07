@@ -15,8 +15,18 @@ html::-webkit-scrollbar-thumb,
 body::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, 0.55) !important; border-radius: 3px !important; }
 </style>"#;
 
-/// 从受控的预览参数解析皮肤台面色，避免把任意查询内容注入 HTML。
-fn html_preview_background(query: Option<&str>) -> Option<&'static str> {
+// 隔离文档只接收父窗口的明暗状态，补足部分浏览器的 iframe 媒体查询更新。
+const HTML_PREVIEW_APPEARANCE_SCRIPT: &str = r#"<script>
+window.addEventListener('message', (event) => {
+    const { type, appearance } = event.data ?? {};
+    if (event.source !== window.parent || type !== 'mark2:html-preview-appearance') return;
+    if (appearance !== 'light' && appearance !== 'dark') return;
+    document.documentElement.dataset.mark2PreviewAppearance = appearance;
+});
+</script>"#;
+
+/// 从受控的预览参数解析浅色和深色台面色，避免把任意查询内容注入 HTML。
+fn html_preview_backgrounds(query: Option<&str>) -> Option<(&'static str, &'static str)> {
     let query = query.unwrap_or_default();
     let skin = if query
         .split('&')
@@ -32,9 +42,6 @@ fn html_preview_background(query: Option<&str>) -> Option<&'static str> {
         return None;
     };
 
-    let uses_dark_appearance = query
-        .split('&')
-        .any(|part| part == "mark2-preview-appearance=dark");
     let color_scheme = if query
         .split('&')
         .any(|part| part == "mark2-preview-color-scheme=pine")
@@ -61,19 +68,13 @@ fn html_preview_background(query: Option<&str>) -> Option<&'static str> {
         "default"
     };
 
-    Some(match (skin, color_scheme, uses_dark_appearance) {
-        ("editorial", "pine", false) => "#faf9f6",
-        ("editorial", "pine", true) => "#1c1e1d",
-        ("editorial", "indigo", false) => "#faf9f7",
-        ("editorial", "indigo", true) => "#191b28",
-        ("editorial", "terracotta", true) => "#252a26",
-        ("editorial", _, _) => "#f3eee4",
-        ("classic", "forest", false) => "#faf9f6",
-        ("classic", "forest", true) => "#1c1e1d",
-        ("classic", "violet", false) => "#faf9f7",
-        ("classic", "violet", true) => "#18151c",
-        ("classic", "default", true) => "#151515",
-        _ => "#fdfdfd",
+    Some(match (skin, color_scheme) {
+        ("editorial", "pine") => ("#faf9f6", "#1c1e1d"),
+        ("editorial", "indigo") => ("#faf9f7", "#1d1c1f"),
+        ("editorial", _) => ("#f3eee4", "#252a26"),
+        ("classic", "forest") => ("#faf9f6", "#1c1e1d"),
+        ("classic", "violet") => ("#faf9f7", "#18151c"),
+        _ => ("#fdfdfd", "#151515"),
     })
 }
 
@@ -150,7 +151,10 @@ fn is_html_path(path: &str) -> bool {
 }
 
 /// 向 HTML 预览文档注入应用级样式，不修改磁盘上的源文件。
-fn inject_html_preview_style(buffer: Vec<u8>, preview_background: Option<&str>) -> Vec<u8> {
+fn inject_html_preview_style(
+    buffer: Vec<u8>,
+    preview_backgrounds: Option<(&str, &str)>,
+) -> Vec<u8> {
     let html = match String::from_utf8(buffer) {
         Ok(html) => html,
         Err(error) => return error.into_bytes(),
@@ -164,9 +168,19 @@ fn inject_html_preview_style(buffer: Vec<u8>, preview_background: Option<&str>) 
         .rfind("</head>")
         .or_else(|| lower.rfind("</html>"))
         .unwrap_or(html.len());
-    let skin_style = preview_background.map(|background| {
+    // 媒体查询提供初始颜色，父窗口同步的外观优先，切换时无需重新加载。
+    let skin_style = preview_backgrounds.map(|(light, dark)| {
         format!(
-            r#"<style data-mark2-preview-skin-style>html, body {{ background-color: {background} !important; }}</style>"#
+            r#"<style data-mark2-preview-skin-style>
+html {{ --mark2-preview-background: {light}; }}
+@media (prefers-color-scheme: dark) {{
+    html {{ --mark2-preview-background: {dark}; }}
+}}
+html[data-mark2-preview-appearance="light"] {{ --mark2-preview-background: {light}; }}
+html[data-mark2-preview-appearance="dark"] {{ --mark2-preview-background: {dark}; }}
+html, body {{ background-color: var(--mark2-preview-background) !important; }}
+</style>
+{HTML_PREVIEW_APPEARANCE_SCRIPT}"#
         )
     });
     let extra_capacity = skin_style.as_ref().map_or(0, String::len);
@@ -201,8 +215,8 @@ pub fn build_stream_response(
     if is_html_path(&file_path) {
         let mut buffer = Vec::with_capacity(file_size as usize);
         file.read_to_end(&mut buffer).map_err(|e| e.to_string())?;
-        let preview_background = html_preview_background(request.uri().query());
-        let buffer = inject_html_preview_style(buffer, preview_background);
+        let preview_backgrounds = html_preview_backgrounds(request.uri().query());
+        let buffer = inject_html_preview_style(buffer, preview_backgrounds);
         return Response::builder()
             .status(StatusCode::OK)
             .header(CONTENT_TYPE, guess_mime(&file_path))
@@ -268,7 +282,9 @@ pub fn build_stream_response(
 
 #[cfg(test)]
 mod tests {
-    use super::{html_preview_background, inject_html_preview_style, HTML_PREVIEW_SCROLLBAR_STYLE};
+    use super::{
+        html_preview_backgrounds, inject_html_preview_style, HTML_PREVIEW_SCROLLBAR_STYLE,
+    };
 
     /// 样式应插入 head 末尾，确保作用于 iframe 内部的真实滚动容器。
     #[test]
@@ -302,57 +318,47 @@ mod tests {
         assert_eq!(result, source);
     }
 
-    /// 两种皮肤都只能从白名单方案解析 iframe 台面色。
+    /// 两种皮肤都从白名单配色中解析浅色和深色台面。
     #[test]
-    fn injects_preview_background_from_controlled_query() {
+    fn resolves_preview_backgrounds_from_controlled_query() {
+        let cases = [
+            ("editorial", "terracotta", ("#f3eee4", "#252a26")),
+            ("editorial", "pine", ("#faf9f6", "#1c1e1d")),
+            ("editorial", "indigo", ("#faf9f7", "#1d1c1f")),
+            ("classic", "default", ("#fdfdfd", "#151515")),
+            ("classic", "forest", ("#faf9f6", "#1c1e1d")),
+            ("classic", "violet", ("#faf9f7", "#18151c")),
+        ];
+        for (skin, scheme, expected) in cases {
+            let query = format!("mark2-preview-skin={skin}&mark2-preview-color-scheme={scheme}");
+            assert_eq!(html_preview_backgrounds(Some(&query)), Some(expected));
+        }
         assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=editorial&mark2-preview-appearance=light"
-            )),
-            Some("#f3eee4")
+            html_preview_backgrounds(Some("mark2-preview-skin=classic")),
+            Some(("#fdfdfd", "#151515"))
         );
         assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=editorial&mark2-preview-appearance=dark"
-            )),
-            Some("#252a26")
-        );
-        assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=editorial&mark2-preview-appearance=light&mark2-preview-color-scheme=pine"
-            )),
-            Some("#faf9f6")
-        );
-        assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=editorial&mark2-preview-appearance=dark&mark2-preview-color-scheme=indigo"
-            )),
-            Some("#191b28")
-        );
-        assert_eq!(
-            html_preview_background(Some("mark2-preview-skin=classic")),
-            Some("#fdfdfd")
-        );
-        assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=classic&mark2-preview-appearance=dark&mark2-preview-color-scheme=forest"
-            )),
-            Some("#1c1e1d")
-        );
-        assert_eq!(
-            html_preview_background(Some(
-                "mark2-preview-skin=classic&mark2-preview-appearance=light&mark2-preview-color-scheme=violet"
-            )),
-            Some("#faf9f7")
-        );
-        assert_eq!(
-            html_preview_background(Some("mark2-preview-skin=unknown")),
+            html_preview_backgrounds(Some("mark2-preview-skin=unknown")),
             None
         );
+    }
 
+    /// 同一份预览响应包含两种台面色，跟随 iframe 外观实时切换。
+    #[test]
+    fn injects_adaptive_preview_backgrounds() {
         let source = b"<html><head></head><body style=\"background:#ddd\">x</body></html>";
+        let backgrounds = html_preview_backgrounds(Some("mark2-preview-skin=editorial"));
         let result =
-            String::from_utf8(inject_html_preview_style(source.to_vec(), Some("#f3eee4"))).unwrap();
-        assert!(result.contains("html, body { background-color: #f3eee4 !important; }"));
+            String::from_utf8(inject_html_preview_style(source.to_vec(), backgrounds)).unwrap();
+
+        assert!(result.contains("html { --mark2-preview-background: #f3eee4; }"));
+        assert!(result.contains(
+            "@media (prefers-color-scheme: dark) {\n    html { --mark2-preview-background: #252a26; }"
+        ));
+        assert!(result.contains(r#"html[data-mark2-preview-appearance="light"] { --mark2-preview-background: #f3eee4; }"#));
+        assert!(result.contains(
+            r#"html[data-mark2-preview-appearance="dark"] { --mark2-preview-background: #252a26; }"#
+        ));
+        assert!(result.contains(super::HTML_PREVIEW_APPEARANCE_SCRIPT));
     }
 }
