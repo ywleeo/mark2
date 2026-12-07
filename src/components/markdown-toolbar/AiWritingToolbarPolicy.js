@@ -40,7 +40,6 @@ export const AI_WRITING_TOOLBAR_ACTIONS = [
         descriptionKey: 'aiWriting.translateDescription',
         icon: 'language',
         scene: 'translation',
-        requiresSelection: true,
     },
     {
         action: 'inspiration',
@@ -73,8 +72,11 @@ export function resolveAiWritingToolbarActions(state = {}) {
         const sceneConfigured = Boolean(state[`${definition.scene}Configured`]);
         const selectionReady = !definition.requiresSelection || hasSelection;
         const editorAvailable = state.editorAvailable !== false;
+        const translatesDocument = definition.action === 'translate' && !hasSelection;
         return {
             ...definition,
+            labelKey: translatesDocument ? 'aiWriting.translateDocument' : definition.labelKey,
+            descriptionKey: translatesDocument ? 'aiWriting.translateDocumentDescription' : definition.descriptionKey,
             enabled: editorAvailable && sceneConfigured && selectionReady,
             reasonKey: !editorAvailable
                 ? 'aiWriting.richViewOnly'

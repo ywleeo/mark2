@@ -8,6 +8,8 @@ import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState } from 'pro
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { markdownItCjkEmphasis } from '../utils/markdownItCjkEmphasis.js';
 import { addDetailsBlockMarkdownRule } from './detailsBlockMarkdown.js';
+import { addTranslationMarkdownRule, TRANSLATION_BLOCK_CLASS, TRANSLATION_BLOCK_OPEN,
+    TRANSLATION_BLOCK_CLOSE } from '../features/aiWriting/TranslationMarkdown.js';
 
 function listIsTight(tokens, i) {
     while (++i < tokens.length) {
@@ -92,7 +94,8 @@ function injectBlankLinePlaceholders(tokens) {
     return out;
 }
 
-function createMarkdownTokenizer() {
+/** 创建与当前 ProseMirror 架构匹配的 Markdown 分词器。 */
+function createMarkdownTokenizer({ translationBlocks }) {
     const md = new MarkdownIt({
         html: true,
         breaks: true,
@@ -118,6 +121,7 @@ function createMarkdownTokenizer() {
 
     // details 必须在通用 html_block 之前识别，否则开始/正文/结束会被拆成互不关联的块。
     addDetailsBlockMarkdownRule(md);
+    if (translationBlocks) addTranslationMarkdownRule(md);
 
     md.use(texmath, {
         engine: katex,
@@ -217,7 +221,7 @@ function applyMarksToInline(node, marks) {
 }
 
 export function createMarkdownParser(schema) {
-    const tokenizer = createMarkdownTokenizer();
+    const tokenizer = createMarkdownTokenizer({ translationBlocks: Boolean(schema.nodes.htmlDiv) });
     // 包一层 tokenizer.parse：拿到原 token 流后，按行号差注入"空段落"占位 token，
     // 让顶层 block 之间的多余空行能进 doc。MarkdownParser 内部正是调 tokenizer.parse。
     const origTokenizeParse = tokenizer.parse.bind(tokenizer);
@@ -333,6 +337,11 @@ export function createMarkdownParser(schema) {
         },
         details_summary: { block: 'detailsSummary' },
     };
+
+    if (schema.nodes.htmlDiv) {
+        tokens.mark2_translation = { block: 'htmlDiv',
+            getAttrs: tok => ({ class: TRANSLATION_BLOCK_CLASS, sourcepos: getSourcepos(tok) }) };
+    }
 
     const parser = new MarkdownParser(schema, tokenizer, tokens);
 
@@ -890,6 +899,15 @@ export function createMarkdownSerializer(schema) {
             state.renderContent(node);
         },
         htmlDiv(state, node) {
+            if (node.attrs.class === TRANSLATION_BLOCK_CLASS) {
+                // 空行让其他 Markdown 阅读器也按 Markdown 解析 div 内的正文。
+                state.write(`${TRANSLATION_BLOCK_OPEN}\n\n`);
+                state.renderContent(node);
+                state.flushClose(2);
+                state.write(TRANSLATION_BLOCK_CLOSE);
+                state.closeBlock(node);
+                return;
+            }
             const attrs = serializeHtmlAttributes(node.attrs || {});
             state.write(`<div${attrs}>`);
             state.renderContent(node);

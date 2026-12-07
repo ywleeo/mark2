@@ -83,7 +83,8 @@
     gap: 5px;
     box-sizing: border-box;
     max-width: 100%;
-    padding: 3px 7px;
+    padding-block: 3px;
+    padding-inline: 11px;
     border: 1px solid var(--ai-work-border);
     border-radius: 999px;
     background: var(--ai-work-bg);
@@ -117,7 +118,9 @@
 
 .ai-work-status::before {
     content: '';
-    flex: 0 0 6px;
+    /* 显式宽度让 WebKit 把圆点计入胶囊的固有宽度。 */
+    flex: none;
+    width: 6px;
     height: 6px;
     border-radius: 50%;
     background: currentColor;
@@ -798,6 +801,27 @@
 /* 段落 */
 .tiptap-editor p {
     margin-bottom: 1em;
+}
+
+/* 译文贴在原文下方，较小的字级和弱化颜色保留正文的阅读层次。 */
+.tiptap-editor .mark2-translation {
+    --editorial-md-ink: var(--editorial-md-muted);
+    margin-block: 0.2em 0.95em;
+    color: var(--editorial-md-muted, var(--text-secondary, var(--translation-muted, #656d76)));
+    font-size: 0.88em;
+    line-height: 1.55;
+}
+
+:root[data-theme-appearance='dark'] .tiptap-editor .mark2-translation {
+    --translation-muted: #a5aeb9;
+}
+
+.tiptap-editor .mark2-translation > p {
+    margin: 0;
+}
+
+.tiptap-editor .mark2-translation > p + p {
+    margin-block-start: 0.4em;
 }
 
 /* 代码块 */
