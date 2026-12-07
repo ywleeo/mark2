@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { DocumentHistory } from '../src/modules/document-library/DocumentHistory.js';
 import { buildDocumentLibraryEntries } from '../src/modules/document-library/documentLibraryModel.js';
 import { DocumentLibraryDrag } from '../src/modules/document-library/DocumentLibraryDrag.js';
-import { findDocumentBodyMatches } from '../src/modules/document-library/documentLibrarySearch.js';
-import { getPathIdentityKey } from '../src/utils/pathUtils.js';
 import { extractDocumentTitle, DocumentTitleReader } from '../src/modules/document-library/documentTitle.js';
 import { createDocumentContextActions, getDocumentContextActions, documentRenameDestination }
     from '../src/modules/document-library/documentLibraryActions.js';
@@ -259,55 +257,15 @@ test('活动草稿关闭使用尚未同步到模型的实时输入', () => {
         documentRegistry: { getDocument: () => ({ getContent: () => '旧快照' }) } }), '最新输入');
 });
 
-test('显示正文标题而不是文件名，标题、文件名和目录均可用于搜索且顺序保持稳定', () => {
+test('侧栏显示正文标题并保持文档顺序', () => {
     const params = {
         records: [{ path: '/docs/a.md', title: '城市交通的三种选择', lastUsedAt: 10 },
             { path: '/docs/b.md', title: '春天的第一封信', lastUsedAt: 20 }],
     };
     const entries = buildDocumentLibraryEntries(params);
     assert.equal(entries[0].label, '城市交通的三种选择');
-    assert.equal(entries[0].filename, 'a.md');
     assert.equal(entries[1].label, '春天的第一封信');
-    assert.equal(buildDocumentLibraryEntries({ ...params, query: '春天' })[0].path, '/docs/b.md');
-    assert.equal(buildDocumentLibraryEntries({ ...params, query: 'a.md' })[0].path, '/docs/a.md');
     assert.deepEqual(buildDocumentLibraryEntries({ ...params, activePath: '/docs/b.md' }).map(entry => entry.path), ['/docs/a.md', '/docs/b.md']);
-});
-
-test('侧栏搜索合并标题、已关闭文档正文和草稿正文，并保留原有列表顺序', async () => {
-    const records = [
-        { path: 'C:/Docs/Article.md', title: '一篇文章' },
-        { path: '/docs/removed.md', title: '另一篇文章' },
-        { path: '/docs/unreadable.md', title: 'Orchid 图鉴' },
-    ];
-    const signal = new AbortController().signal;
-    const matches = await findDocumentBodyMatches(
-        ['c:\\docs\\article.md', '/docs/removed.md', '/docs/unreadable.md'],
-        'orchid',
-        async path => {
-            if (path.endsWith('unreadable.md')) throw new Error('permission denied');
-            return '# 与关键词无关的标题\n\n只在正文出现的 Orchid。';
-        },
-        signal,
-    );
-    const draft = 'untitled://draft.md';
-    const content = new Map([[draft, '草稿里的 ORCHID'], ['/docs/removed.md', '']]);
-    const rows = buildDocumentLibraryEntries({
-        records, openDocuments: [{ path: draft, dirty: true }], query: '  ORCHID  ',
-        matchesBody: (path, needle) => content.has(path)
-            ? content.get(path).toLocaleLowerCase().includes(needle) : matches.has(getPathIdentityKey(path)),
-    });
-    assert.deepEqual(rows.map(row => row.path), ['C:/Docs/Article.md', '/docs/unreadable.md', draft]);
-});
-
-test('取消正文搜索后丢弃进行中读取的命中，也不再读取队列中的文档', async () => {
-    const controller = new AbortController();
-    const reads = [];
-    const search = findDocumentBodyMatches(['a', 'b', 'c', 'd'], 'keyword',
-        path => new Promise(resolve => reads.push({ path, resolve })), controller.signal);
-    controller.abort();
-    for (const read of reads) read.resolve('keyword');
-    assert.equal((await search).size, 0);
-    assert.deepEqual(reads.map(read => read.path), ['a', 'b', 'c']);
 });
 
 test('标题提取忽略元数据、注释和代码，支持 ATX、Setext 和无标题首句', () => {
@@ -368,16 +326,17 @@ test('关闭 tab 不移除历史，未命名文档不持久化，列表移除不
     assert.equal(openDocuments[0].dirty, true);
 });
 
-test('侧栏搜索支持同名文档目录区分，未保存状态与当前选中来自文档会话', () => {
+test('同名文档按路径区分当前选中和未保存状态', () => {
     const rows = buildDocumentLibraryEntries({
         records: [{ path: '/work/文章.md', lastUsedAt: 20 }, { path: '/notes/文章.md', lastUsedAt: 10 }],
-        openDocuments: [{ path: '/work/文章.md', dirty: true }], activePath: '/work/文章.md', query: '/work',
+        openDocuments: [{ path: '/work/文章.md', dirty: true }], activePath: '/work/文章.md',
     });
-    assert.equal(rows.length, 1);
+    assert.equal(rows.length, 2);
     assert.equal(rows[0].label, '文章.md');
-    assert.equal(rows[0].location, '/work');
     assert.equal(rows[0].dirty, true);
     assert.equal(rows[0].active, true);
+    assert.equal(rows[1].dirty, false);
+    assert.equal(rows[1].active, false);
 });
 
 test('索引快照不共享引用，存储失败会回报且保留当前内存记录', () => {

@@ -1,9 +1,10 @@
 /** Editorial 的文档列表视图，只呈现文档操作，导航与存储由控制器注入。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
+import { lineIcon } from '../../icons/uiIcons.js';
 import { t } from '../../i18n/index.js';
 import { DocumentLibraryDrag } from './DocumentLibraryDrag.js';
 
-/** 文档目录的 DOM 与交互，列表刷新不重建搜索框或改变输入焦点。 */
+/** 文档目录的 DOM 与交互，列表刷新仅替换文档条目。 */
 export class DocumentLibraryView {
     /** @param {HTMLElement} host - 侧栏宿主。 @param {object} actions - 新建、打开、搜索、移除和关闭回调。 */
     constructor(host, actions) {
@@ -14,7 +15,9 @@ export class DocumentLibraryView {
             <section class="document-library">
                 <div class="skin-masthead">
                     <span class="skin-masthead__name" role="img" aria-label="Mark2"><span class="skin-masthead__word" aria-hidden="true">Mark</span><span class="skin-masthead__edition" aria-hidden="true">2</span></span>
-                    <button type="button" class="skin-masthead__action" data-action="full-search" aria-label="${t('workspaceSearch.title')}" title="${t('workspaceSearch.title')}">⌕</button>
+                    <button type="button" class="skin-masthead__action document-library__workspace-search" data-action="full-search" aria-label="${t('workspaceSearch.title')}" title="${t('workspaceSearch.title')}">
+                        ${lineIcon('<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/>', { size: 12, strokeWidth: 2 })}
+                    </button>
                 </div>
                 <header class="document-library__header">
                     <h2>${t('documentLibrary.title')}</h2>
@@ -23,7 +26,6 @@ export class DocumentLibraryView {
                         <button type="button" data-action="open">${t('documentLibrary.open')}</button>
                     </div>
                 </header>
-                <input class="document-library__search" type="search" spellcheck="false" placeholder="${t('documentLibrary.search')}" aria-label="${t('documentLibrary.search')}">
                 <div class="document-library__status" role="status" aria-live="polite" hidden></div>
                 <nav class="document-library__list" aria-label="${t('documentLibrary.title')}"></nav>
             </section>`;
@@ -32,10 +34,7 @@ export class DocumentLibraryView {
             this.keepScrollOnRender ||= Boolean(drop);
             actions.finishDrag(drop);
         });
-        this.input = host.querySelector('input');
         this.status = host.querySelector('[role="status"]');
-        this.onInput = () => actions.filter(this.input.value);
-        this.input.addEventListener('input', this.onInput);
         this.clickCleanup = addClickHandler(host, event => {
             const button = event.target.closest('button[data-action]');
             if (!button || button.disabled) return;
@@ -57,7 +56,7 @@ export class DocumentLibraryView {
     }
 
     /** 使用 textContent 渲染正文标题，避免文档内容被当作 HTML。 */
-    render(entries, query = '', searching = false) {
+    render(entries) {
         const fragment = document.createDocumentFragment();
         for (const entry of entries) {
             const row = document.createElement('div');
@@ -96,8 +95,7 @@ export class DocumentLibraryView {
         if (!entries.length) {
             const empty = document.createElement('p');
             empty.className = 'document-library__empty';
-            empty.textContent = t(searching ? 'workspaceSearch.searching'
-                : query ? 'documentLibrary.noResults' : 'documentLibrary.empty');
+            empty.textContent = t('documentLibrary.empty');
             fragment.append(empty);
         }
         this.list.replaceChildren(fragment);
@@ -193,7 +191,6 @@ export class DocumentLibraryView {
         this.cancelRename?.();
         this.drag.destroy();
         this.clickCleanup?.();
-        this.input.removeEventListener('input', this.onInput);
         this.host.replaceChildren();
     }
 }

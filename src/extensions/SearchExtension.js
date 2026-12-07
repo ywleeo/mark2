@@ -1,20 +1,21 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { createLiteralSearchPattern } from '../utils/literalSearch.js';
 
 export const searchPluginKey = new PluginKey('search');
 
-/** 查找渲染文本中实际可见的命中，供文内搜索和文档导航共用。 */
-export function findTextMatches(doc, searchTerm, caseSensitive) {
+// 搜索匹配函数
+function findMatches(doc, searchTerm, caseSensitive) {
     if (!searchTerm) return [];
 
     const results = [];
-    const searchRegex = createLiteralSearchPattern(searchTerm, caseSensitive);
+    const escapedTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     doc.descendants((node, pos) => {
         if (node.isText) {
             const text = node.text;
+            // 每次都创建新的正则表达式，避免 lastIndex 问题
+            const searchRegex = new RegExp(escapedTerm, caseSensitive ? 'g' : 'gi');
             let match;
 
             while ((match = searchRegex.exec(text)) !== null) {
@@ -78,7 +79,7 @@ export const SearchExtension = Extension.create({
 
                             const previousResults = meta?.results ?? value.results;
                             const previousIndex = meta?.currentIndex ?? value.currentIndex;
-                            const updatedResults = findTextMatches(tr.doc, searchTerm, nextState.caseSensitive);
+                            const updatedResults = findMatches(tr.doc, searchTerm, nextState.caseSensitive);
 
                             let currentIndex = previousIndex;
                             if (updatedResults.length === 0) {
@@ -141,7 +142,7 @@ export const SearchExtension = Extension.create({
     addCommands() {
         return {
             setSearchTerm: (searchTerm, caseSensitive = false) => ({ state, dispatch }) => {
-                const results = findTextMatches(state.doc, searchTerm, caseSensitive);
+                const results = findMatches(state.doc, searchTerm, caseSensitive);
 
                 if (dispatch) {
                     dispatch(

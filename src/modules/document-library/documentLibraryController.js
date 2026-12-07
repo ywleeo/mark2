@@ -12,24 +12,15 @@ import { getPathIdentityKey } from '../../utils/pathUtils.js';
 import { getDocumentCloseTarget, isDocumentWorkspace } from './documentNavigation.js';
 import { isMissingDocumentError, pruneMissingDocuments } from './documentAvailability.js';
 import { createDocumentRemovalAction } from './documentRemoval.js';
-import { findDocumentBodyMatches } from './documentLibrarySearch.js';
-
-const SEARCH_DEBOUNCE_MS = 180;
-
-/** 创建 Editorial 文档导航，皮肤切换时保留历史和搜索输入。 */
+/** 创建 Editorial 文档导航，皮肤切换时保留文档历史。 */
 export function createDocumentLibraryController({ host, documentManager, fileService, recentFilesService, fileTree,
-    documentRegistry, untitledFileManager, editorRegistry, handleFileSelect, handleTabClose, getCurrentPath,
-    getActiveViewMode, saveDocument,
+    documentRegistry, untitledFileManager, handleFileSelect, handleTabClose, getCurrentPath, saveDocument,
     executeCommand, history = new DocumentHistory() }) {
-    let query = '';
     let disposed = false;
     let frame = null;
     let titleTimer = null;
     let availabilityCheck = null;
     let refreshAfterDrag = false;
-    let bodySearch = null;
-    let highlightRequest = 0;
-    let highlightedResult = null;
     const pendingEdits = new Set();
     const isWriting = isDocumentWorkspace;
 
@@ -40,78 +31,41 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         if (path.startsWith('untitled://')) return untitledFileManager?.getContent?.(path) || '';
         return null;
     };
-    /** 标题和正文搜索沿用相同的本地文本读取范围与文件大小限制。 */
-    const readSavedContent = async (path, options) => {
-        if (!['markdown', 'code'].includes(getViewModeForPath(path))) return '';
-        const metadata = await fileService.metadata(path);
-        if (metadata.file_size > 2 * 1024 * 1024) return '';
-        return fileService.readText(path, options);
-    };
     const titleReader = new DocumentTitleReader({
-        readContent: path => memoryContent(path) ?? readSavedContent(path),
+        /** 优先读取内存正文，其次读取用于提取标题的本地文本。 */
+        readContent: async path => {
+            const content = memoryContent(path);
+            if (content !== null) return content;
+            if (!['markdown', 'code'].includes(getViewModeForPath(path))) return '';
+            const metadata = await fileService.metadata(path);
+            if (metadata.file_size > 2 * 1024 * 1024) return '';
+            return fileService.readText(path);
+        },
         onTitle: (path, title) => { history.setTitle(path, title); refresh(); },
     });
 
-    /** 当前编辑器内容优先，已删除的未保存文字不会命中磁盘旧版本。 */
-    const matchesBody = (path, needle) => {
-        const content = memoryContent(path);
-        if (content !== null) return content.toLocaleLowerCase().includes(needle);
-        return bodySearch?.needle === needle && bodySearch.matches.has(getPathIdentityKey(path));
-    };
-
     /** 磁盘记录与当前临时文档的联合视图。 */
-    const entries = (searchQuery = query, records = history.list()) => {
+    const entries = (records = history.list()) => {
         const documents = documentManager.getOpenDocuments();
         const active = documentManager.getActiveDocument();
         if (active && !documents.some(doc => doc.path === active.path)) documents.push(active);
         return buildDocumentLibraryEntries({ records, openDocuments: documents, activePath: active?.path,
-            titles: titleReader.titles, query: searchQuery, matchesBody });
+            titles: titleReader.titles });
     };
 
-    /** 输入、搜索范围或工作区变化后丢弃过期查询。 */
-    const stopBodySearch = () => {
-        if (!bodySearch) return;
-        clearTimeout(bodySearch.timer);
-        bodySearch.controller.abort();
-        bodySearch = null;
-    };
-
-    /** 只在关键词或文档范围变化时启动查询，排序和标题刷新复用当前结果。 */
-    const updateBodySearch = records => {
-        const needle = query.trim().toLocaleLowerCase();
-        const paths = records.map(record => record.path);
-        if (bodySearch?.needle === needle && paths.length === bodySearch.paths.size
-            && paths.every(path => bodySearch.paths.has(path))) return;
-        stopBodySearch();
-        if (!needle || !paths.length) return;
-
-        const controller = new AbortController();
-        const search = { needle, controller, paths: new Set(paths), matches: new Set(), pending: true };
-        bodySearch = search;
-        search.timer = setTimeout(async () => {
-            const matches = await findDocumentBodyMatches(paths, needle,
-                path => readSavedContent(path, { requestAuthorization: false }), controller.signal);
-            if (controller.signal.aborted) return;
-            search.matches = matches;
-            search.pending = false;
-            refresh();
-        }, SEARCH_DEBOUNCE_MS);
-    };
-
-    /** 合并生命周期事件导致的重复重绘，避免重建搜索框。 */
+    /** 合并生命周期事件导致的重复重绘。 */
     const refresh = () => {
         if (disposed || frame !== null) return;
         frame = requestAnimationFrame(() => {
             frame = null;
             if (isWriting()) {
-                const records = history.list();
-                updateBodySearch(records);
                 if (view.isDragging()) {
                     refreshAfterDrag = true;
                     return;
                 }
                 refreshAfterDrag = false;
-                view.render(entries(query, records), query.trim(), bodySearch?.pending);
+                const records = history.list();
+                view.render(entries(records));
                 for (const record of records) titleReader.ensure(record.path, record.title);
                 for (const doc of documentManager.getOpenDocuments()) {
                     if (doc.path.startsWith('untitled://') && !titleReader.titles.has(doc.path)) {
@@ -155,51 +109,23 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         }
     };
 
-    /** 清除侧栏上一次结果创建的高亮，保留编辑器内搜索。 */
-    const clearResultHighlight = () => {
-        highlightedResult?.editor.clearNavigationHighlight?.();
-        highlightedResult = null;
-    };
-
-    /** 文档和滚动状态就绪后，只对仍有效的侧栏点击标记正文。 */
-    const selectResult = async path => {
-        const request = ++highlightRequest;
-        const term = query.trim();
-        clearResultHighlight();
-        if (!await select(path) || !term) return;
-        const key = getPathIdentityKey(path);
-        requestAnimationFrame(() => {
-            if (disposed || request !== highlightRequest || !isWriting()
-                || getPathIdentityKey(getCurrentPath()) !== key) return;
-            const mode = getActiveViewMode?.();
-            const editor = mode === 'markdown' ? editorRegistry?.getMarkdownEditor()
-                : mode === 'code' ? editorRegistry?.getCodeEditor() : null;
-            if (editor?.highlightTextMatches(term)) highlightedResult = { editor, key };
-        });
-    };
     /** 预览与固定草稿分别走原有关闭流程，沿用保存确认和文档资源释放。 */
     const close = (path, options) => handleTabClose(getDocumentCloseTarget(path, documentManager.getDocumentByPath(path)), options);
     /** 打开的文档沿用生命周期真源，不能把后台正文缓存误当作打开状态。 */
     const isOpen = path => Boolean(documentManager.getDocumentByPath(path))
         || getPathIdentityKey(getCurrentPath()) === getPathIdentityKey(path);
-    const remove = createDocumentRemovalAction({ getEntries: entries, getAllEntries: () => entries(''),
+    const remove = createDocumentRemovalAction({ getEntries: entries,
         getCurrentPath, isOpen, close, select,
         removeRecord: path => history.remove(path) });
     const view = new DocumentLibraryView(host, {
         new: () => executeCommand(COMMAND_IDS.DOCUMENT_NEW_UNTITLED),
         open: () => executeCommand(COMMAND_IDS.APP_OPEN_FILE),
         fullSearch: () => executeCommand(COMMAND_IDS.WORKSPACE_SEARCH),
-        filter: value => {
-            query = value;
-            highlightRequest += 1;
-            clearResultHighlight();
-            refresh();
-        },
         finishDrag: drop => {
             if (drop) history.reorder(drop.source, drop.target, drop.position);
             if (refreshAfterDrag) refresh();
         },
-        select: selectResult,
+        select,
         remove: path => remove(path).catch(error => { view.setStatus(error?.message || t('documentLibrary.openFailed')); }),
         close,
     });
@@ -224,8 +150,6 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
 
     /** 文档打开、编辑、重命名与关闭都由既有管理器提供，临时路径不会持久化。 */
     const unsubscribeDocuments = documentManager.subscribe(event => {
-        if (event.type === 'activate' && highlightedResult
-            && highlightedResult.key !== getPathIdentityKey(event.path)) clearResultHighlight();
         if (event.type === 'rename') history.rename(event.oldPath, event.newPath);
         if (event.path && (['open', 'activate'].includes(event.type) || (event.type === 'dirty' && event.dirty))) {
             history.touch(event.path, {
@@ -244,7 +168,6 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         if (!['content', 'reload', 'saved'].includes(event?.type)) return;
         // 自动顺序随保存更新，手动调整过的列表保留用户指定的位置。
         history.recordSave(path, event);
-        if (event.type === 'reload' || (event.type === 'saved' && event.contentChanged)) stopBodySearch();
         pendingEdits.add(path);
         clearTimeout(titleTimer);
         titleTimer = setTimeout(() => {
@@ -253,25 +176,13 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
                 if (content !== null) titleReader.update(editedPath, content);
             }
             pendingEdits.clear();
-            if (query.trim()) refresh();
         }, 240);
     });
-
-    /** 返回窗口时重新搜索磁盘，反映其他程序写入的正文。 */
-    const onWindowFocus = () => {
-        if (!isWriting()) return;
-        stopBodySearch();
-        refresh();
-        void checkAvailability();
-    };
 
     /** 文档模式切换与文件夹模式使用独立视图，隐藏的文件树仍负责已有文件导航。 */
     const syncProfile = () => {
         contextMenu.hideMenu();
         if (!isWriting()) {
-            highlightRequest += 1;
-            clearResultHighlight();
-            stopBodySearch();
             view.cancelRename?.();
             view.cancelDrag();
         }
@@ -280,7 +191,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         void checkAvailability();
     };
     document.addEventListener('workspace-profile-changed', syncProfile);
-    window.addEventListener('focus', onWindowFocus);
+    window.addEventListener('focus', checkAvailability);
     syncProfile();
     return {
         /** 关闭临时预览时恢复来源，关闭正式文档时继续走侧栏移除事务。 */
@@ -298,14 +209,12 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
             disposed = true;
             if (frame !== null) cancelAnimationFrame(frame);
             clearTimeout(titleTimer);
-            clearResultHighlight();
-            stopBodySearch();
             titleReader.destroy();
             unsubscribeDocuments();
             unsubscribeHistory();
             unsubscribeContent?.();
             document.removeEventListener('workspace-profile-changed', syncProfile);
-            window.removeEventListener('focus', onWindowFocus);
+            window.removeEventListener('focus', checkAvailability);
             contextMenu.dispose();
             view.destroy();
         },
