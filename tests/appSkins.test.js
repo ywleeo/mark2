@@ -145,7 +145,7 @@ test('Editorial 松墨与靛青的预览和嵌入 HTML 颜色保持一致', asyn
             readPaletteHex(css, lightSelector, '--editorial-palette-ink'),
             readPaletteHex(css, lightSelector, '--editorial-palette-accent'),
         ], `${scheme} 的设置预览与实际配色不一致`);
-        assert.ok(mediaStream.includes(`("editorial", "${scheme}", false) => "${paper}"`), `${scheme} 的嵌入 HTML 台面与 View 不一致`);
+        assert.ok(mediaStream.includes(`("editorial", "${scheme}") => ("${paper}", "${darkPaper}")`), `${scheme} 的嵌入 HTML 台面与 View 不一致`);
         assert.notEqual(darkPaper, terracottaDark, `${scheme} 暗色与红陶应保持独立`);
     }
 
