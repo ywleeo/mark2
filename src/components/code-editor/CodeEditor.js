@@ -5,7 +5,6 @@ import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, indentUnit, f
 import { getAppServices } from '../../services/appServices.js';
 import { isFileAccessPermissionError } from '../../utils/fileAccessErrors.js';
 import { normalizeFsPath } from '../../utils/pathUtils.js';
-import { createLiteralSearchPattern } from '../../utils/literalSearch.js';
 import {
     ensureMarkdownTrailingEmptyLine,
     shouldEnforceMarkdownTrailingEmptyLine,
@@ -840,26 +839,6 @@ export class CodeEditor {
         });
     }
 
-    /** 高亮现有代码文档中的所有字面匹配，并滚到第一处。 */
-    highlightTextMatches(query) {
-        if (!this.editor || !query) return false;
-        const text = this.editor.state.doc.toString();
-        const matches = Array.from(text.matchAll(createLiteralSearchPattern(query)));
-        if (!matches.length) {
-            this.clearNavigationHighlight();
-            return false;
-        }
-        const mark = Decoration.mark({ class: 'workspace-search-document-match' });
-        const ranges = matches.map(match => mark.range(match.index, match.index + match[0].length));
-        this.editor.dispatch({
-            effects: [
-                setNavigationHighlight.of(Decoration.set(ranges)),
-                EditorView.scrollIntoView(matches[0].index, { y: 'center' }),
-            ],
-        });
-        return true;
-    }
-
     setPositionOnly(lineNumber, column = 1) {
         if (!this.editor || !Number.isFinite(lineNumber) || lineNumber < 1) return;
         const line = this._safeGetLine(lineNumber);
@@ -1109,14 +1088,9 @@ export class CodeEditor {
         if (!tabId || !this.editor) return;
         try {
             const scrollTop = this.editor.scrollDOM.scrollTop;
-            const state = this.editor.state;
-            // 恢复标签页时不带回先前导航留下的临时高亮。
-            const editorState = state.field(navigationHighlightField, false)?.size
-                ? state.update({ effects: setNavigationHighlight.of(Decoration.none) }).state
-                : state;
             this.tabViewStates.set(tabId, {
-                editorState,
-                content: state.doc.toString(),
+                editorState: this.editor.state,
+                content: this.editor.state.doc.toString(),
                 baseContent: this.baseContent,
                 isDirty: this.isDirty,
                 language: this.currentLanguage,

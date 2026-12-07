@@ -91,7 +91,7 @@ export class DocumentHistory {
         return this.persist();
     }
 
-    /** 按两篇文档的相对落点提交排序，搜索隐藏项继续保持彼此的相对位置。 */
+    /** 按两篇文档的相对落点提交排序，保留其余条目的相对位置。 */
     reorder(sourcePath, targetPath, position) {
         const sourceKey = getPathIdentityKey(sourcePath);
         const targetKey = getPathIdentityKey(targetPath);

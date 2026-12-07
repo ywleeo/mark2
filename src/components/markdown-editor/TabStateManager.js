@@ -2,8 +2,6 @@
  * Tab 视图状态管理器
  * 保存和恢复每个 tab 的编辑器状态（含撤销历史、滚动位置）
  */
-import { navigationHighlightPluginKey } from '../../extensions/NavigationHighlightExtension.js';
-
 export class TabStateManager {
     /**
      * @param {Object} opts
@@ -55,13 +53,8 @@ export class TabStateManager {
         const everEdited = this._getContentChanged ? Boolean(this._getContentChanged()) : true;
         const contentChanged = everEdited
             && this._getCurrentMarkdown() !== this._getOriginalMarkdown();
-        const state = editor.state;
-        // 导航装饰属于当前打开动作，不写入可恢复的标签页状态。
-        const editorState = navigationHighlightPluginKey.getState(state)?.length
-            ? state.apply(state.tr.setMeta(navigationHighlightPluginKey, { clear: true }))
-            : state;
         this._states.set(tabId, {
-            editorState,
+            editorState: editor.state,
             currentMarkdown: this._getCurrentMarkdown(),
             originalMarkdown: this._getOriginalMarkdown(),
             contentChanged,

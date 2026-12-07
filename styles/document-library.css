@@ -68,25 +68,13 @@
     outline: 1px solid var(--app-accent);
     outline-offset: -2px;
 }
-.document-library__search {
-    flex: 0 0 auto;
-    box-sizing: border-box;
-    width: calc(100% - 48px);
-    margin: 0 24px 12px;
-    padding: 8px 10px;
-    border: 1px solid var(--border-color);
-    border-radius: 5px;
-    background: var(--content-bg);
+#documentLibraryHost .document-library__workspace-search {
+    width: 36px;
+    height: 36px;
     color: var(--text-color);
-    font: inherit;
-    font-size: 12px;
 }
-.document-library__search::placeholder {
-    color: var(--text-secondary);
-}
-.document-library__search:focus {
-    outline: 1px solid var(--app-accent);
-    outline-offset: -1px;
+#documentLibraryHost .document-library__workspace-search:is(:hover, :focus-visible) {
+    color: var(--app-accent);
 }
 .document-library__list {
     flex: 1 1 auto;
