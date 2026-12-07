@@ -1,16 +1,67 @@
-/**
- * 将译文转换为 Markdown 引用块源码。
- * 每一行都显式带 quote 标记，保证多段译文仍属于同一个引用块。
- * @param {string} translation - AI 返回的译文。
- * @returns {string} 可交给 Markdown parser 的引用块源码。
- */
-export function buildTranslationQuoteMarkdown(translation) {
+/** 复用编辑器的 HTML 容器保存译文，正文按原有 Markdown 规则解析。 */
+import { TRANSLATION_BLOCK_CLASS } from './TranslationMarkdown.js';
+
+/** 用样式容器包裹模型返回的 Markdown，保持行内格式和多段结构。 */
+export function buildTranslationBlock(state, translation, parseMarkdown) {
     const text = String(translation || '').trim();
-    if (!text) return '';
-    return text
-        .split(/\r?\n/)
-        .map(line => line ? `> ${line}` : '>')
-        .join('\n');
+    if (!text) return null;
+    const content = parseMarkdown(text)?.content;
+    if (!content?.size) return null;
+    return state.schema.nodes.htmlDiv.create({ class: TRANSLATION_BLOCK_CLASS }, content);
+}
+
+/** 在一个可撤销事务内插入整批译文，任何段落无法写入时丢弃该事务。 */
+export function buildDocumentTranslationTransaction(state, entries, parseMarkdown) {
+    const transaction = state.tr;
+    let last;
+    for (const { insertAt, translation } of entries) {
+        const block = buildTranslationBlock(state, translation, parseMarkdown);
+        if (!block) return null;
+        const position = transaction.mapping.map(insertAt);
+        const resolved = transaction.doc.resolve(position);
+        const index = resolved.index();
+        if (resolved.textOffset || !resolved.parent.canReplaceWith(index, index, block.type)) return null;
+        transaction.insert(position, block);
+        last = { from: position, to: position + block.nodeSize };
+    }
+    if (!last) return null;
+    return { transaction, ...last, addedSize: transaction.doc.content.size - state.doc.content.size };
+}
+
+/** 从原文快照收集可安全插入译文的标题和段落，保留块内的原始顺序。 */
+export function collectDocumentTranslationTargets(doc, serializeMarkdown) {
+    const nodes = doc?.type.schema.nodes;
+    if (!nodes?.htmlDiv) return [];
+    const targets = [];
+    doc.descendants((node, position, parent, index) => {
+        const type = node.type.name;
+        if (type === 'htmlDiv' && node.attrs.class === TRANSLATION_BLOCK_CLASS) return false;
+        // 表格单元格的 Markdown 无法往返保留引用块，代码块也不需要翻译。
+        if (type === 'table' || node.type.spec.code) return false;
+        if (type !== 'paragraph' && type !== 'heading') return true;
+        if (node.textContent.trim() && parent.canReplaceWith(index + 1, index + 1, nodes.htmlDiv)) {
+            targets.push({ from: position + 1, to: position + node.nodeSize - 1,
+                insertAt: position + node.nodeSize, heading: type === 'heading',
+                markdown: serializeTranslationText(doc, node, serializeMarkdown) });
+        }
+        return false;
+    });
+    return targets;
+}
+
+/** 保留行内格式；单个块无法序列化时使用纯文本。 */
+function serializeTranslationText(doc, node, serializeMarkdown) {
+    if (serializeMarkdown) {
+        try {
+            // 标题作为段落序列化，只传行内格式，不要求模型输出相同的标题级别。
+            const paragraph = doc.type.schema.nodes.paragraph.create(null, node.content);
+            const markdown = serializeMarkdown(doc.type.create(null, paragraph)).trim();
+            if (markdown) return markdown;
+        } catch {
+            // 自定义行内节点可能没有对应的 Markdown 序列化规则。
+        }
+    }
+    return node.textBetween(0, node.content.size, '\n', '\n');
 }
 
 /**

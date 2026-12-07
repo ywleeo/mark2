@@ -11,6 +11,16 @@ function isOfficialDeepSeekProvider(provider) {
     }
 }
 
+/** 支持推理强度控制的 DeepSeek 官方模型使用低档推理，按需启用 JSON 输出。 */
+export function getLowEffortChatCompatibility(provider, model, { json = false } = {}) {
+    const supportsEffort = /^deepseek-(?:flash|v4(?:\.1)?-(?:flash|pro))(?:$|-)/i.test(String(model ?? ''));
+    if (!isOfficialDeepSeekProvider(provider) || !supportsEffort) return {};
+    return {
+        reasoning_effort: 'low',
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+    };
+}
+
 /**
  * 将 DeepSeek 官方 OpenAI-compatible 地址切换到 strict function calling 的 Beta 根路径。
  * @param {{baseUrl?:string}} provider - 当前模型提供方。

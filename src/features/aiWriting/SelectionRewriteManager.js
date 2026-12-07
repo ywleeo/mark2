@@ -1,17 +1,21 @@
+/** 冻结 AI 写作的目标范围，并执行选区改写、选区翻译和逐段全文翻译。 */
 import { t } from '../../i18n/index.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
 import { buildSelectionRewriteContext, requestSelectionRewrite } from './AiWritingService.js';
 import { createSelectionRewritePlugin, selectionRewritePluginKey } from './SelectionRewritePlugin.js';
-import { translate } from '../../modules/translator/translator.js';
+import { collectDocumentTranslationTargets } from './TranslationInsertion.js';
+import { buildDocumentTranslationContext, rememberRecentTranslations } from './TranslationContext.js';
+import { translate, translateBatch } from '../../modules/translator/translator.js';
+import { takeTranslationBatch, TranslationBatchSizeError } from '../../modules/translator/translationBatch.js';
 
 const logger = createLogger('selection-rewrite');
 const RESULT_STATUS_DURATION_MS = 2200;
 
 /**
- * 选区 AI 动作执行器。
- * UI 入口由 Markdown Toolbar 统一承载，这里负责冻结选区并执行改写或翻译。
+ * AI 改写和翻译共用工具栏入口及编辑器状态提示。
  */
 export class SelectionRewriteManager {
+    /** 注入编辑器与文档读写动作，翻译结果继续使用原有的 Markdown 插入链路。 */
     constructor({
         editor,
         viewElement,
@@ -20,6 +24,9 @@ export class SelectionRewriteManager {
         getRangeMarkdown,
         replaceRangeWithMarkdown,
         insertTranslationAfterRange,
+        insertDocumentTranslations,
+        serializeMarkdown,
+        canTranslateDocument = () => true,
         onInspiration,
     }) {
         this.editor = editor;
@@ -29,10 +36,15 @@ export class SelectionRewriteManager {
         this.getRangeMarkdown = getRangeMarkdown;
         this.replaceRangeWithMarkdown = replaceRangeWithMarkdown;
         this.insertTranslationAfterRange = insertTranslationAfterRange;
+        this.insertDocumentTranslations = insertDocumentTranslations;
+        this.serializeMarkdown = serializeMarkdown;
+        this.canTranslateDocument = canTranslateDocument;
         this.onInspiration = onInspiration;
         this.selectionRange = null;
         this.requestSeq = 0;
         this.statusTimer = null;
+        this.isDocumentTranslationRunning = false;
+        this.translationProgress = null;
         this.plugin = createSelectionRewritePlugin({ onCancel: () => this.cancel() });
     }
 
@@ -59,6 +71,7 @@ export class SelectionRewriteManager {
 
     executeForCurrentSelection(mode) {
         const range = this.getCurrentSelectionRange();
+        if (mode === 'translate' && this.editor?.state?.selection?.empty) return this.executeForDocument();
         return this.executeForSelectionRange(mode, range);
     }
 
@@ -69,21 +82,131 @@ export class SelectionRewriteManager {
         if (!state || !view || view.isDestroyed) return false;
         const selectedText = state.doc.textBetween(range.from, range.to, '\n', '\n').trim();
         if (!selectedText) return false;
+        if (this.isDocumentTranslationRunning) this.cancel();
         this.selectionRange = range;
         void this.execute(mode);
         return true;
     }
 
     /**
-     * 取消当前改写请求并清理编辑器内状态。
+     * 取消当前改写或翻译并清理编辑器内状态。
      * 后端请求可能仍会结束，但 requestSeq 会阻止旧结果写回文档。
+     * @param {{discardDocumentProgress?:boolean}} options - 切换文件时清掉可继续的进度
      * @returns {void}
      */
-    cancel() {
+    cancel({ discardDocumentProgress = false } = {}) {
         this.requestSeq += 1;
         this.selectionRange = null;
+        this.isDocumentTranslationRunning = false;
+        if (discardDocumentProgress) this.translationProgress = null;
         this.clearStatusTimer();
         this.dispatchStatus({ type: 'clear' });
+    }
+
+    /** 启动全文翻译。当前文档未修改时，可接着上次中断的位置继续。 */
+    executeForDocument() {
+        const { state, view } = this.editor ?? {};
+        if (!state || !view || view.isDestroyed || this.isDocumentTranslationRunning || !this.canTranslateDocument()) return false;
+        const progress = this.translationProgress?.doc === state.doc
+            ? this.translationProgress
+            : { doc: state.doc, targets: collectDocumentTranslationTargets(state.doc, this.serializeMarkdown),
+                completed: 0, offset: 0, recentTranslations: [] };
+        this.translationProgress = progress;
+        const requestId = ++this.requestSeq;
+        this.selectionRange = null;
+        this.clearStatusTimer();
+        if (!progress.targets.length) {
+            const position = state.selection.from;
+            this.dispatchStatus({ type: 'error', from: position, to: position, message: t('translator.error.empty') });
+            this.scheduleStatusClear(requestId);
+            return false;
+        }
+        this.isDocumentTranslationRunning = true;
+        view.focus();
+        void this.translateDocument(progress, requestId);
+        return true;
+    }
+
+    /** 分批请求与写入；容量或输出格式错误时，从已完成的位置缩小请求。 */
+    async translateDocument(progress, requestId) {
+        const total = progress.targets.length;
+        let range;
+        let inserted;
+        logger.info('document-translation:start', { total, completed: progress.completed });
+        try {
+            while (progress.completed < total) {
+                const batch = takeTranslationBatch(progress.targets, progress.completed, progress.paragraphLimit);
+                const target = batch[0];
+                range = { from: target.from + progress.offset, to: target.to + progress.offset };
+                if (this.editor?.state?.doc !== progress.doc || !this.canTranslateDocument()) {
+                    throw new Error(t('aiWriting.error.documentChanged'));
+                }
+                const first = progress.completed + 1;
+                const last = progress.completed + batch.length;
+                this.showDocumentTranslationStatus({
+                    ...range,
+                    type: 'loading',
+                    message: t('aiWriting.translateDocumentProgress', { current: first === last ? first : `${first}–${last}`, total }),
+                });
+                let translations;
+                try {
+                    const context = buildDocumentTranslationContext(
+                        progress.targets, progress.completed, batch.length, progress.recentTranslations,
+                    );
+                    translations = await translateBatch(batch.map(item => item.markdown), context);
+                } catch (error) {
+                    if (requestId !== this.requestSeq) return;
+                    if (!(error instanceof TranslationBatchSizeError) || batch.length < 2) throw error;
+                    progress.paragraphLimit = Math.ceil(batch.length / 2);
+                    continue;
+                }
+                if (requestId !== this.requestSeq) return;
+                if (this.editor?.state?.doc !== progress.doc || !this.canTranslateDocument()) {
+                    throw new Error(t('aiWriting.error.documentChanged'));
+                }
+                inserted = this.insertDocumentTranslations?.(batch.map((item, index) => ({
+                    insertAt: item.insertAt + progress.offset, translation: translations[index],
+                })));
+                if (!inserted) throw new Error(t('aiWriting.error.translationInsert'));
+                progress.doc = this.editor.state.doc;
+                progress.offset += inserted.addedSize;
+                progress.completed += batch.length;
+                progress.recentTranslations = rememberRecentTranslations(progress.recentTranslations, translations);
+            }
+            this.translationProgress = null;
+            this.showDocumentTranslationStatus({
+                from: inserted.from,
+                to: inserted.to,
+                type: 'success',
+                message: t('aiWriting.translateDocumentDone', { total }),
+            });
+            this.scheduleStatusClear(requestId);
+            logger.info('document-translation:success', { total });
+        } catch (error) {
+            if (requestId !== this.requestSeq) return;
+            const position = this.editor?.state?.selection?.from ?? 0;
+            const sameDocument = this.editor?.state?.doc === progress.doc;
+            if (!sameDocument) this.translationProgress = null;
+            const failedRange = sameDocument ? range : { from: position, to: position };
+            this.dispatchStatus({
+                ...failedRange,
+                type: 'error',
+                message: t('aiWriting.translateDocumentInterrupted', {
+                    completed: progress.completed, total, reason: error?.message || t('translator.error.unknown'),
+                }),
+            });
+            this.scheduleStatusClear(requestId);
+            logger.warn('document-translation:failed', { completed: progress.completed, total, error });
+        } finally {
+            if (requestId === this.requestSeq) this.isDocumentTranslationRunning = false;
+        }
+    }
+
+    /** 跟随当前段落显示进度，滚动时保留编辑器选区。 */
+    showDocumentTranslationStatus(status) {
+        this.dispatchStatus(status);
+        this.editor.view.dom?.querySelector('[data-selection-rewrite-widget]')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     async execute(mode) {
@@ -117,7 +240,9 @@ export class SelectionRewriteManager {
 
         try {
             const result = mode === 'translate'
-                ? await translate(context.selectedText)
+                ? await translate(context.selectedText, {
+                    before: context.beforeSelection, after: context.afterSelection, outline: context.outline,
+                })
                 : await requestSelectionRewrite(mode, context);
             if (requestId !== this.requestSeq) return;
             const currentDoc = this.editor?.state?.doc;

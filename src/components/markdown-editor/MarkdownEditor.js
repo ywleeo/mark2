@@ -31,7 +31,8 @@ import { SaveManager } from './SaveManager.js';
 import { SourcePreservingMarkdownSerializer } from './SourcePreservingMarkdownSerializer.js';
 import { MarkdownWritingModeController } from '../../modules/writing-modes/MarkdownWritingModeController.js';
 import {
-    buildTranslationQuoteMarkdown,
+    buildDocumentTranslationTransaction,
+    buildTranslationBlock,
     resolveTranslationInsertionPosition,
 } from '../../features/aiWriting/TranslationInsertion.js';
 
@@ -206,9 +207,10 @@ export class MarkdownEditor {
             getSelectedMarkdown: () => this.getSelectedMarkdown(),
             getRangeMarkdown: (from, to) => this.getRangeMarkdown(from, to),
             replaceRangeWithMarkdown: (from, to, markdown) => this.replaceRangeWithMarkdown(from, to, markdown),
-            insertTranslationAfterRange: (from, to, translation) => (
-                this.insertTranslationAfterRange(from, to, translation)
-            ),
+            insertTranslationAfterRange: (from, to, translation) => this.insertTranslationAfterRange(from, to, translation),
+            insertDocumentTranslations: entries => this.insertDocumentTranslations(entries),
+            serializeMarkdown: doc => markdownSerializer.serialize(doc),
+            canTranslateDocument: () => this.viewElement.classList.contains('is-active') && !this.isLoading(),
             onInspiration: range => this.aiWritingEntryManager?.openInspiration({ range }),
         });
         this.selectionRewriteManager.setup();
@@ -417,9 +419,10 @@ export class MarkdownEditor {
     // ─── 公开 API ──────────────────────────────────────────────────────────────
 
     // 内容加载
-    /** 开始加载前清除上一文档尚未执行的打字机滚动。 */
+    /** 开始加载前清除上一文档尚未执行的打字机滚动和 AI 写回。 */
     prepareForDocument(session, filePath, tabId) {
         this.writingModeController?.cancelCursorCentering();
+        this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
         return this.contentLoader.prepareForDocument(session, filePath, tabId);
     }
     loadFile(...args)                            {
@@ -468,6 +471,7 @@ export class MarkdownEditor {
     }
 
     detachDocument() {
+        this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
         this._docUnsub?.();
         this._docUnsub = null;
         this._currentDocument = null;
@@ -746,6 +750,9 @@ export class MarkdownEditor {
             void this.documentBeautifyManager?.execute();
             return true;
         }
+        if (action === 'translate' && !range) {
+            return this.selectionRewriteManager?.executeForDocument() ?? false;
+        }
         if (['polish', 'shorten', 'expand', 'translate'].includes(action)) {
             return this.runSelectionAiAction(action, range);
         }
@@ -753,27 +760,38 @@ export class MarkdownEditor {
     }
 
     /**
-     * 把译文作为引用块插到选区所属顶层块之后，保留原文和原始选区。
+     * 把译文插到选区所属顶层块之后，保留原文和原始选区。
      * @param {number} from - 冻结选区起点。
      * @param {number} to - 冻结选区终点。
      * @param {string} translation - AI 返回的译文。
-     * @returns {{from:number,to:number}|null} 新引用块范围。
+     * @returns {{from:number,to:number}|null} 新译文块范围。
      */
     insertTranslationAfterRange(from, to, translation) {
-        if (!this.editor?.state || typeof translation !== 'string') return null;
-        const quotedMarkdown = buildTranslationQuoteMarkdown(translation);
-        if (!quotedMarkdown) return null;
-        const parsed = this.contentLoader.markdownParser?.parse(quotedMarkdown) ?? null;
-        if (!parsed?.content?.size) return null;
-
+        const parser = this.contentLoader?.markdownParser;
+        if (!this.editor?.state || !parser || typeof translation !== 'string') return null;
         const { state, view } = this.editor;
-        const insertAt = resolveTranslationInsertionPosition(state.doc, to);
-        const transaction = state.tr.insert(insertAt, parsed.content).scrollIntoView();
+        const block = buildTranslationBlock(state, translation, markdown => parser.parse(markdown));
+        if (!block) return null;
+        const position = resolveTranslationInsertionPosition(state.doc, to);
+        const transaction = state.tr.insert(position, block).scrollIntoView();
         view.dispatch(transaction);
         view.focus();
         this.codeCopyManager?.scheduleCodeBlockCopyUpdate();
         this.scheduleMermaidRender();
-        return { from: insertAt, to: insertAt + parsed.content.size };
+        return { from: position, to: position + block.nodeSize };
+    }
+
+    /** 一次写入已验证的整批译文，保持原段落顺序与编辑焦点。 */
+    insertDocumentTranslations(entries) {
+        const parser = this.contentLoader?.markdownParser;
+        if (!this.editor?.state || !parser) return null;
+        const result = buildDocumentTranslationTransaction(this.editor.state, entries, markdown => parser.parse(markdown));
+        if (!result) return null;
+        const { transaction, ...insertion } = result;
+        this.editor.view.dispatch(transaction);
+        this.codeCopyManager?.scheduleCodeBlockCopyUpdate();
+        this.scheduleMermaidRender();
+        return insertion;
     }
 
     replaceRangeWithMarkdown(from, to, markdown) {
@@ -846,7 +864,11 @@ export class MarkdownEditor {
 
     // 标签页状态
     hasViewStateForTab(tabId)                   { return this.tabStateManager.has(tabId); }
-    saveViewStateForTab(tabId)                  { return this.tabStateManager.save(tabId); }
+    /** 离开编辑视图前清理临时 AI 状态，避免源码视图和译文同时修改文稿。 */
+    saveViewStateForTab(tabId) {
+        this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
+        return this.tabStateManager.save(tabId);
+    }
     restoreViewStateForTab(tabId, md)           { return this.tabStateManager.restore(tabId, md); }
     forgetViewStateForTab(tabId)                { return this.tabStateManager.forget(tabId); }
     renameViewStateForTab(oldId, newId)         { return this.tabStateManager.rename(oldId, newId); }
@@ -923,6 +945,7 @@ export class MarkdownEditor {
     // ─── 生命周期 ──────────────────────────────────────────────────────────────
 
     clear() {
+        this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
         this.contentLoader.reset();
         if (!this.editor) return;
         this.focusManager.forceBlur();

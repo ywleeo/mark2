@@ -8,7 +8,7 @@ function byAction(state) {
     return new Map(resolveAiWritingToolbarActions(state).map(item => [item.action, item]));
 }
 
-test('AI toolbar 在没有选区时保持续写、灵感和全篇美化可用', () => {
+test('AI toolbar 在没有选区时开放全文翻译、续写、灵感和全篇美化', () => {
     const actions = byAction({
         completionConfigured: true,
         beautifyConfigured: true,
@@ -21,8 +21,8 @@ test('AI toolbar 在没有选区时保持续写、灵感和全篇美化可用', 
     assert.equal(actions.get('beautifyDocument').enabled, true);
     assert.equal(actions.get('polish').enabled, false);
     assert.equal(actions.get('polish').reasonKey, 'aiWriting.selectTextHint');
-    assert.equal(actions.get('translate').enabled, false);
-    assert.equal(actions.get('translate').reasonKey, 'aiWriting.selectTextHint');
+    assert.equal(actions.get('translate').enabled, true);
+    assert.equal(actions.get('translate').labelKey, 'aiWriting.translateDocument');
 });
 
 test('AI toolbar 有选区时开放全部改写能力，并按场景模型单独禁用', () => {
@@ -36,6 +36,7 @@ test('AI toolbar 有选区时开放全部改写能力，并按场景模型单独
     for (const action of ['continue', 'polish', 'shorten', 'expand', 'translate', 'inspiration']) {
         assert.equal(actions.get(action).enabled, true);
     }
+    assert.equal(actions.get('translate').labelKey, 'aiWriting.translate');
     assert.equal(actions.get('beautifyDocument').enabled, false);
     assert.equal(actions.get('beautifyDocument').reasonKey, 'aiWriting.modelNotConfigured');
 });

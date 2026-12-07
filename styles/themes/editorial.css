@@ -149,7 +149,7 @@
     color: inherit;
 }
 
-/* 译文沿用标准引用。去掉内部首尾留白，多段引用只在段落之间留间距。 */
+/* 去掉引用内部首尾留白，多段引用只在段落之间留间距。 */
 [data-theme-appearance] .tiptap-editor blockquote > p,
 .tiptap-editor[data-theme-appearance] blockquote > p {
     margin: 0;
