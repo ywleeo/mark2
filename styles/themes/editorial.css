@@ -135,8 +135,8 @@
 
 [data-theme-appearance] .tiptap-editor blockquote,
 .tiptap-editor[data-theme-appearance] blockquote {
-    margin: 1em 0;
-    padding: 0.25em 0 0.25em 1.1em;
+    margin: 0.55em 0 0.8em;
+    padding: 0.15em 0 0.15em 0.85em;
     border-left-width: 2px;
     border-left-color: var(--editorial-md-accent);
     background: transparent;
@@ -147,6 +147,17 @@
 [data-theme-appearance] .tiptap-editor blockquote p,
 .tiptap-editor[data-theme-appearance] blockquote p {
     color: inherit;
+}
+
+/* 译文沿用标准引用。去掉内部首尾留白，多段引用只在段落之间留间距。 */
+[data-theme-appearance] .tiptap-editor blockquote > p,
+.tiptap-editor[data-theme-appearance] blockquote > p {
+    margin: 0;
+}
+
+[data-theme-appearance] .tiptap-editor blockquote > p + p,
+.tiptap-editor[data-theme-appearance] blockquote > p + p {
+    margin-top: 0.55em;
 }
 
 [data-theme-appearance] .tiptap-editor :not(pre) > code,
