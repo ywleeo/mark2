@@ -1,5 +1,5 @@
 /** 将当前文档读成文本，或将当前图片准备为模型可直接读取的图像。 */
-import { getViewModeForPath, isCsvFilePath } from '../../utils/fileTypeUtils.js';
+import { getViewModeForPath, isCsvFilePath, isEmbedFilePath } from '../../utils/fileTypeUtils.js';
 import { getFileReadFailureKind } from '../../utils/fileAccessErrors.js';
 import { detectMimeType } from '../../utils/imageResolver.js';
 import { createDocumentTaskInterruption } from './DocumentTaskRecovery.js';
@@ -31,7 +31,9 @@ async function convertToPng(dataUrl) {
 }
 
 /** 读取文本使用编辑器快照；图片直接走二进制读取，二者都保留文件权限检查。 */
-export async function readDocumentTaskInput(path, { fileService, getFileContent, convertImage = convertToPng }) {
+export async function readDocumentTaskInput(path, {
+    fileService, getFileContent, convertImage = convertToPng, readPreview, preview = {},
+}) {
     const view = getViewModeForPath(path);
     if (view === 'image') {
         let base64;
@@ -51,14 +53,24 @@ export async function readDocumentTaskInput(path, { fileService, getFileContent,
         }
     }
 
+    const html = isEmbedFilePath(path);
+    if (view === 'pdf' || (html && preview.mode === 'visual')) {
+        if (!readPreview) throw createDocumentTaskInterruption('AI_PREVIEW_UNAVAILABLE');
+        return readPreview(path, { ...preview, view });
+    }
+
     if (!TEXT_VIEWS.has(view) && !isCsvFilePath(path)) {
         throw createDocumentTaskInterruption('AI_FILE_FORMAT');
     }
     try {
         const snapshot = await getFileContent?.(path);
-        if (typeof snapshot?.content === 'string') return { fileContent: snapshot.content };
-        if (snapshot?.error) throw snapshot.error;
-        return { fileContent: await fileService.readText(path) };
+        if (typeof snapshot?.content !== 'string' && snapshot?.error) throw snapshot.error;
+        const source = typeof snapshot?.content === 'string' ? snapshot.content : await fileService.readText(path);
+        if (html && preview.mode === 'text') {
+            const { extractHtmlTaskContent } = await import('./HtmlTaskSource.js');
+            return { fileContent: extractHtmlTaskContent(source), readOnly: true };
+        }
+        return html && preview.viewMode === 'embed' ? { fileContent: source, readOnly: true } : { fileContent: source };
     } catch (error) {
         throw createDocumentTaskInterruption(FILE_ERRORS[getFileReadFailureKind(error)]);
     }

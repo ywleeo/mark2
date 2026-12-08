@@ -35,6 +35,7 @@ import { setupTitlebarControls, setupThemeToggle, toggleAppTheme } from './windo
 import { AppMenu } from '../components/AppMenu.js';
 import { VaultPanel } from '../components/VaultPanel.js';
 import { createDocumentEditApplier } from '../modules/ai-file-task/DocumentEdits.js';
+import { createPreviewTaskSource } from '../modules/ai-file-task/PreviewTaskSource.js';
 import { AiFileTaskSidebar } from '../modules/ai-file-task/AiFileTaskSidebar.js';
 import { createTabStateTrimmer, registerIdleCleanup, startIdleGC } from '../utils/idleGC.js';
 import { EVENT_IDS } from '../core/eventIds.js';
@@ -446,6 +447,11 @@ export function createAppBootstrap({
             pinDocument: (path) => documentManager?.pinDocument?.(path, { activate: false }),
             onTaskStateChange: (path, state) => appState.getTabManager()?.setAiTaskState?.(path, state),
             getFileContent: (filePath, options) => documentRegistry.getFileContent(filePath, options),
+            readPreview: createPreviewTaskSource({
+                getActivePaneContext,
+                getEmbedPane: ({ runtime }) => runtime?.paneElements?.get('embed') || appState.getPaneElement('embed'),
+            }),
+            getCurrentViewMode: () => getActivePaneContext().viewMode,
             untitledFileManager,
             saveCurrentEditorContentToCache,
             openResultAsUntitled: ({ content, filename }) => handleImportAsUntitled(content, filename),
@@ -500,7 +506,13 @@ export function createAppBootstrap({
             unsubscribeTabSidebarState?.();
             unsubscribeClosedDocumentState?.();
         });
+        const unsubscribeAiPreviewMode = paneManager.subscribe(event => {
+            if (event.type === 'view-mode' || event.type === 'focus') {
+                aiFileTaskSidebar.refreshPreviewMode(getActivePaneContext().documentPath);
+            }
+        });
         appState.setCleanupFunction('aiFileTaskSidebar', () => {
+            unsubscribeAiPreviewMode();
             aiFileTaskSidebar.destroy();
         });
 

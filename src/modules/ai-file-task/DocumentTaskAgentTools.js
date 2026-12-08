@@ -10,7 +10,7 @@ const PROPOSE_EDITS_TOOL = 'propose_document_edits';
  * 工具只暴露能力，不预判当前任务需要哪些资料或执行步骤。
  * @returns {Array<{type:'function',function:object}>} OpenAI-compatible 工具定义
  */
-export function createDocumentTaskAgentTools() {
+export function createDocumentTaskAgentTools({ readOnly = false } = {}) {
     /**
      * 创建一个支持分段读取的资源工具。
      * @param {string} name - 工具名
@@ -35,7 +35,7 @@ export function createDocumentTaskAgentTools() {
     });
 
     return [
-        createReadTool(READ_DOCUMENT_TOOL, '读取当前文档原文，默认从开头读取。返回整段 source_id 和各原文块 blocks（含 source_id/content）。修改时引用对应标识即可，无需复述原文或计算位置。has_more=true 时按返回的 end 继续读取。'),
+        createReadTool(READ_DOCUMENT_TOOL, readOnly ? '读取当前文档的只读资料和覆盖范围。has_more=true 时按返回的 end 继续读取。' : '读取当前文档原文，默认从开头读取。返回整段 source_id 和各原文块 blocks（含 source_id/content）。修改时引用对应标识即可，无需复述原文或计算位置。has_more=true 时按返回的 end 继续读取。'),
         createReadTool(READ_DRAFT_TOOL, '读取上一次 AI 工作稿的一段内容。是否把它作为本轮上下文由你决定。'),
         createReadTool(READ_INITIAL_TASK_TOOL, '读取本工作稿最初的用户任务。它仅是可选背景，最新用户任务始终优先。'),
         {
@@ -106,7 +106,7 @@ export function createDocumentTaskAgentTools() {
                 },
             },
         },
-    ];
+    ].filter(tool => !readOnly || tool.function.name !== PROPOSE_EDITS_TOOL);
 }
 
 /**

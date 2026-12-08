@@ -2886,6 +2886,7 @@ dependencies = [
  "axum",
  "axum-server",
  "base64 0.21.7",
+ "block2",
  "calamine",
  "core-foundation 0.9.4",
  "font-kit",
@@ -2894,6 +2895,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "objc2-web-kit",
  "parking_lot",
  "percent-encoding",
  "rand 0.8.5",
@@ -2917,6 +2919,8 @@ dependencies = [
  "tokio-rustls 0.25.0",
  "trash",
  "uuid",
+ "webview2-com",
+ "windows-core 0.61.2",
  "windows-sys 0.59.0",
 ]
 

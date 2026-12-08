@@ -219,3 +219,38 @@ test('放弃修改时把最新磁盘内容同步到仍持有文档的副栏', as
     assert.ok(events.includes('reload'));
     assert.deepEqual(reads.at(-1), [path, { requestAuthorization: false }]);
 });
+
+test('自动保存后的同内容磁盘刷新只更新修改时间，真正的外部改动仍重新加载', async () => {
+    const path = '/tmp/undo-after-save.md';
+    let diskContent = '原稿';
+    let modifiedTime = 1;
+    const registry = createDocumentRegistry({
+        fileService: {
+            readText: async () => diskContent,
+            readSpreadsheet: async () => null,
+            readBinaryBase64: async () => '',
+            metadata: async () => ({ modified_time: modifiedTime }),
+        },
+        getViewModeForPath: () => 'markdown',
+    });
+    const document = await registry.acquireDocument(path);
+    document.applyEditorChange('编辑后的原稿');
+    const token = document.beginSave();
+    diskContent = token.content;
+    modifiedTime += 1;
+    document.commitSave(token);
+    const revision = document.getRevision();
+    const events = [];
+    document.subscribe(event => events.push(event.type));
+
+    await registry.getFileContent(path, { skipCache: true });
+    assert.equal(document.getModifiedTime(), modifiedTime);
+    assert.equal(document.getRevision(), revision);
+    assert.deepEqual(events, []);
+
+    diskContent = '其他应用写入的内容';
+    modifiedTime += 1;
+    await registry.getFileContent(path);
+    assert.equal(document.getContent(), diskContent);
+    assert.ok(events.includes('reload'));
+});

@@ -1,5 +1,6 @@
-import { t } from '../../i18n/index.js';
+import { getLocale, t } from '../../i18n/index.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
+import { getTranslationLanguageChoices } from '../../modules/translator/translationLanguages.js';
 import { resolveAiWritingToolbarActions } from './AiWritingToolbarPolicy.js';
 
 /**
@@ -130,13 +131,11 @@ export class ToolbarAiMenu {
                 </span>
             `;
             this.itemCleanups.push(addClickHandler(button, () => {
-                const payload = {
-                    action: item.action,
-                    range: this.snapshot?.selectionRange ? { ...this.snapshot.selectionRange } : null,
-                    anchor: this.trigger,
-                };
-                this.close();
-                this.onAction(payload);
+                if (item.action === 'translate') {
+                    this.renderTranslationLanguages();
+                    return;
+                }
+                this.dispatchAction(item.action);
             }, {
                 shouldHandle: event => event.type === 'click' && this.isOpen && !button.disabled,
                 preventDefault: true,
@@ -145,13 +144,67 @@ export class ToolbarAiMenu {
         }
     }
 
+    /** Presents the target languages in the same panel while keeping the frozen selection. */
+    renderTranslationLanguages() {
+        this.itemCleanups.forEach(cleanup => cleanup?.());
+        this.itemCleanups = [];
+        this.panel.replaceChildren();
+
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'toolbar-ai-panel__language-title';
+        back.setAttribute('role', 'menuitem');
+        back.setAttribute('aria-label', t('aiWriting.translationBack'));
+        back.textContent = `‹  ${t('aiWriting.translationTargetLanguage')}`;
+        this.panel.appendChild(back);
+        this.itemCleanups.push(addClickHandler(back, () => {
+            this.renderItems(resolveAiWritingToolbarActions(this.snapshot));
+            this.panel.querySelector('[data-ai-action="translate"]')?.focus();
+            this.position();
+        }, { shouldHandle: event => event.type === 'click', preventDefault: true }));
+
+        for (const { code, label } of getTranslationLanguageChoices(getLocale())) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'toolbar-ai-panel__item toolbar-ai-panel__language';
+            button.dataset.translationLanguage = code;
+            button.lang = code;
+            button.setAttribute('role', 'menuitem');
+            button.textContent = label;
+            this.itemCleanups.push(addClickHandler(button, () => this.dispatchAction('translate', code), {
+                shouldHandle: event => event.type === 'click' && this.isOpen,
+                preventDefault: true,
+            }));
+            this.panel.appendChild(button);
+        }
+        this.panel.querySelector('[data-translation-language]')?.focus();
+        this.position();
+    }
+
+    /** Dispatches the action with the selection captured when the menu opened. */
+    dispatchAction(action, targetLanguage = null) {
+        if (this.snapshot?.sourceDocument && this.getState()?.sourceDocument !== this.snapshot.sourceDocument) {
+            this.close();
+            return;
+        }
+        const payload = {
+            action,
+            range: this.snapshot?.selectionRange ? { ...this.snapshot.selectionRange } : null,
+            anchor: this.trigger,
+            ...(targetLanguage ? { targetLanguage } : {}),
+        };
+        this.close();
+        this.onAction(payload);
+    }
+
     /** 将菜单右对齐到 AI 按钮，并限制在窗口边界内。 */
     position() {
         const rect = this.trigger.getBoundingClientRect();
         const panelWidth = Math.max(this.panel.offsetWidth, 220);
         const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8));
         this.panel.style.left = `${Math.round(left)}px`;
-        this.panel.style.top = `${Math.round(rect.bottom + 4)}px`;
+        const top = Math.min(rect.bottom + 4, window.innerHeight - 8 - this.panel.offsetHeight);
+        this.panel.style.top = `${Math.max(8, Math.round(top))}px`;
     }
 
     /** 关闭菜单并清理本次选区快照。 */

@@ -132,6 +132,25 @@ export class PdfViewer {
         }
     }
 
+    /** Returns the page occupying the largest part of the preview viewport. */
+    getVisiblePageNumber() {
+        const viewport = this.pagesContainer?.parentElement?.getBoundingClientRect();
+        if (!viewport) return null;
+        let best = null;
+        let largest = 0;
+        for (const [number, { wrapper }] of this.pageElements) {
+            const rect = wrapper.getBoundingClientRect();
+            const width = Math.min(rect.right, viewport.right) - Math.max(rect.left, viewport.left);
+            const height = Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top);
+            const area = Math.max(0, width) * Math.max(0, height);
+            if (area > largest) {
+                largest = area;
+                best = number;
+            }
+        }
+        return best;
+    }
+
     async loadDocument(filePath, base64Data, options = {}) {
         const { forceReload = false } = options;
         if (!forceReload && this.pdfDocument && this.currentFile === filePath) {
@@ -261,12 +280,22 @@ export class PdfViewer {
             return;
         }
         const currentDocument = this.pdfDocument;
+        let renderTask;
         try {
             const page = await currentDocument.getPage(pageNumber);
-            if (this.pdfDocument !== currentDocument) {
+            if (this.pdfDocument !== currentDocument || this.pageElements.get(pageNumber) !== entry) {
                 return;
             }
-            const viewport = page.getViewport({ scale: this.scale });
+            // Multiple visibility updates can resolve getPage together. Only one can render this canvas.
+            if (entry.activeRenderTask) {
+                await entry.activeRenderTask.promise;
+                return;
+            }
+            const scale = this.scale;
+            if (entry.renderedScale && Math.abs(entry.renderedScale - scale) < SCALE_EPSILON) {
+                return;
+            }
+            const viewport = page.getViewport({ scale });
             const pixelRatio = window.devicePixelRatio || 1;
             const outputScale = Math.max(1, pixelRatio);
             const canvas = entry.canvas;
@@ -283,21 +312,21 @@ export class PdfViewer {
             entry.wrapper.style.minHeight = `${viewport.height}px`;
             context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
 
-            const renderTask = page.render({
+            renderTask = page.render({
                 canvasContext: context,
                 viewport,
             });
             entry.activeRenderTask = renderTask;
             await renderTask.promise;
-            if (this.pdfDocument === currentDocument) {
-                entry.renderedScale = this.scale;
+            if (this.pdfDocument === currentDocument && entry.activeRenderTask === renderTask) {
+                entry.renderedScale = scale;
             }
         } catch (error) {
             if (error?.name !== 'RenderingCancelledException') {
                 console.error(`渲染第 ${pageNumber} 页失败:`, error);
             }
         } finally {
-            if (entry) {
+            if (renderTask && entry.activeRenderTask === renderTask) {
                 entry.activeRenderTask = null;
             }
         }

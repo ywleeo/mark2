@@ -262,9 +262,9 @@ export class MarkdownToolbarManager {
         });
 
         // AI 菜单在打开时已冻结选区；执行层只消费动作，不再重新猜测上下文。
-        this.toolbar.on('ai-action', ({ action, range, anchor }) => {
+        this.toolbar.on('ai-action', ({ action, range, anchor, targetLanguage }) => {
             const markdownEditor = this._getEditorRegistry?.()?.getMarkdownEditor?.();
-            markdownEditor?.runAiWritingAction?.(action, { range, anchor });
+            markdownEditor?.runAiWritingAction?.(action, { range, anchor, targetLanguage });
         });
 
         // 监听工具栏动作
@@ -317,7 +317,7 @@ export class MarkdownToolbarManager {
     /**
      * 汇总 AI 菜单所需的配置与选区状态。
      * API Key 和场景模型分开判断，使部分配置完成时仍可看到可用能力与缺项提示。
-     * @returns {{hasApiKey:boolean,editorAvailable:boolean,completionConfigured:boolean,beautifyConfigured:boolean,translationConfigured:boolean,selectionRange:object|null}}
+     * @returns {{hasApiKey:boolean,editorAvailable:boolean,completionConfigured:boolean,beautifyConfigured:boolean,translationConfigured:boolean,selectionRange:object|null,sourceDocument:object|null}}
      */
     getAiWritingState() {
         const config = aiService.getConfig?.() || {};
@@ -339,6 +339,7 @@ export class MarkdownToolbarManager {
             beautifyConfigured: Boolean(beautifyProvider?.apiKey && aiService.getModelForScene('beautify')),
             translationConfigured: Boolean(translationProvider?.apiKey && aiService.getModelForScene('translation')),
             selectionRange,
+            sourceDocument: editorAvailable ? this.editorInstance?.state?.doc ?? null : null,
         };
     }
 

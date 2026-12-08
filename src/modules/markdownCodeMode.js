@@ -155,7 +155,7 @@ export function createMarkdownCodeMode({
         if (!currentFile || !editor || !codeEditor) {
             return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
         }
-        if (!isMarkdownFilePath(currentFile)) {
+        if (!isMarkdownFilePath(currentFile) || editor.isTranslationEditLocked?.()) {
             return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
         }
 

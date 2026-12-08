@@ -99,6 +99,13 @@
 
 .ai-work-status--inline { margin-inline-start: 0.45em; }
 
+/* 全文翻译用独立一行提示当前批次，避免把进度挂在某个句子上。 */
+.tiptap-editor .document-translation-status {
+    margin-block: 0.4em;
+    pointer-events: none;
+    user-select: none;
+}
+
 /* 行内工作提示按内容定宽，行尾空间不足时让整个胶囊移到下一行。 */
 .ai-work-status--inline:not([data-activity='error']) {
     width: max-content;
@@ -803,24 +810,32 @@
     margin-bottom: 1em;
 }
 
-/* 译文贴在原文下方，较小的字级和弱化颜色保留正文的阅读层次。 */
+/* 译文使用紧凑的淡色背景，正文继续沿用当前主题。 */
 .tiptap-editor .mark2-translation {
-    --editorial-md-ink: var(--editorial-md-muted);
+    --editorial-md-ink: var(--translation-ink, #42647b);
     margin-block: 0.2em 0.95em;
-    color: var(--editorial-md-muted, var(--text-secondary, var(--translation-muted, #656d76)));
+    padding: 0.28em 0.65em;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--editorial-md-ink) 9%, transparent);
+    color: var(--editorial-md-ink);
     font-size: 0.88em;
     line-height: 1.55;
 }
 
 :root[data-theme-appearance='dark'] .tiptap-editor .mark2-translation {
-    --translation-muted: #a5aeb9;
+    --translation-ink: #a7c3d6;
 }
 
-.tiptap-editor .mark2-translation > p {
+/* Classic 等主题会直接给段落和标题设色，译文的结构文本需要显式覆盖。 */
+:root[data-theme-appearance] .tiptap-editor .mark2-translation :is(p, h1, h2, h3, h4, h5, h6, li, dt, dd, td, th, blockquote, strong, em) {
+    color: var(--editorial-md-ink);
+}
+
+:root[data-theme-appearance] .tiptap-editor .mark2-translation > p {
     margin: 0;
 }
 
-.tiptap-editor .mark2-translation > p + p {
+:root[data-theme-appearance] .tiptap-editor .mark2-translation > p + p {
     margin-block-start: 0.4em;
 }
 

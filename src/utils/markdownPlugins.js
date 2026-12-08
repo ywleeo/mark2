@@ -6,6 +6,7 @@ import texmath from 'markdown-it-texmath';
 import katex from 'katex';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
+import { addTranslationMarkdownRule } from '../features/aiWriting/TranslationMarkdown.js';
 import { addTaskListRules } from './taskListTurndown.js';
 import { addMermaidRules, isMermaidNode, mermaidReplacement } from './mermaidTurndown.js';
 import { proxifyImageUrl, shouldProxy } from './imageProxy.js';
@@ -73,6 +74,8 @@ export function createConfiguredMarkdownIt() {
         breaks: true,
         linkify: false, // 禁用自动链接识别，保持纯文本 URL 原样
     });
+
+    addTranslationMarkdownRule(md);
 
     // 使用 markdown-it-multimd-table 插件支持表格
     md.use(markdownItMultimdTable, {

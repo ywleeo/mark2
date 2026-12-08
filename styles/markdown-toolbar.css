@@ -1199,3 +1199,28 @@ body.is-resizing-markdown-page * {
 :root[data-theme-appearance='dark'] .tb-dialog__btn--cancel:hover {
     background: rgba(255, 255, 255, 0.08);
 }
+
+/* Translation languages are a second view of the existing AI menu. */
+.toolbar-ai-panel__language-title {
+    width: 100%;
+    padding: 6px 10px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.toolbar-ai-panel__item.toolbar-ai-panel__language {
+    min-height: 34px;
+    padding-inline: 12px;
+    color: inherit;
+    font-size: 13px;
+}
+
+.toolbar-ai-panel :is(.toolbar-ai-panel__language-title, .toolbar-ai-panel__language):focus-visible {
+    outline: 1px solid var(--accent-color, #4775d1);
+    outline-offset: -1px;
+}

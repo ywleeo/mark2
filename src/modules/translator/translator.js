@@ -1,5 +1,5 @@
 /**
- * 选区与批量翻译核心：中文翻英文，其他语言统一翻成简体中文。
+ * 选区与批量翻译核心，复用同一目标语言和上下文规则。
  * UI 与文档插入策略由 Markdown Toolbar 负责，本模块只返回可插入的译文。
  */
 import { aiService } from '../ai-assistant/aiService.js';
@@ -8,6 +8,7 @@ import { t } from '../../i18n/index.js';
 import { parseNonStreamingResponse } from '../ai-assistant/services/nonStreamingResponseParser.js';
 import { getLowEffortChatCompatibility } from '../ai-assistant/providerCompatibility.js';
 import { TRANSLATION_BATCH_SYSTEM_PROMPT, TRANSLATION_SYSTEM_PROMPT } from './translationPolicy.js';
+import { getTranslationLanguage } from './translationLanguages.js';
 import { parseTranslationBatch, TranslationBatchSizeError } from './translationBatch.js';
 
 /** 清理模型偶尔附加的代码围栏或“译文”前缀。 */
@@ -64,10 +65,13 @@ async function requestTranslation(systemPrompt, input, { batch = false } = {}) {
 }
 
 /** 翻译一段选区或分批后剩下的单段文本。 */
-export async function translate(text, context = {}) {
+export async function translate(text, context = {}, targetLanguage = null) {
     const input = (text ?? '').trim();
     if (!input) throw new Error(t('translator.error.empty'));
-    const parsed = await requestTranslation(TRANSLATION_SYSTEM_PROMPT, JSON.stringify({ target: input, context }));
+    const language = getTranslationLanguage(targetLanguage);
+    const parsed = await requestTranslation(TRANSLATION_SYSTEM_PROMPT, JSON.stringify({
+        targetLanguage: language?.promptName, target: input, context,
+    }));
     const translation = sanitizeTranslation(parsed.content);
     if (!translation) {
         throw new Error(t('translator.error.noContent'));
@@ -76,9 +80,12 @@ export async function translate(text, context = {}) {
 }
 
 /** 一次请求多个段落，验证且恢复原文顺序后才交给文档写入。 */
-export async function translateBatch(paragraphs, context = {}) {
-    if (paragraphs.length === 1) return [await translate(paragraphs[0], context)];
-    const input = JSON.stringify({ paragraphs: paragraphs.map((text, index) => ({ id: index + 1, text })), context });
+export async function translateBatch(paragraphs, context = {}, targetLanguage = null) {
+    if (paragraphs.length === 1) return [await translate(paragraphs[0], context, targetLanguage)];
+    const language = getTranslationLanguage(targetLanguage);
+    const input = JSON.stringify({
+        targetLanguage: language?.promptName, paragraphs: paragraphs.map((text, index) => ({ id: index + 1, text })), context,
+    });
     const { content } = await requestTranslation(TRANSLATION_BATCH_SYSTEM_PROMPT, input, { batch: true });
     try {
         return parseTranslationBatch(content, paragraphs.length);

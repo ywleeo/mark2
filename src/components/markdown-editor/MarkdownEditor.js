@@ -8,6 +8,7 @@ import { createMarkdownParser, createMarkdownSerializer } from '../../modules/ma
 import { CodeCopyManager } from '../../features/codeCopy.js';
 import { InlineCompletionManager } from '../../features/inlineCompletion/InlineCompletionManager.js';
 import { AiWritingEntryManager } from '../../features/aiWriting/AiWritingEntryManager.js';
+import { acquireTranslationEditLock, isTranslationEditLocked, observeTranslationEditLock } from '../../features/aiWriting/TranslationEditLock.js';
 import { SelectionRewriteManager } from '../../features/aiWriting/SelectionRewriteManager.js';
 import { DocumentBeautifyManager } from '../../features/aiWriting/DocumentBeautifyManager.js';
 import { SearchBoxManager } from '../../features/searchBox.js';
@@ -33,7 +34,9 @@ import { MarkdownWritingModeController } from '../../modules/writing-modes/Markd
 import {
     buildDocumentTranslationTransaction,
     buildTranslationBlock,
+    isWholeTranslationSourceBlock,
     resolveTranslationInsertionPosition,
+    writeTranslationBlock,
 } from '../../features/aiWriting/TranslationInsertion.js';
 
 let markdownEditorInstanceSequence = 0;
@@ -101,6 +104,7 @@ export class MarkdownEditor {
         this._lowlight = createConfiguredLowlight();
         this._currentDocument = null;
         this._docUnsub = null;
+        this._translationLockUnsub = null;
         this._documentChangeSource = options.documentChangeSource
             || `markdown-editor:${++markdownEditorInstanceSequence}`;
         this._documentSessions = options?.documentSessions ?? null;
@@ -207,10 +211,13 @@ export class MarkdownEditor {
             getSelectedMarkdown: () => this.getSelectedMarkdown(),
             getRangeMarkdown: (from, to) => this.getRangeMarkdown(from, to),
             replaceRangeWithMarkdown: (from, to, markdown) => this.replaceRangeWithMarkdown(from, to, markdown),
-            insertTranslationAfterRange: (from, to, translation) => this.insertTranslationAfterRange(from, to, translation),
+            insertTranslationAfterRange: (from, to, translation, targetLanguage) =>
+                this.insertTranslationAfterRange(from, to, translation, targetLanguage),
             insertDocumentTranslations: entries => this.insertDocumentTranslations(entries),
             serializeMarkdown: doc => markdownSerializer.serialize(doc),
             canTranslateDocument: () => this.viewElement.classList.contains('is-active') && !this.isLoading(),
+            isDocumentLocked: () => isTranslationEditLocked(this._currentDocument),
+            acquireDocumentLock: () => acquireTranslationEditLock(this._currentDocument),
             onInspiration: range => this.aiWritingEntryManager?.openInspiration({ range }),
         });
         this.selectionRewriteManager.setup();
@@ -377,7 +384,7 @@ export class MarkdownEditor {
         const editorDom = this.editor.view?.dom;
         if (!editorDom) return;
         editorDom.addEventListener('mousedown', () => {
-            if (!this.contentLoader.loadedFilePath || this.editor.isEditable) return;
+            if (!this.contentLoader.loadedFilePath || this.editor.isEditable || this.isTranslationEditLocked()) return;
             this.suppressUpdateEvent = true;
             this.editor.setEditable(true);
             this.suppressUpdateEvent = false;
@@ -473,14 +480,28 @@ export class MarkdownEditor {
     detachDocument() {
         this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
         this._docUnsub?.();
+        this._translationLockUnsub?.();
         this._docUnsub = null;
+        this._translationLockUnsub = null;
         this._currentDocument = null;
     }
 
     _bindDocument(doc) {
-        if (this._docUnsub) this._docUnsub();
+        this._docUnsub?.();
+        this._translationLockUnsub?.();
         this._currentDocument = doc;
         this._docUnsub = doc.subscribe((event) => this._handleDocumentEvent(event));
+        const refreshEditability = () => {
+            const view = this.editor?.view;
+            if (view && !view.isDestroyed) view.updateState(view.state);
+        };
+        this._translationLockUnsub = observeTranslationEditLock(doc, refreshEditability);
+        refreshEditability();
+    }
+
+    /** Checks both the local translation job and a lock held by another pane. */
+    isTranslationEditLocked() {
+        return Boolean(this.selectionRewriteManager?.isDocumentTranslationRunning || isTranslationEditLocked(this._currentDocument));
     }
 
     _handleDocumentEvent(event) {
@@ -488,6 +509,9 @@ export class MarkdownEditor {
         if (event.type === 'content' && event.source !== this._documentChangeSource) {
             void this._applyDocumentContentFromModel(event.revision, false);
         } else if (event.type === 'reload') {
+            if (this.selectionRewriteManager?.isDocumentTranslationRunning) {
+                this.selectionRewriteManager.cancel({ discardDocumentProgress: true });
+            }
             void this._applyDocumentContentFromModel(event.revision, true);
         } else if (event.type === 'dirty') {
             this.contentLoader.contentChanged = Boolean(event.dirty);
@@ -529,7 +553,7 @@ export class MarkdownEditor {
     }
     /** 把 AI 提案作为单次正文编辑应用，保留保存基线和原生撤销历史。 */
     applyMarkdownChange(content, expectedContent) {
-        if (this.isLoading() || this.getMarkdown() !== expectedContent) return false;
+        if (this.isLoading() || this.isTranslationEditLocked() || this.getMarkdown() !== expectedContent) return false;
         if (!this.contentLoader.applyMarkdownChange(content)) return false;
         this._currentDocument?.applyEditorChange?.(this.getMarkdown(), { source: this._documentChangeSource });
         this.callbacks.onContentChange?.();
@@ -614,8 +638,8 @@ export class MarkdownEditor {
     blur()                                      { this.editor?.commands?.blur?.() ?? this.editor?.view?.dom?.blur?.(); }
 
     // 编辑
-    undo()                                      { return this.editor?.commands?.undo?.() ?? false; }
-    redo()                                      { return this.editor?.commands?.redo?.() ?? false; }
+    undo()                                      { return !this.isTranslationEditLocked() && (this.editor?.commands?.undo?.() ?? false); }
+    redo()                                      { return !this.isTranslationEditLocked() && (this.editor?.commands?.redo?.() ?? false); }
 
     insertTextAtCursor(text) {
         if (!this.editor || !text) return;
@@ -723,19 +747,20 @@ export class MarkdownEditor {
         this.aiWritingEntryManager?.openInspiration();
     }
 
-    runSelectionAiAction(mode, range = null) {
-        if (range) return this.selectionRewriteManager?.executeForSelectionRange(mode, range) ?? false;
-        return this.selectionRewriteManager?.executeForCurrentSelection(mode) ?? false;
+    /** Runs the selection action with the language chosen in the translation menu. */
+    runSelectionAiAction(mode, range = null, targetLanguage = null) {
+        if (range) return this.selectionRewriteManager?.executeForSelectionRange(mode, range, targetLanguage) ?? false;
+        return this.selectionRewriteManager?.executeForCurrentSelection(mode, targetLanguage) ?? false;
     }
 
     /**
      * 执行 toolbar 发出的统一 AI 写作动作。
      * @param {string} action - AI 动作名。
-     * @param {{range?:object|null,anchor?:HTMLElement|null}} options - 点击时冻结的上下文。
+     * @param {{range?:object|null,anchor?:HTMLElement|null,targetLanguage?:string|null}} options - 点击时冻结的上下文。
      * @returns {boolean} 是否已接收动作。
      */
-    runAiWritingAction(action, { range = null, anchor = null } = {}) {
-        if (!this.editor?.state) return false;
+    runAiWritingAction(action, { range = null, anchor = null, targetLanguage = null } = {}) {
+        if (!this.editor?.state || this.isTranslationEditLocked()) return false;
         if (action === 'continue') {
             const position = Number.isFinite(range?.to) ? range.to : this.editor.state.selection.from;
             this.editor.commands.setTextSelection({ from: position, to: position });
@@ -751,10 +776,10 @@ export class MarkdownEditor {
             return true;
         }
         if (action === 'translate' && !range) {
-            return this.selectionRewriteManager?.executeForDocument() ?? false;
+            return this.selectionRewriteManager?.executeForDocument(targetLanguage) ?? false;
         }
         if (['polish', 'shorten', 'expand', 'translate'].includes(action)) {
-            return this.runSelectionAiAction(action, range);
+            return this.runSelectionAiAction(action, range, targetLanguage);
         }
         return false;
     }
@@ -764,21 +789,26 @@ export class MarkdownEditor {
      * @param {number} from - 冻结选区起点。
      * @param {number} to - 冻结选区终点。
      * @param {string} translation - AI 返回的译文。
+     * @param {string|null} targetLanguage - 目标语言代码。
      * @returns {{from:number,to:number}|null} 新译文块范围。
      */
-    insertTranslationAfterRange(from, to, translation) {
+    insertTranslationAfterRange(from, to, translation, targetLanguage = null) {
         const parser = this.contentLoader?.markdownParser;
         if (!this.editor?.state || !parser || typeof translation !== 'string') return null;
         const { state, view } = this.editor;
-        const block = buildTranslationBlock(state, translation, markdown => parser.parse(markdown));
+        const block = buildTranslationBlock(state, translation, markdown => parser.parse(markdown), targetLanguage);
         if (!block) return null;
         const position = resolveTranslationInsertionPosition(state.doc, to);
-        const transaction = state.tr.insert(position, block).scrollIntoView();
-        view.dispatch(transaction);
+        const transaction = state.tr;
+        const insertion = writeTranslationBlock(transaction, position, block, {
+            replaceLanguage: isWholeTranslationSourceBlock(state.doc, from, to),
+        });
+        if (!insertion) return null;
+        view.dispatch(transaction.scrollIntoView());
         view.focus();
         this.codeCopyManager?.scheduleCodeBlockCopyUpdate();
         this.scheduleMermaidRender();
-        return { from: position, to: position + block.nodeSize };
+        return insertion;
     }
 
     /** 一次写入已验证的整批译文，保持原段落顺序与编辑焦点。 */

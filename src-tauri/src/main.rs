@@ -12,6 +12,7 @@ mod gist_share;
 mod image_proxy;
 mod media_stream;
 mod menu;
+mod preview_capture;
 mod recovery_store;
 mod security_scope;
 mod spreadsheet;
@@ -279,6 +280,7 @@ fn main() {
             fs_commands::ipc_health_check,
             fs_commands::list_fonts,
             fs_commands::capture_screenshot,
+            preview_capture::capture_document_preview,
             fs_commands::get_file_metadata,
             fs_commands::reveal_in_file_manager,
             spreadsheet::read_spreadsheet,
