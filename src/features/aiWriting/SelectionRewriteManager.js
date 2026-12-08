@@ -5,6 +5,7 @@ import { buildSelectionRewriteContext, requestSelectionRewrite } from './AiWriti
 import { createSelectionRewritePlugin, selectionRewritePluginKey } from './SelectionRewritePlugin.js';
 import { collectDocumentTranslationTargets } from './TranslationInsertion.js';
 import { buildDocumentTranslationContext, rememberRecentTranslations } from './TranslationContext.js';
+import { getTranslationLanguage } from '../../modules/translator/translationLanguages.js';
 import { translate, translateBatch } from '../../modules/translator/translator.js';
 import { takeTranslationBatch, TranslationBatchSizeError } from '../../modules/translator/translationBatch.js';
 
@@ -27,6 +28,8 @@ export class SelectionRewriteManager {
         insertDocumentTranslations,
         serializeMarkdown,
         canTranslateDocument = () => true,
+        isDocumentLocked = () => false,
+        acquireDocumentLock = () => () => {},
         onInspiration,
     }) {
         this.editor = editor;
@@ -39,13 +42,15 @@ export class SelectionRewriteManager {
         this.insertDocumentTranslations = insertDocumentTranslations;
         this.serializeMarkdown = serializeMarkdown;
         this.canTranslateDocument = canTranslateDocument;
+        this.acquireDocumentLock = acquireDocumentLock;
         this.onInspiration = onInspiration;
         this.selectionRange = null;
         this.requestSeq = 0;
         this.statusTimer = null;
         this.isDocumentTranslationRunning = false;
         this.translationProgress = null;
-        this.plugin = createSelectionRewritePlugin({ onCancel: () => this.cancel() });
+        this.releaseDocumentLock = null;
+        this.plugin = createSelectionRewritePlugin({ onCancel: () => this.cancel(), isDocumentLocked });
     }
 
     setup() {
@@ -69,22 +74,22 @@ export class SelectionRewriteManager {
         return { from: selection.from, to: selection.to };
     }
 
-    executeForCurrentSelection(mode) {
+    executeForCurrentSelection(mode, targetLanguage = null) {
         const range = this.getCurrentSelectionRange();
-        if (mode === 'translate' && this.editor?.state?.selection?.empty) return this.executeForDocument();
-        return this.executeForSelectionRange(mode, range);
+        if (mode === 'translate' && this.editor?.state?.selection?.empty) return this.executeForDocument(targetLanguage);
+        return this.executeForSelectionRange(mode, range, targetLanguage);
     }
 
-    executeForSelectionRange(mode, range) {
+    executeForSelectionRange(mode, range, targetLanguage = null) {
         if (!range) return false;
         const state = this.editor?.state;
         const view = this.editor?.view;
         if (!state || !view || view.isDestroyed) return false;
         const selectedText = state.doc.textBetween(range.from, range.to, '\n', '\n').trim();
         if (!selectedText) return false;
-        if (this.isDocumentTranslationRunning) this.cancel();
+        if (this.isDocumentTranslationRunning || view.editable === false) return false;
         this.selectionRange = range;
-        void this.execute(mode);
+        void this.execute(mode, getTranslationLanguage(targetLanguage)?.code ?? null);
         return true;
     }
 
@@ -101,29 +106,41 @@ export class SelectionRewriteManager {
         if (discardDocumentProgress) this.translationProgress = null;
         this.clearStatusTimer();
         this.dispatchStatus({ type: 'clear' });
+        this.unlockDocument();
+    }
+
+    /** Releases this task's lock and allows editing in all bound views again. */
+    unlockDocument() {
+        const release = this.releaseDocumentLock;
+        this.releaseDocumentLock = null;
+        release?.();
     }
 
     /** 启动全文翻译。当前文档未修改时，可接着上次中断的位置继续。 */
-    executeForDocument() {
+    executeForDocument(targetLanguage = null) {
         const { state, view } = this.editor ?? {};
         if (!state || !view || view.isDestroyed || this.isDocumentTranslationRunning || !this.canTranslateDocument()) return false;
-        const progress = this.translationProgress?.doc === state.doc
+        const language = getTranslationLanguage(targetLanguage)?.code ?? null;
+        const progress = this.translationProgress?.doc === state.doc && this.translationProgress.targetLanguage === language
             ? this.translationProgress
             : { doc: state.doc, targets: collectDocumentTranslationTargets(state.doc, this.serializeMarkdown),
-                completed: 0, offset: 0, recentTranslations: [] };
+                targetLanguage: language, completed: 0, offset: 0, recentTranslations: [] };
         this.translationProgress = progress;
         const requestId = ++this.requestSeq;
         this.selectionRange = null;
         this.clearStatusTimer();
         if (!progress.targets.length) {
             const position = state.selection.from;
-            this.dispatchStatus({ type: 'error', from: position, to: position, message: t('translator.error.empty') });
+            this.dispatchStatus({ scope: 'document', type: 'error', from: position, to: position, message: t('translator.error.empty') });
             this.scheduleStatusClear(requestId);
             return false;
         }
+        const release = this.acquireDocumentLock();
+        if (!release) return false;
+        this.releaseDocumentLock = release;
         this.isDocumentTranslationRunning = true;
-        view.focus();
         void this.translateDocument(progress, requestId);
+        view.focus();
         return true;
     }
 
@@ -136,8 +153,8 @@ export class SelectionRewriteManager {
         try {
             while (progress.completed < total) {
                 const batch = takeTranslationBatch(progress.targets, progress.completed, progress.paragraphLimit);
-                const target = batch[0];
-                range = { from: target.from + progress.offset, to: target.to + progress.offset };
+                const anchor = batch[0].from - 1 + progress.offset;
+                range = { from: anchor, to: anchor };
                 if (this.editor?.state?.doc !== progress.doc || !this.canTranslateDocument()) {
                     throw new Error(t('aiWriting.error.documentChanged'));
                 }
@@ -153,7 +170,7 @@ export class SelectionRewriteManager {
                     const context = buildDocumentTranslationContext(
                         progress.targets, progress.completed, batch.length, progress.recentTranslations,
                     );
-                    translations = await translateBatch(batch.map(item => item.markdown), context);
+                    translations = await translateBatch(batch.map(item => item.markdown), context, progress.targetLanguage);
                 } catch (error) {
                     if (requestId !== this.requestSeq) return;
                     if (!(error instanceof TranslationBatchSizeError) || batch.length < 2) throw error;
@@ -166,6 +183,8 @@ export class SelectionRewriteManager {
                 }
                 inserted = this.insertDocumentTranslations?.(batch.map((item, index) => ({
                     insertAt: item.insertAt + progress.offset, translation: translations[index],
+                    targetLanguage: progress.targetLanguage,
+                    sourceTable: item.sourceTable,
                 })));
                 if (!inserted) throw new Error(t('aiWriting.error.translationInsert'));
                 progress.doc = this.editor.state.doc;
@@ -190,6 +209,7 @@ export class SelectionRewriteManager {
             const failedRange = sameDocument ? range : { from: position, to: position };
             this.dispatchStatus({
                 ...failedRange,
+                scope: 'document',
                 type: 'error',
                 message: t('aiWriting.translateDocumentInterrupted', {
                     completed: progress.completed, total, reason: error?.message || t('translator.error.unknown'),
@@ -198,18 +218,21 @@ export class SelectionRewriteManager {
             this.scheduleStatusClear(requestId);
             logger.warn('document-translation:failed', { completed: progress.completed, total, error });
         } finally {
-            if (requestId === this.requestSeq) this.isDocumentTranslationRunning = false;
+            if (requestId === this.requestSeq) {
+                this.isDocumentTranslationRunning = false;
+                this.unlockDocument();
+            }
         }
     }
 
-    /** 跟随当前段落显示进度，滚动时保留编辑器选区。 */
+    /** 在批次前显示独立进度提示，滚动时保留编辑器选区。 */
     showDocumentTranslationStatus(status) {
-        this.dispatchStatus(status);
+        this.dispatchStatus({ ...status, scope: 'document' });
         this.editor.view.dom?.querySelector('[data-selection-rewrite-widget]')
             ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
-    async execute(mode) {
+    async execute(mode, targetLanguage = null) {
         if (!this.selectionRange || !this.editor?.state) return;
         if (mode === 'inspiration') {
             this.onInspiration?.({ ...this.selectionRange });
@@ -242,7 +265,7 @@ export class SelectionRewriteManager {
             const result = mode === 'translate'
                 ? await translate(context.selectedText, {
                     before: context.beforeSelection, after: context.afterSelection, outline: context.outline,
-                })
+                }, targetLanguage)
                 : await requestSelectionRewrite(mode, context);
             if (requestId !== this.requestSeq) return;
             const currentDoc = this.editor?.state?.doc;
@@ -250,7 +273,7 @@ export class SelectionRewriteManager {
                 throw new Error(t('aiWriting.error.documentChanged'));
             }
             const insertedRange = mode === 'translate'
-                ? this.insertTranslationAfterRange?.(from, to, result)
+                ? this.insertTranslationAfterRange?.(from, to, result, targetLanguage)
                 : this.replaceRangeWithMarkdown?.(from, to, result);
             if (mode === 'translate' && !insertedRange) {
                 throw new Error(t('aiWriting.error.translationInsert'));

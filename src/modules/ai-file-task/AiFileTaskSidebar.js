@@ -13,9 +13,11 @@ import { isRecoverableDocumentTaskError } from './DocumentTaskRecovery.js';
 import { normalizeConversation, restoreConversation } from './DocumentTaskConversation.js';
 import { DocumentTaskModelPicker } from './DocumentTaskModelPicker.js';
 import { aiService } from '../ai-assistant/aiService.js';
-import { isImageFilePath } from '../../utils/fileTypeUtils.js';
+import { isEmbedFilePath, isImageFilePath, isPdfFilePath } from '../../utils/fileTypeUtils.js';
 import { getDocumentTaskErrorKey } from './DocumentTaskErrors.js';
 import { readDocumentTaskInput } from './DocumentTaskInput.js';
+import { canCaptureHtmlPreview } from './PreviewTaskSource.js';
+import { MAX_VISUAL_PDF_PAGES } from './PdfTaskSource.js';
 import MarkdownIt from 'markdown-it';
 
 const layoutStore = createStore('ai-file-task-sidebar');
@@ -137,6 +139,9 @@ export class AiFileTaskSidebar {
     constructor(options = {}) {
         this.fileService = options.fileService;
         this.getFileContent = options.getFileContent || null;
+        this.readPreview = options.readPreview || null;
+        this.getCurrentViewMode = options.getCurrentViewMode || (() => null);
+        this.previewOptionsPath = null;
         this.untitledFileManager = options.untitledFileManager || null;
         this.saveCurrentEditorContentToCache = options.saveCurrentEditorContentToCache || null;
         this.openResultAsUntitled = options.openResultAsUntitled || null;
@@ -318,6 +323,22 @@ export class AiFileTaskSidebar {
                 <div class="ai-file-task-sidebar__processing" data-ref="processing" hidden role="status" aria-live="polite">
                     <div><span class="ai-file-task-sidebar__elapsed" data-ref="elapsed" aria-live="off">00:00</span><span data-ref="processing-label">${escapeHtml(t('aiFileTask.processingLabel'))}</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
                 </div>
+                <div class="ai-file-task-sidebar__preview-controls" data-ref="pdf-options" hidden>
+                    <select data-ref="pdf-range" aria-label="${escapeHtml(t('aiFileTask.preview.pdfRange'))}">
+                        <option value="first">${escapeHtml(t('aiFileTask.preview.firstPages'))}</option>
+                        <option value="current">${escapeHtml(t('aiFileTask.preview.currentPage'))}</option>
+                    </select>
+                    <input type="number" data-ref="pdf-page-count" min="1" step="1" value="5"
+                        aria-label="${escapeHtml(t('aiFileTask.preview.pageCount'))}" hidden>
+                    <label><input type="checkbox" data-ref="pdf-visual"> ${escapeHtml(t('aiFileTask.preview.includeImages'))}</label>
+                </div>
+                <div class="ai-file-task-sidebar__preview-controls" data-ref="html-options" hidden>
+                    <select data-ref="html-mode" aria-label="${escapeHtml(t('aiFileTask.preview.htmlMode'))}">
+                        <option value="text">${escapeHtml(t('aiFileTask.preview.htmlText'))}</option>
+                        <option value="source">${escapeHtml(t('aiFileTask.preview.htmlSource'))}</option>
+                        ${canCaptureHtmlPreview ? `<option value="visual">${escapeHtml(t('aiFileTask.preview.htmlVisual'))}</option>` : ''}
+                    </select>
+                </div>
                 <div class="ai-file-task-sidebar__composer">
                     <textarea id="aiFileTaskInstruction" name="instruction" rows="3" placeholder="${escapeHtml(t('aiFileTask.instruction'))}" aria-label="${escapeHtml(t('aiFileTask.instruction'))}" aria-describedby="aiFileTaskRequestHint"></textarea>
                     <div class="ai-file-task-sidebar__composer-actions">
@@ -340,6 +361,8 @@ export class AiFileTaskSidebar {
         root.style.width = `${Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, savedWidth))}px`;
         this.bindEvents();
         this.resizeCleanup = this.setupResize();
+        this.root.querySelector('[data-ref="pdf-options"]').addEventListener('change', () => this.syncComposer());
+        this.root.querySelector('[data-ref="html-mode"]').addEventListener('change', () => this.syncComposer());
     }
 
     /** 绑定组件级交互。 */
@@ -490,7 +513,7 @@ export class AiFileTaskSidebar {
                 ${renderMessageContents(message.role, message.content, {
                     edits: restoreDocumentEdits(message.edits),
                     durationMs: message.durationMs,
-                    canEditSource: !isImageFilePath(this.currentPath),
+                    canEditSource: this.canEditSource(),
                 })}
             </article>
         `).join('');
@@ -530,7 +553,7 @@ export class AiFileTaskSidebar {
             previousContent: this.previousContent,
             edits: restoreDocumentEdits(this.messages.at(-1)?.edits),
             durationMs: this.messages.at(-1)?.durationMs,
-            canEditSource: !isImageFilePath(this.currentPath),
+            canEditSource: this.canEditSource(),
         });
     }
 
@@ -558,6 +581,19 @@ export class AiFileTaskSidebar {
             return;
         }
 
+        const pageCount = this.root.querySelector('[data-ref="pdf-page-count"]');
+        const first = isPdfFilePath(this.currentPath) && this.root.querySelector('[data-ref="pdf-range"]').value === 'first';
+        if (first && (!pageCount.value || !pageCount.reportValidity())) {
+            pageCount.focus();
+            return;
+        }
+        const preview = {
+            mode: isEmbedFilePath(this.currentPath) && this.getCurrentViewMode() === 'embed'
+                ? this.root.querySelector('[data-ref="html-mode"]').value : 'source',
+            visual: this.root.querySelector('[data-ref="pdf-visual"]').checked,
+            firstPages: first ? pageCount.valueAsNumber : 0,
+            viewMode: this.getCurrentViewMode(),
+        };
         const modelSlot = aiService.getModelSlot('documentTask');
         const task = this.session.begin(this.currentPath);
         task.documentId = this.currentDocumentId;
@@ -577,7 +613,7 @@ export class AiFileTaskSidebar {
         this.syncActions();
         this.setBusy(true);
         try {
-            const source = await this.readCurrentInput(task.sourcePath);
+            const source = await this.readCurrentInput(task.sourcePath, { ...preview, signal: task.signal });
             if (!this.session.isCurrent(task) || this.getDocumentId(task.sourcePath) !== task.documentId) return;
             const result = await this.service.runTask({
                 filePath: task.sourcePath,
@@ -698,16 +734,65 @@ export class AiFileTaskSidebar {
             const shortcuts = t(this.result ? 'aiFileTask.refineHint' : 'aiFileTask.firstRunHint');
             hint.textContent = isImageFilePath(this.currentPath) ? `${t('aiFileTask.imageHint')} · ${shortcuts}` : shortcuts;
         }
+        this.syncPreviewOptions();
         if (focusInput && this.isVisible && !this.pendingPath) input?.focus();
     }
 
+    /** Refreshes HTML controls when the current pane changes between preview and source. */
+    refreshPreviewMode(path) {
+        if (!this.isVisible || path !== this.currentPath || !isEmbedFilePath(path)) return;
+        this.syncComposer();
+        this.renderConversation();
+        this.syncActions();
+    }
+
+    /** Documents with extracted or visual content only support copying or opening the reply. */
+    canEditSource() {
+        return !isImageFilePath(this.currentPath) && !isPdfFilePath(this.currentPath)
+            && (!isEmbedFilePath(this.currentPath) || this.getCurrentViewMode() === 'code');
+    }
+
+    /** Shows only the source controls that apply to the current preview. */
+    syncPreviewOptions() {
+        if (!this.root) return;
+        const pdfOptions = this.root.querySelector('[data-ref="pdf-options"]');
+        const htmlOptions = this.root.querySelector('[data-ref="html-options"]');
+        const range = this.root.querySelector('[data-ref="pdf-range"]');
+        const count = this.root.querySelector('[data-ref="pdf-page-count"]');
+        const visual = this.root.querySelector('[data-ref="pdf-visual"]');
+        const htmlMode = this.root.querySelector('[data-ref="html-mode"]');
+        const path = this.currentPath;
+        if (path !== this.previewOptionsPath) {
+            this.previewOptionsPath = path;
+            range.value = 'first';
+            visual.checked = false;
+            htmlMode.value = 'text';
+            count.value = '5';
+        }
+
+        pdfOptions.hidden = !path || !isPdfFilePath(path);
+        htmlOptions.hidden = !path || !isEmbedFilePath(path) || this.getCurrentViewMode() === 'code';
+        count.hidden = range.value !== 'first';
+        if (visual.checked) count.max = String(MAX_VISUAL_PDF_PAGES);
+        else count.removeAttribute('max');
+
+        pdfOptions.querySelectorAll('select, input').forEach(el => { el.disabled = this.isRunning; });
+        htmlMode.disabled = this.isRunning;
+        const hint = this.root.querySelector('[data-ref="request-hint"]');
+        if ((!pdfOptions.hidden && visual.checked) || (!htmlOptions.hidden && htmlMode.value === 'visual')) {
+            hint.textContent = t('aiFileTask.preview.visualHint');
+        }
+    }
+
     /** 读取当前选中的文稿或图片，文字文稿优先使用未保存的编辑器内容。 */
-    async readCurrentInput(path = this.currentPath) {
+    async readCurrentInput(path = this.currentPath, preview = {}) {
         if (!isImageFilePath(path)) this.saveCurrentEditorContentToCache?.();
         if (this.untitledFileManager?.isUntitledPath?.(path)) {
             return { fileContent: this.untitledFileManager.getContent?.(path) || '' };
         }
-        return readDocumentTaskInput(path, { fileService: this.fileService, getFileContent: this.getFileContent });
+        return readDocumentTaskInput(path, {
+            fileService: this.fileService, getFileContent: this.getFileContent, readPreview: this.readPreview, preview,
+        });
     }
 
     /** 把正在编辑的 Markdown 同步到组件状态。 */
@@ -920,6 +1005,7 @@ export class AiFileTaskSidebar {
             element.disabled = busy;
         });
         this.modelPicker?.setBusy(busy);
+        this.syncPreviewOptions();
         if (busy) {
             this.setStatus('');
             this.getStatusBarController()?.showProgress?.(t('aiFileTask.running'));

@@ -725,3 +725,27 @@ body.ai-file-task-resizing {
 .ai-file-task-sidebar__status [data-action='retry'] {
     margin-left: 8px;
 }
+
+/* Source controls share the composer surface and wrap in narrow sidebars. */
+.ai-file-task-sidebar__preview-controls:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-block-end: 8px;
+    font-size: 12px;
+}
+
+.ai-file-task-sidebar__preview-controls :is(select, input[type="number"]) {
+    max-width: 100%;
+    padding: 3px 6px;
+    border: 1px solid var(--ai-task-border-strong);
+    border-radius: 5px;
+    background: var(--ai-task-surface);
+    color: inherit;
+    font: inherit;
+}
+
+.ai-file-task-sidebar__preview-controls input[type="number"] {
+    width: 4.5em;
+}

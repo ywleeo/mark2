@@ -1,3 +1,4 @@
+import { isTranslationEditLocked } from '../features/aiWriting/TranslationEditLock.js';
 import { rememberSecurityScopes } from '../services/securityScopeService.js';
 import { getPathIdentityKey, basename } from '../utils/pathUtils.js';
 import { isSpreadsheetFilePath, isCsvFilePath } from '../utils/fileTypeUtils.js';
@@ -737,6 +738,17 @@ export function createFileOperations({
             suppressMissingFileErrors = false,
             previewReturnPath = documentManager?.getDocumentByPath?.(filePath)?.previewReturnPath ?? null,
         } = options;
+
+        // A watcher reread of the same open document should not restart the
+        // editor session while its translation is running. The model still
+        // publishes genuine changes so the editor can cancel the stale task.
+        const currentDocument = forceReload && getCurrentFile() === filePath
+            ? documentRegistry.getDocument?.(filePath)
+            : null;
+        if (currentDocument && !currentDocument.dirty && isTranslationEditLocked(currentDocument)) {
+            await documentRegistry.getFileContent(filePath, { skipCache: true });
+            return;
+        }
 
         const session = documentSessions.beginSession(filePath);
         const sessionId = session?.id ?? null;

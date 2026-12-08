@@ -29,6 +29,7 @@ export const SourcePos = Extension.create({
                     'mathBlock',
                     'detailsBlock',
                     'htmlDiv',
+                    'translationBlock',
                     'image',
                 ],
                 attributes: {

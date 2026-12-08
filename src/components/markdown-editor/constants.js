@@ -12,6 +12,7 @@ export const TRAILING_PARAGRAPH_NODE_TYPES = new Set([
     'mermaidBlock',
     'videoBlock',
     'htmlDiv',
+    'translationBlock',
     'horizontalRule',
 ]);
 

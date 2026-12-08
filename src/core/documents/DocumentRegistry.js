@@ -265,7 +265,13 @@ export function createDocumentRegistry({
             const resolvedViewMode = TEXT_VIEW_MODES.has(viewMode) ? viewMode : 'code';
             if (documentToReload) {
                 documentToReload.viewMode = resolvedViewMode;
-                documentToReload.reloadFromDisk(content, modifiedTime || 0);
+                // A delayed watcher event can arrive after our own save. Replacing
+                // an identical document would map the live editor's undo steps away.
+                if (!documentToReload.dirty && content === documentToReload.getContent()) {
+                    documentToReload.updateModifiedTime(modifiedTime);
+                } else {
+                    documentToReload.reloadFromDisk(content, modifiedTime || 0);
+                }
                 return snapshotFromDocument(documentToReload);
             }
             const doc = new DocumentModel({

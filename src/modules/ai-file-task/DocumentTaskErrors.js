@@ -5,6 +5,8 @@ const DISPLAY_KEYS = {
     AI_FILE_PERMISSION: 'aiFileTask.error.filePermission',
     AI_FILE_MISSING: 'aiFileTask.error.fileMissing',
     AI_FILE_FORMAT: 'aiFileTask.error.fileFormat',
+    AI_PREVIEW_UNAVAILABLE: 'aiFileTask.error.previewUnavailable',
+    AI_PDF_NO_TEXT: 'aiFileTask.error.pdfNoText',
     AI_FILE_UNREADABLE: 'aiFileTask.error.fileUnreadable',
     AI_IMAGE_UNREADABLE: 'aiFileTask.error.imageUnreadable',
     AI_IMAGE_TOO_LARGE: 'aiFileTask.error.imageTooLarge',

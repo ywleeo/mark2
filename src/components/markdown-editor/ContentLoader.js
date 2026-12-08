@@ -1,3 +1,6 @@
+import { getEditorViewStateKey } from '../../core/documents/editorViewStateKey.js';
+import { allowTranslationWrite } from '../../features/aiWriting/TranslationEditLock.js';
+import { upgradeTranslationMarkdownSource } from '../../features/aiWriting/TranslationMarkdown.js';
 import { closeHistory } from '@tiptap/pm/history';
 import { createImageDisplayTransaction } from '../../modules/markdownImageDisplay.js';
 import { MarkdownSourceStep, markdownSourceHistoryKey, createMarkdownSourceReplacement } from './MarkdownSourceHistory.js';
@@ -140,15 +143,18 @@ export class ContentLoader {
         const sessionId = session?.id ?? null;
         const isFileSwitching = this.loadedFilePath !== filePath;
         const previousTabId = this.currentTabId;
-        // 预加载和绑定文档都会走这里。只保存已加载完成的标签页，避免覆盖目标快照。
-        if (previousTabId && !this.isLoadingFile) {
-            this.getTabStateManager()?.save(previousTabId);
+        const nextTabId = getEditorViewStateKey(filePath, tabId);
+        // An unpinned preview starts without a tab ID. Save a same-file refresh
+        // under the key its next load will use, including all undo/redo steps.
+        const snapshotKey = isFileSwitching ? previousTabId : nextTabId;
+        if (snapshotKey && !this.isLoadingFile) {
+            this.getTabStateManager()?.save(snapshotKey);
         }
 
         this.currentSessionId = sessionId;
         this.loadingSessionId = sessionId;
         this.loadedFilePath = filePath;
-        this.currentTabId = typeof tabId === 'string' && tabId.length > 0 ? tabId : null;
+        this.currentTabId = nextTabId;
         this.isLoadingFile = true;
         this.getSaveManager()?.clearAutoSaveTimer();
         this.contentChanged = false;
@@ -199,7 +205,7 @@ export class ContentLoader {
         this.loadedFilePath = filePath;
         this.loadingSessionId = sessionId;
         this.isLoadingFile = true;
-        const nextTabId = typeof tabId === 'string' && tabId.length > 0 ? tabId : this.currentTabId;
+        const nextTabId = getEditorViewStateKey(filePath, tabId || this.currentTabId);
         this.currentTabId = nextTabId;
 
         /** 核对文档身份，避免异步收尾改变后来打开的页面。 */
@@ -319,10 +325,10 @@ export class ContentLoader {
             }
             tr.step(new MarkdownSourceStep('', normalizedMarkdown));
             tr.setMeta('addToHistory', false);
-            view.dispatch(tr);
+            view.dispatch(allowTranslationWrite(tr));
 
             this.getTrailingParagraphManager()?.ensure();
-            this.sourcePreservingSerializer?.reset(bodyForParse, editor.state.doc);
+            this.sourcePreservingSerializer?.reset(upgradeTranslationMarkdownSource(bodyForParse, editor.state.doc), editor.state.doc);
             // 加载已建立源码基线，首次普通输入无需再次读取历史快照重置它。
             this.sourceHistorySnapshot = markdownSourceHistoryKey.getState(editor.state);
         } finally {
@@ -384,7 +390,7 @@ export class ContentLoader {
         const { body, raw, meta } = extractFrontmatter(snapshot.source);
         this._frontmatterRaw = raw;
         this.applyDocumentMeta?.(meta);
-        this.sourcePreservingSerializer?.reset(body, snapshot.documentNode);
+        this.sourcePreservingSerializer?.reset(upgradeTranslationMarkdownSource(body, snapshot.documentNode), snapshot.documentNode);
     }
 
     /** 获取当前 Markdown 内容（未变更时返回原文，变更后仅重建受影响块） */

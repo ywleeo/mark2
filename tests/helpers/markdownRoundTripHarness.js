@@ -137,6 +137,11 @@ export function createMarkdownTestSchema() {
                 },
             },
             detailsSummary: { content: 'inline*' },
+            translationBlock: {
+                group: 'block',
+                content: 'block+',
+                attrs: { ...blockAttrs, targetLanguage: { default: null }, legacy: { default: false } },
+            },
             htmlDiv: {
                 group: 'block',
                 content: 'block+',

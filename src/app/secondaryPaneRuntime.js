@@ -1,3 +1,4 @@
+import { isTranslationEditLocked } from '../features/aiWriting/TranslationEditLock.js';
 import { EditorRegistry } from '../state/EditorRegistry.js';
 import { createDocumentSessionManager } from '../modules/documentSessionManager.js';
 import { PANE_IDS } from '../core/layout/PaneManager.js';
@@ -545,6 +546,10 @@ export class SecondaryPaneRuntime {
             viewMode: this.activeViewMode,
         };
         const forceReloadCurrent = previous.path === filePath && options.forceReload === true;
+        if (forceReloadCurrent && !previous.document?.dirty && isTranslationEditLocked(previous.document)) {
+            await this.registry.getFileContent(filePath, { skipCache: true });
+            return true;
+        }
         if (forceReloadCurrent) {
             this.editorRegistry.getMarkdownEditor()?.detachDocument?.();
             this.editorRegistry.getCodeEditor()?.detachDocument?.();

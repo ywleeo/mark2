@@ -87,7 +87,11 @@ function renderHtmlEmbed(host, filePath) {
     const iframe = host.querySelector(PREVIEW_FRAME_SELECTOR);
     if (!iframe) return;
     observePreviewAppearance();
-    iframe.addEventListener('load', () => syncPreviewAppearance(iframe));
+    iframe.dataset.previewPath = filePath;
+    iframe.addEventListener('load', () => {
+        iframe.dataset.previewReady = 'true';
+        syncPreviewAppearance(iframe);
+    });
     iframe.src = appendPreviewTheme(toStreamUrl(filePath)) || 'about:blank';
 }
 

@@ -9,6 +9,7 @@ import {
 import { DocumentTaskEngine } from '../src/modules/ai-file-task/DocumentTaskEngine.js';
 import { DocumentTaskSession } from '../src/modules/ai-file-task/DocumentTaskSession.js';
 import { DocumentTaskResultStore } from '../src/modules/ai-file-task/DocumentTaskResultStore.js';
+import { readPdfTaskSource } from '../src/modules/ai-file-task/PdfTaskSource.js';
 import { readDocumentTaskInput } from '../src/modules/ai-file-task/DocumentTaskInput.js';
 import { classifyDocumentTaskRequestError, getDocumentTaskErrorKey } from '../src/modules/ai-file-task/DocumentTaskErrors.js';
 
@@ -344,4 +345,74 @@ test('新文档任务开始时可删除已持久化的旧回答', () => {
 
     assert.equal(resultStore.remove('/docs/story.md'), true);
     assert.equal(resultStore.get('/docs/story.md'), null);
+});
+
+/** Provides a PDF.js-shaped source with an instrumented page reader. */
+function mockPdf(total, readPages, itemsForPage) {
+    return {
+        numPages: total,
+        async getPage(number) {
+            readPages.push(number);
+            return {
+                pageNumber: number,
+                getTextContent: async () => ({ items: itemsForPage(number) }),
+            };
+        },
+    };
+}
+
+test('PDF 只读取当前页或指定的前 N 页，保留页码并限制在实际页数内', async () => {
+    const readPages = [];
+    const pdf = mockPdf(4, readPages, number => [{ str: `Content ${number}`, hasEOL: true }]);
+    const options = { readPreview: (_path, selection) => readPdfTaskSource(pdf, {
+        currentPage: 3,
+        ...selection,
+    }) };
+    const current = await readDocumentTaskInput('/book.pdf', options);
+    assert.deepEqual(readPages.splice(0), [3]);
+    assert.match(current.fileContent, /PDF page 3\n\nContent 3/);
+    assert.equal(current.readOnly, true);
+
+    const first = await readDocumentTaskInput('/book.pdf', { ...options, preview: { firstPages: 2 } });
+    assert.deepEqual(readPages.splice(0), [1, 2]);
+    assert.match(first.fileContent, /1–2 of 4/);
+    assert.doesNotMatch(first.fileContent, /Content [34]/);
+
+    await readDocumentTaskInput('/book.pdf', { ...options, preview: { firstPages: 10 } });
+    assert.deepEqual(readPages, [1, 2, 3, 4]);
+});
+
+test('扫描页在文字模式明确反馈，图像模式传递有页码的图像及可读正文', async () => {
+    const readPages = [];
+    const pdf = mockPdf(2, readPages, number => number === 1 ? [] : [{ str: 'Chart appendix' }]);
+    await assert.rejects(readPdfTaskSource(pdf, { currentPage: 1 }), { code: 'AI_PDF_NO_TEXT' });
+
+    const source = await readPdfTaskSource(pdf, {
+        firstPages: 2,
+        visual: true,
+        renderImage: async page => `data:image/jpeg;base64,page${page.pageNumber}`,
+    });
+    const engine = new DocumentTaskEngine({
+        client: {
+            async complete({ messages, phase, tools }) {
+                assert.equal(phase, 'image');
+                assert.equal(tools, undefined);
+                const content = messages.at(-1).content;
+                assert.match(content[1].text, /Chart appendix/);
+                assert.deepEqual(content.slice(2), [
+                    { type: 'text', text: 'PDF page 1' },
+                    { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,page1' } },
+                    { type: 'text', text: 'PDF page 2' },
+                    { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,page2' } },
+                ]);
+                return { content: 'Result' };
+            },
+        },
+    });
+    assert.equal(await engine.execute({ ...source, instruction: 'Describe the chart' }), 'Result');
+});
+
+test('只读来源不提供原文修改工具', () => {
+    const tools = createDocumentTaskAgentTools({ readOnly: true });
+    assert.equal(tools.some(tool => tool.function.name === 'propose_document_edits'), false);
 });

@@ -12,6 +12,7 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Link from '@tiptap/extension-link';
 import { SearchExtension } from '../../extensions/SearchExtension.js';
 import { NavigationHighlightExtension } from '../../extensions/NavigationHighlightExtension.js';
+import { TranslationBlock } from '../../features/aiWriting/TranslationBlock.js';
 import { HtmlSpan, HtmlDiv, HtmlInline } from '../../extensions/HtmlSupport.js';
 import { CustomTaskItem } from '../../extensions/CustomTaskItem.js';
 import { MarkdownImage } from '../../utils/markdownPlugins.js';
@@ -146,6 +147,7 @@ export function createEditorExtensions(lowlight) {
         NavigationHighlightExtension,
         HtmlSpan,
         HtmlDiv,
+        TranslationBlock,
         HtmlInline,
         AiEditHighlight,
         // StarterKit 内各格式扩展自带固定键位。统一命令层在 document 捕获阶段先处理

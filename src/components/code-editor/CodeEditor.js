@@ -12,6 +12,8 @@ import {
 import { isAutoSaveEnabled } from '../../utils/editorSettings.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
 import { createExternalModificationConflict } from '../../core/documents/DocumentConflict.js';
+import { getEditorViewStateKey } from '../../core/documents/editorViewStateKey.js';
+import { isTranslationEditLocked, observeTranslationEditLock } from '../../features/aiWriting/TranslationEditLock.js';
 import { reconcileSavedSnapshot } from '../../core/documents/SaveSnapshot.js';
 import { resolveLanguageSupport } from './LanguageSupport.js';
 import { buildTheme, buildHighlightStyle } from './ThemeSupport.js';
@@ -165,6 +167,7 @@ export class CodeEditor {
         this.currentSessionId = null;
         this.loadingSessionId = null;
         this.currentTabId = null;
+        this.preparedFilePath = null;
         this.tabViewStates = new Map();
         this.writingModeController = new CodeWritingModeController({
             container: this.container,
@@ -229,13 +232,16 @@ export class CodeEditor {
 
     prepareForDocument(session, filePath, tabId = null) {
         const previousTabId = this.currentTabId;
-        if (previousTabId) {
-            this.saveViewStateForTab(previousTabId);
-        }
         const sessionId = session?.id ?? this.currentSessionId ?? null;
-        const previousFile = this.currentFile;
-        const isFileSwitching = previousFile !== filePath;
-        const nextTabId = typeof tabId === 'string' && tabId.length > 0 ? tabId : null;
+        const isFileSwitching = this.currentFile !== filePath;
+        const nextTabId = getEditorViewStateKey(filePath, tabId);
+        const snapshotKey = isFileSwitching ? previousTabId : nextTabId;
+        // Main and renderer entry points may both prepare the file before it is shown.
+        // Only the first prepare still owns the previously loaded editor state.
+        if (snapshotKey && this.preparedFilePath === null) {
+            this.saveViewStateForTab(snapshotKey);
+        }
+        this.preparedFilePath = filePath;
         this.currentSessionId = sessionId;
         this.loadingSessionId = sessionId;
         this.currentFile = filePath;
@@ -310,7 +316,8 @@ export class CodeEditor {
                 this._fontCompartment.of(fontTheme),
                 this._tabSizeCompartment.of(EditorState.tabSize.of(tabSize)),
                 this._indentUnitCompartment.of(indentUnit.of(indent)),
-                this._readOnlyCompartment.of(EditorState.readOnly.of(false)),
+                this._readOnlyCompartment.of(this.translationEditability()),
+                EditorState.changeFilter.of(() => !isTranslationEditLocked(this._currentDocument) || this.suppressChange),
                 searchDecorationField,
                 navigationHighlightField,
                 this._updateListener,
@@ -447,19 +454,23 @@ export class CodeEditor {
         const sessionId = session?.id ?? this.currentSessionId ?? null;
         if (session && !this.isSessionActive(sessionId)) return;
 
-        if (tabId && tabId !== this.currentTabId) {
-            this.currentTabId = tabId;
-        }
+        this.currentTabId = getEditorViewStateKey(filePath, tabId || (this.currentFile === filePath ? this.currentTabId : null));
         this.currentSessionId = sessionId;
         this.loadingSessionId = sessionId;
         await this.ensureEditor();
 
         if (!this.editor) {
-            if (this.loadingSessionId === sessionId) this.loadingSessionId = null;
+            if (this.loadingSessionId === sessionId) {
+                this.loadingSessionId = null;
+                this.preparedFilePath = null;
+            }
             return;
         }
         if (sessionId && !this.isSessionActive(sessionId)) {
-            if (this.loadingSessionId === sessionId) this.loadingSessionId = null;
+            if (this.loadingSessionId === sessionId) {
+                this.loadingSessionId = null;
+                this.preparedFilePath = null;
+            }
             return;
         }
 
@@ -484,7 +495,10 @@ export class CodeEditor {
         ensureSyntaxTree(this.editor.state, this.editor.state.doc.length, 500);
 
         if (sessionId && !this.isSessionActive(sessionId)) {
-            if (this.loadingSessionId === sessionId) this.loadingSessionId = null;
+            if (this.loadingSessionId === sessionId) {
+                this.loadingSessionId = null;
+                this.preparedFilePath = null;
+            }
             return;
         }
 
@@ -497,6 +511,7 @@ export class CodeEditor {
 
         if (this.loadingSessionId === sessionId) {
             this.loadingSessionId = null;
+            this.preparedFilePath = null;
         }
     }
 
@@ -529,14 +544,33 @@ export class CodeEditor {
 
     detachDocument() {
         this._docUnsub?.();
+        this._translationLockUnsub?.();
         this._docUnsub = null;
+        this._translationLockUnsub = null;
         this._currentDocument = null;
+        this.refreshTranslationEditability();
     }
 
     _bindDocument(doc) {
-        if (this._docUnsub) this._docUnsub();
+        this._docUnsub?.();
+        this._translationLockUnsub?.();
         this._currentDocument = doc;
         this._docUnsub = doc.subscribe((event) => this._handleDocumentEvent(event));
+        this._translationLockUnsub = observeTranslationEditLock(doc, () => this.refreshTranslationEditability());
+        this.refreshTranslationEditability();
+    }
+
+    /** Prevents both typing and source-mode shortcuts for a document being translated elsewhere. */
+    translationEditability() {
+        const locked = isTranslationEditLocked(this._currentDocument);
+        return [EditorState.readOnly.of(locked), EditorView.editable.of(!locked)];
+    }
+
+    /** Reconfigures the current CodeMirror state without resetting its undo history. */
+    refreshTranslationEditability() {
+        this.editor?.dispatch({
+            effects: this._readOnlyCompartment.reconfigure(this.translationEditability()),
+        });
     }
 
     _handleDocumentEvent(event) {
@@ -712,6 +746,8 @@ export class CodeEditor {
         this.writingModeController?.refreshEditorView();
         this.currentSessionId = null;
         this.loadingSessionId = null;
+        this.preparedFilePath = null;
+        this.currentTabId = null;
         this.isDirty = false;
         this.clearSearch();
         if (this.editor) {
@@ -1149,7 +1185,7 @@ export class CodeEditor {
 
     /** 替换当前源码为一次原生可撤销编辑；旧快照不匹配时拒绝应用。 */
     applyMarkdownChange(content, expectedContent) {
-        if (!this.editor || this.isLoading() || this.getValue() !== expectedContent) return false;
+        if (!this.editor || this.isLoading() || this.editor.state.readOnly || this.getValue() !== expectedContent) return false;
         this.editor.dispatch({
             changes: { from: 0, to: this.editor.state.doc.length, insert: content },
             annotations: isolateHistory.of('full'),
@@ -1170,14 +1206,14 @@ export class CodeEditor {
 
     undo() {
         const view = this.editor;
-        if (!view) return false;
+        if (!view || view.state.readOnly) return false;
         view.focus();
         return undo({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
     }
 
     redo() {
         const view = this.editor;
-        if (!view) return false;
+        if (!view || view.state.readOnly) return false;
         view.focus();
         return redo({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
     }

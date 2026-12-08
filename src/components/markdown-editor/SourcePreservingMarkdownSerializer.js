@@ -117,6 +117,9 @@ export function markdownNodesEqual(left, right) {
  */
 function collectTextPairs(originalNode, currentNode, pairs) {
     if (!originalNode || !currentNode || originalNode.type?.name !== currentNode.type?.name) return false;
+    // A translation's body can contain the same words as its opening directive.
+    // Rebuild an edited container rather than matching those words against its raw delimiters.
+    if (originalNode.type.name === 'translationBlock') return false;
     if (Boolean(originalNode.isText) !== Boolean(currentNode.isText)) return false;
     if (!jsonEqual(getComparableAttrs(originalNode), getComparableAttrs(currentNode))) return false;
     if (!marksEqual(originalNode, currentNode)) return false;

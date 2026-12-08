@@ -8,8 +8,8 @@ import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState } from 'pro
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { markdownItCjkEmphasis } from '../utils/markdownItCjkEmphasis.js';
 import { addDetailsBlockMarkdownRule } from './detailsBlockMarkdown.js';
-import { addTranslationMarkdownRule, TRANSLATION_BLOCK_CLASS, TRANSLATION_BLOCK_OPEN,
-    TRANSLATION_BLOCK_CLOSE } from '../features/aiWriting/TranslationMarkdown.js';
+import { addTranslationMarkdownRule, getTranslationBlockFence } from '../features/aiWriting/TranslationMarkdown.js';
+import { getTranslationLanguage } from './translator/translationLanguages.js';
 
 function listIsTight(tokens, i) {
     while (++i < tokens.length) {
@@ -221,7 +221,7 @@ function applyMarksToInline(node, marks) {
 }
 
 export function createMarkdownParser(schema) {
-    const tokenizer = createMarkdownTokenizer({ translationBlocks: Boolean(schema.nodes.htmlDiv) });
+    const tokenizer = createMarkdownTokenizer({ translationBlocks: Boolean(schema.nodes.translationBlock) });
     // 包一层 tokenizer.parse：拿到原 token 流后，按行号差注入"空段落"占位 token，
     // 让顶层 block 之间的多余空行能进 doc。MarkdownParser 内部正是调 tokenizer.parse。
     const origTokenizeParse = tokenizer.parse.bind(tokenizer);
@@ -338,9 +338,9 @@ export function createMarkdownParser(schema) {
         details_summary: { block: 'detailsSummary' },
     };
 
-    if (schema.nodes.htmlDiv) {
-        tokens.mark2_translation = { block: 'htmlDiv',
-            getAttrs: tok => ({ class: TRANSLATION_BLOCK_CLASS, sourcepos: getSourcepos(tok) }) };
+    if (schema.nodes.translationBlock) {
+        tokens.mark2_translation = { block: 'translationBlock',
+            getAttrs: tok => ({ ...tok.meta, sourcepos: getSourcepos(tok) }) };
     }
 
     const parser = new MarkdownParser(schema, tokenizer, tokens);
@@ -898,16 +898,17 @@ export function createMarkdownSerializer(schema) {
         tableHeader(state, node) {
             state.renderContent(node);
         },
+        /** Writes translations as Markdown containers with an optional language code. */
+        translationBlock(state, node) {
+            const fence = getTranslationBlockFence(node);
+            const language = getTranslationLanguage(node.attrs.targetLanguage);
+            state.write(`${fence} translation${language ? ` ${language.code}` : ''}\n\n`);
+            state.renderContent(node);
+            state.flushClose(2);
+            state.write(fence);
+            state.closeBlock(node);
+        },
         htmlDiv(state, node) {
-            if (node.attrs.class === TRANSLATION_BLOCK_CLASS) {
-                // 空行让其他 Markdown 阅读器也按 Markdown 解析 div 内的正文。
-                state.write(`${TRANSLATION_BLOCK_OPEN}\n\n`);
-                state.renderContent(node);
-                state.flushClose(2);
-                state.write(TRANSLATION_BLOCK_CLOSE);
-                state.closeBlock(node);
-                return;
-            }
             const attrs = serializeHtmlAttributes(node.attrs || {});
             state.write(`<div${attrs}>`);
             state.renderContent(node);
@@ -932,6 +933,7 @@ export function createMarkdownSerializer(schema) {
                     text = text.replace(/^(\+[ ]|[\-*>])/, '\\$&');
                     text = text.replace(/^(\s*)(#{1,6})(\s|$)/, '$1\\$2$3');
                     text = text.replace(/^(\s*\d+)\.\s/, '$1\\. ');
+                    text = text.replace(/^(:{3,}[ \t]+translation(?:[ \t]|$))/, '\\$1');
                 }
                 state.text(text, false);
             }
