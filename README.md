@@ -1,149 +1,155 @@
-**简体中文** | [繁體中文](README.zh-TW.md) | [English](README.en.md)
+**English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
 # Mark2
 
-[![Tauri](https://img.shields.io/badge/Tauri-2.0-8B5CF6)](https://tauri.app) [![MIT License](https://img.shields.io/github/license/ywleeo/mark2)](LICENSE) [![release](https://img.shields.io/github/v/release/ywleeo/mark2)](https://github.com/ywleeo/mark2/releases) [![downloads](https://img.shields.io/github/downloads/ywleeo/mark2/total)](https://github.com/ywleeo/mark2/releases) [![macOS](https://img.shields.io/badge/macOS-passing-brightgreen)](https://github.com/ywleeo/mark2/releases) [![Windows](https://img.shields.io/badge/Windows-passing-brightgreen)](https://github.com/ywleeo/mark2/releases)
+[![Tauri](https://img.shields.io/badge/Tauri-2.0-8B5CF6)](https://tauri.app) [![MIT License](https://img.shields.io/github/license/ywleeo/mark2)](LICENSE) [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)](https://apps.apple.com/us/app/mark2-markdown-writer/id6751408900?mt=12)
 
-Mark2 是一个专注写作和阅读的 Markdown 桌面应用。安装包不到 30 MB，基于 Tauri（Rust）构建，打开就能写。
+[**Download on the Mac App Store →**](https://apps.apple.com/us/app/mark2-markdown-writer/id6751408900?mt=12)
 
-它把文件管理、Markdown 编辑、源码模式、文档大纲、代码查看、公式与 Mermaid 图表、PDF 阅读和卡片导出放在同一个工作区。AI 不作为常驻侧边栏打断写作，而是贴近具体上下文：在光标附近续写，在选中内容上润色、扩写、精简，也可以基于当前文档展开一轮对话式的处理。
+Mark2 is a desktop Markdown app for focused writing and reading. The installer is under 30 MB, it is built on Tauri (Rust), and you can start writing the moment it opens.
 
-![Mark2 主界面](demo/主界面.png)
+It brings local file management, Markdown editing, source mode, document outline, code viewing, math and Mermaid rendering, PDF reading, and card export into one workspace. AI is not a persistent sidebar that interrupts writing. It stays close to context: continuing at the cursor, polishing, expanding, or shortening a selection, or running a conversation against the current document.
 
-## 为什么用 Mark2
+![Mark2 main interface](demo/en/main-window.png)
 
-Mark2 的目标不是做一个庞大的知识系统，而是做一个小、快、简单、真正适合写作的 Markdown 工具。
+## Why Mark2
 
-- **很小，也很快**：底层是 Rust，启动和交互都很轻，不需要为了写一篇文章先打开一个沉重的工作台。
-- **简单，秒上手**：常用写作能力直接做好，不用先理解一套工具哲学，也不用装一堆插件。
-- **界面可以跟着工作状态变**：同一个应用提供两套界面模式和两种写作模式，管文件和写长文可以是完全不同的样子。
-- **AI 融入写作过程**：不是让你输入命令、一次性吐出完整文章的 agent，而是写作时的协作者——在光标处续写，在卡住时给灵感，对选中内容润色、扩写、精简、翻译。
-- **文档能力完整**：除了 Markdown，还支持 PDF、代码、图片、音视频、表格、Word 导入和 Mermaid 图表。
-- **输出链路短**：写好的内容可以直接导出成卡片图或生成分享链接，不用再绕一圈排版工具。
+Mark2 is not trying to become a massive knowledge system. It is designed to be small, fast, simple, and genuinely useful for writing.
 
-它适合那些主要产出是「文本」的人：写文章、写方案、写笔记、读 PDF、看代码，并把内容继续加工成可以发布或分享的形式。功能覆盖面远超一个不到 30 MB 的应用给人的预期，使用起来仍然保持轻量。
+- **Small and fast**: backed by Rust, startup and interaction stay lightweight, so you do not need to open a heavy workspace just to write an article.
+- **Simple to learn**: the common writing tools are ready out of the box. No tool philosophy to absorb first, no plugin stack to assemble.
+- **The interface follows your working state**: one app, two interface modes and two writing modes. Managing files and drafting a long piece can look completely different.
+- **AI inside the writing flow**: not an agent that takes a prompt and returns a finished article, but a writing partner — continuing at the cursor, offering directions when you are stuck, polishing, expanding, shortening, and translating selected text.
+- **Complete document support**: beyond Markdown, there is PDF, code, images, audio/video, spreadsheets, Word import, and Mermaid diagrams.
+- **Short path to output**: finished content exports directly as image cards or a shareable link, with no detour through another layout tool.
 
-## 两种界面模式
+It fits people whose main output is text: articles, specs, notes, PDF reading, code reading — and turning all of that into something publishable or shareable. The feature coverage goes well beyond what a sub-30 MB app suggests, while the app stays light to use.
 
-同一套文档，两种工作方式。在「设置 → 通用 → 整体皮肤」里切换，皮肤只改变布局、排版气质和配色，不动你的文件。
+## Two interface modes
 
-### 经典：像管项目一样管文件
+Same documents, two ways of working. Switch under **Settings → General → App Skin**. A skin only changes layout, typographic character, and colors; it never touches your files.
 
-左侧是打开的文件和文件夹树，顶部是标签页，适合在一个目录里来回穿梭：写技术文档、整理资料库、边看代码边记笔记。配色提供黑白、森绿、鸢尾三套。上面那张主界面图就是经典模式。
+### Classic: manage files like a project
 
-### 编辑部：像管稿子一样管文稿
+Open files and a folder tree on the left, tabs on top. Good for moving around inside one directory: writing technical docs, organizing a reference library, taking notes while reading code. Colors: Black & White, Forest, Violet. The main interface screenshot above is Classic mode.
 
-侧边栏变成一个「我的文档」文稿库，主栏隐藏标签页，一次只对着一篇稿子。文稿按最近写作排序，显示的是正文标题而不是文件名——找稿子靠的是你写了什么，而不是当初存成了什么名字，顶部还有一个只搜文稿的搜索框。配色提供红陶、松墨、靛青三套纸感方案。
+### Editorial: manage drafts like a desk
 
-![编辑部模式](demo/编辑部模式.png)
+The sidebar becomes a **My documents** library, the main area hides tabs, and you face one piece at a time. Drafts are ordered by recent writing and show the title from the body text rather than the file name — you find a draft by what you wrote, not by how you happened to save it — with a search box above that only searches your drafts. Colors: Terracotta, Pine Ink, Indigo, all with a paper feel.
 
-两套皮肤各自记住自己的配色选择，切回去还是你熟悉的样子。
+![Editorial mode](demo/en/editorial-mode.png)
 
-## 两种写作模式
+Each skin remembers its own color choice, so switching back gives you the look you know.
 
-界面模式决定「怎么管」，写作模式决定「怎么写」。两者都在「视图」菜单里，可以单独开，也可以叠加。
+## Two writing modes
 
-- **专注模式**：当前段落保持正常显示，其余内容淡出，视线不会被上下文拽走。
-- **打字机模式**：正在写的那一行始终停在屏幕中央，长文写下去时不用一直低头看屏幕底部。
+Interface modes decide how you *manage*; writing modes decide how you *write*. Both live in the **View** menu and can be used alone or together.
 
-![专注模式](demo/专注模式.png)
+- **Focus mode**: the current paragraph stays fully visible while everything else fades back, so your eye is not pulled away by surrounding context.
+- **Typewriter mode**: the line you are writing stays centered on screen, so a long piece never drifts to the bottom edge.
 
-## AI 辅助写作
+![Focus mode](demo/en/focus-mode.png)
 
-### 在当前位置续写
+## AI-assisted writing
 
-光标所在行会出现轻量的 AI 入口。你可以让 AI 基于全文上下文继续往下写，生成内容先以 ghost text 出现，用 `Tab` 接受、`Esc` 取消，确认后再写入文档。选中文字后还能直接润色、扩写、精简、翻译，或者让它给几个可以继续写的方向。
+### Continue at the cursor
 
-![AI 续写](demo/AI%20续写.png)
+A lightweight AI entry point appears on the current line. AI continues from the full document context, the generated text first appears as ghost text, `Tab` accepts and `Esc` cancels, and only then is it written into the document. With text selected you can also polish, expand, shorten, or translate it, or ask for a few directions to keep writing.
 
-### 对着当前文档聊
+![AI continuation](demo/en/ai-continuation.png)
 
-AI 侧边栏是一个和当前文档绑定的对话：模型可以自行读取当前文档、上一次的工作稿或最初的任务，必要时拆成多个子任务再综合结果，程序不通过关键词或界面状态预判你想干什么。对话按文档保存，切回这篇稿子时上下文还在；结果可以继续编辑、复制、插入文档，或者直接开成一篇新文档。
+### Talk about the current document
 
-![AI 文档助手](demo/AI%20文档助手.png)
+The AI sidebar is a conversation bound to the current document. The model can read the current document, the previous working draft, or the original task on its own, and can break work into subtasks before combining the results — the app never guesses your intent from keywords or UI state. Conversations are stored per document, so the context is still there when you come back to that draft. Results can be edited, copied, inserted into the document, or opened as a new document.
 
-AI 能力按用途分别配置模型（续写、翻译、排版美化、文档处理），可以用不同服务商的模型各司其职。
+![AI document assistant](demo/en/ai-assistant.png)
 
-## 写作与阅读
+Models are configured per purpose (continuation, translation, formatting cleanup, document tasks), so you can mix providers as you like.
 
-Mark2 支持所见即所得编辑和源码模式，适合从草稿、笔记、技术文档到长文章的不同写作习惯。编辑区支持自适应页面宽度，也可以手动调整阅读边距；右侧文档大纲帮助你快速定位和跳转，适合长文档的阅读与梳理。
+## Writing and reading
 
-![文档目录](demo/文档目录.png)
+Mark2 supports both WYSIWYG editing and source mode, covering drafts, notes, technical docs, and long-form writing. The editor adapts the page width automatically, and you can also set reading margins by hand. The outline on the right helps you locate and jump around long documents.
 
-## 技术内容
+![Document outline](demo/en/outline-and-mermaid.png)
 
-### 公式
+## Technical content
 
-内置 KaTeX 渲染，适合写带数学公式的笔记、教程和研究材料。
+### Math
 
-![数学公式](demo/数学公式.png)
+Built-in KaTeX rendering for notes, tutorials, and research material with math in them.
 
-### 代码
+![Math formulas](demo/en/math.png)
 
-代码文件可以直接在工作区里打开和编辑，支持语法高亮、行号和中文注释；Markdown 里的代码块也做了更适合阅读的展示和复制交互。
+### Code
 
-![代码编辑](demo/代码编辑.png)
+Code files open and edit directly in the workspace with syntax highlighting, line numbers, and proper CJK comment rendering. Code blocks inside Markdown also get a display and copy experience tuned for reading.
 
-### Mermaid 图表
+![Code editing](demo/en/code.png)
 
-在 Markdown 中直接渲染流程图、时序图、状态图和甘特图，适合把架构、流程和排期画在文档里。导出 PDF、图片和分享页时会先把全文图表渲染完整，不依赖你有没有滚动看过。
+### Mermaid diagrams
 
-![Mermaid 图表](demo/mermaid.png)
+Render flowcharts, sequence diagrams, state diagrams, and Gantt charts directly in Markdown — useful for putting architecture, process, and schedule inside the document itself. Exports to PDF, image, and share pages render every diagram first, so the result does not depend on how far you scrolled.
 
-## 卡片导出与分享
+![Mermaid diagrams](demo/en/outline-and-mermaid.png)
 
-选中文档内容后可以导出成图片卡片，内置多种排版风格，适合把笔记、摘录、观点或文章片段发布到社交平台。也可以一键生成 GitHub Gist 分享链接，把整篇文档发给别人看。
+## Card export and sharing
 
-![生成卡片](demo/生成%20card.png)
+Select content and export it as an image card, with several built-in layout styles — good for publishing notes, excerpts, arguments, or fragments to social platforms. You can also generate a GitHub Gist share link for the whole document in one step.
 
-## 不怕丢稿
+![Card export](demo/en/card-export.png)
 
-- **崩溃恢复**：Mark2 在后台保存恢复副本，异常退出后重启会提示找回未保存的文稿，恢复只放回编辑器，不会直接覆盖磁盘文件。
-- **版本历史**：「文件 → 版本历史」可以预览这篇文档的历史版本，恢复后先成为未保存修改，确认内容再保存。
-- **工作区搜索**：`⌘⇧F` 在已打开的文件和文件夹里全文搜索，支持区分大小写、全字匹配和正则，结果直接高亮跳转。
-- **保险箱**：API Key 和账号密码用 AES-256-GCM 加密存在本地，主密钥交给系统钥匙串保管，复制后 30 秒自动清空剪贴板。
+## Your drafts survive
 
-## 支持的内容类型
+- **Crash recovery**: Mark2 keeps recovery copies in the background. After an abnormal exit it offers to bring unsaved drafts back; recovery only restores them into the editor and never overwrites files on disk directly.
+- **Version history**: **File → Version History** previews earlier versions of the document. A restored version becomes unsaved changes first, so you can confirm before saving.
+- **Workspace search**: `⌘⇧F` searches the full text of open files and folders, with case sensitivity, whole word, and regex options, and jumps straight to highlighted matches.
+- **Vault**: API keys and account credentials are stored locally with AES-256-GCM, the master key lives in the system keychain, and the clipboard is cleared 30 seconds after a copy.
+
+## Supported content types
 
 - Markdown
-- 代码文件
-- 图片
-- 音视频
+- Code files
+- Images
+- Audio and video
 - PDF
-- CSV / Excel 表格
-- Word 文档导入
-- Mermaid 图表
+- CSV / Excel spreadsheets
+- Word document import
+- Mermaid diagrams
 
-## 适合什么场景
+## Where it fits
 
-- 写文章、小说、脚本、教程和研究笔记
-- 写技术方案和产品文档，把流程、时序和排期直接画在文里
-- 记课程笔记和推导，公式和正文共用一套排版
-- 阅读 PDF、代码和资料，并整理成 Markdown
-- 用 AI 做续写、灵感、润色、扩写、精简、翻译和文档处理
-- 把内容导出成适合分享的卡片或链接
+- Articles, fiction, scripts, tutorials, and research notes
+- Technical specs and product docs, with process, sequence, and schedule drawn inline
+- Course notes and derivations, where math and prose share one typographic system
+- Reading PDFs, code, and reference material, then turning it into Markdown
+- Using AI to continue, ideate, polish, expand, shorten, translate, and process documents
+- Exporting content as shareable cards or links
 
-## 和 Obsidian、Notion 有什么区别
+## How it differs from Obsidian and Notion
 
-Mark2 不想替代所有文档工具。它选择把重点放在写作者每天真正高频的链路上：读资料、写内容、让 AI 一起改、最后导出。
+Mark2 does not try to replace every document tool. It focuses on the loop writers actually run every day: read material, write, revise with AI, export.
 
-- 如果你需要双链笔记、知识图谱和庞大的插件生态，Obsidian 更合适。Mark2 不把核心体验建立在图谱和插件上，它更关注单篇文档的写作质量和阅读体验。
-- 如果你需要团队协作、数据库、项目管理页面和在线工作区，Notion 更合适。Mark2 使用本地文件和 Markdown，更适合离线写作、长期保留、Git 管理和跨工具迁移。
-- 如果你需要一个很轻的桌面应用，把 Markdown 写作、PDF/代码阅读、AI 辅助和卡片导出放在一起，Mark2 会更直接。
+- If you need backlinks, knowledge graphs, and a large plugin ecosystem, Obsidian fits better. Mark2 does not build its core experience on graphs and plugins; it cares about the writing and reading quality of a single document.
+- If you need team collaboration, databases, project pages, and an online workspace, Notion fits better. Mark2 uses local files and Markdown, which suits offline writing, long-term retention, Git, and migration between tools.
+- If you want a very light desktop app that puts Markdown writing, PDF/code reading, AI assistance, and card export in one place, Mark2 is the more direct answer.
 
-## 安装
+## Install
 
-从 [GitHub Releases](../../releases) 下载最新版本，拖入 `Applications` 即可。
+Mark2 is sold on the Mac App Store as a one-time purchase, no subscription:
 
-## 多语言支持
+[Mark2 on the Mac App Store →](https://apps.apple.com/us/app/mark2-markdown-writer/id6751408900?mt=12)
 
-Mark2 支持简体中文、繁体中文和英文。在「设置 → 通用 → 语言」中切换即可生效。
+Requires macOS 13 or later on Apple silicon. The source is MIT licensed — if you would rather build it yourself, see Development below.
 
-## 示例文档
+## Languages
 
-`demo/samples/` 下放了几篇用于演示和截图的样稿，分别对应不同的使用场景：内容创作、技术方案、课程笔记和代码阅读。直接用 Mark2 打开这个文件夹即可。
+Mark2 ships with Simplified Chinese, Traditional Chinese, and English. Switch under **Settings → General → Language**.
 
-## 开发
+## Sample documents
+
+`demo/samples/` contains a few drafts used for demos and screenshots, covering different use cases: content writing, a technical spec, course notes, and code reading. Just open that folder in Mark2.
+
+## Development
 
 ```bash
 npm install
@@ -151,11 +157,11 @@ npm run tauri:dev
 npm run tauri:build
 ```
 
-## 技术栈
+## Tech stack
 
 - [Tauri](https://tauri.app/)
 - [Vite](https://vitejs.dev/)
-- 原生 JavaScript
+- Vanilla JavaScript
 - [TipTap](https://tiptap.dev/)
 - [CodeMirror](https://codemirror.net/)
 - [KaTeX](https://katex.org/)
@@ -163,12 +169,12 @@ npm run tauri:build
 - [Mermaid](https://mermaid.js.org/)
 - [modern-screenshot](https://github.com/qq15725/modern-screenshot)
 
-## 项目文档
+## Project docs
 
-- 架构白皮书：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- 开发手册：[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
-- 调试规范：[docs/DEBUG_CONVENTIONS.md](docs/DEBUG_CONVENTIONS.md)
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Development: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+- Debugging conventions: [docs/DEBUG_CONVENTIONS.md](docs/DEBUG_CONVENTIONS.md)
 
-## 许可证
+## License
 
 MIT

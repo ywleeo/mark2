@@ -1,4 +1,4 @@
-[简体中文](README.md) | **繁體中文** | [English](README.en.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | **繁體中文**
 
 # Mark2
 
@@ -131,7 +131,11 @@ Mark2 不想取代所有文件工具。它選擇把重點放在寫作者每天�
 
 ## 安裝
 
-從 [GitHub Releases](../../releases) 下載最新版本，拖入 `Applications` 即可。
+Mark2 在 Mac App Store 上架，一次買斷，無訂閱：
+
+[在 Mac App Store 查看 Mark2 →](https://apps.apple.com/tw/app/mark2/id6751408900?mt=12)
+
+需要 macOS 13 或更新版本，Apple 晶片。原始碼為 MIT 協議，想自己編譯請看下面的「開發」。
 
 ## 多語言支援
 
