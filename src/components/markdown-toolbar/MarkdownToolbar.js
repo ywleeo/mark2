@@ -1,3 +1,4 @@
+/** Markdown 工具栏，处理用户命令和关联面板的交互。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { BUTTON_CONFIG, TOOLBAR_GROUPS, SELECT_CONFIGS } from './toolbarConfig.js';
 import { TocPanel } from '../TocPanel.js';
@@ -572,7 +573,10 @@ export class MarkdownToolbar {
         }
 
         if (this.tocPanel) {
+            // 快捷键、状态栏和工具栏共用此入口。恢复标签状态走 show/hide，不会写入手动选择。
+            const before = this.tocPanel.isVisible;
             this.tocPanel.toggle();
+            if (before !== this.tocPanel.isVisible) this.options.onTocToggle?.(this.tocPanel.isVisible);
         }
 
         return true;

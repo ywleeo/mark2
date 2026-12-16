@@ -4,7 +4,9 @@
  */
 import { navigationHistory } from '../modules/navigationHistory.js';
 
+/** 根据焦点栏的文档和编辑器同步工具栏及大纲。 */
 export function createToolbarController({
+    tocSidebarState,
     getMarkdownEditor,
     getCodeEditor,
     getCurrentFile,
@@ -114,6 +116,13 @@ export function createToolbarController({
         }, 2000);
     }
 
+    /** 仅就绪的 Markdown 视图可用大纲，离开时先记住该文档的选择。 */
+    function syncToc(path) {
+        const button = globalThis.document?.getElementById('statusBarToc');
+        if (button) button.disabled = !path;
+        tocSidebarState?.activate(path);
+    }
+
     /** 同步当前文件的导航历史和编辑工具栏，所有文件类型都进入历史。 */
     function syncToolbarWithCurrentContext(options = {}) {
         const activeViewMode = getActiveViewMode();
@@ -133,6 +142,7 @@ export function createToolbarController({
         markdownToolbarManager.onCardExport = showCardExportSidebar;
 
         if (!hasMarkdownFile || (!isMarkdownView && !isCodeView)) {
+            syncToc(null);
             markdownToolbarManager.hide({ persist: false });
             return;
         }
@@ -141,7 +151,10 @@ export function createToolbarController({
         const codeEditor = getCodeEditor();
         const targetEditor = isCodeView ? codeEditor : getToolbarEditorInstance();
 
-        if (!targetEditor) return;
+        if (!targetEditor) {
+            syncToc(null);
+            return;
+        }
 
         const toggleMarkdownCodeMode = getToggleMarkdownCodeMode();
         markdownToolbarManager.setToggleViewModeCallback?.(toggleMarkdownCodeMode);
@@ -151,6 +164,10 @@ export function createToolbarController({
         } else {
             markdownToolbarManager.updateEditor(targetEditor, editorType);
         }
+
+        // 恢复工作区时文件先于工具栏就绪，须等当前 TipTap 绑定后才能显示大纲。
+        const tocReady = effectiveMode === 'markdown' && markdownToolbarManager.editorInstance?.state?.doc;
+        syncToc(tocReady ? currentFile : null);
 
         if (markdownToolbarManager.isVisible) {
             markdownToolbarManager.show({ persist: false });
@@ -175,6 +192,7 @@ export function createToolbarController({
             if (services) {
                 const toggleMarkdownCodeMode = getToggleMarkdownCodeMode();
                 const newManager = new MarkdownToolbarManager(services, {
+                    onTocToggle: tocSidebarState?.remember,
                     getFocusedPaneId,
                     executeCommand,
                     onToggleViewMode: toggleMarkdownCodeMode,

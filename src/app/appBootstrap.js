@@ -54,6 +54,7 @@ export function createAppBootstrap({
     // 核心状态/服务
     appState,
     documentManager,
+    tocSidebarState,
     commandManager,
     keybindingManager,
     featureManager,
@@ -239,6 +240,8 @@ export function createAppBootstrap({
                 await syncFocusedPaneUi();
             },
             onReleased: ({ path }) => {
+                // 副栏独立打开的文档不经过主栏的 close 事件。
+                if (!documentManager.getDocumentByPath(path)) tocSidebarState.forget(path);
                 appState.getFileTree()?.stopWatchingFile?.(path, {
                     ownerId: secondaryFileWatchOwner,
                 });
@@ -485,21 +488,23 @@ export function createAppBootstrap({
             }),
             getStatusBarController: () => appState.getStatusBarController(),
         });
-        const tabSidebarStateController = createTabSidebarStateController({
+        const aiSidebarState = createTabSidebarStateController({
             initialPath: appState.getCurrentFile(),
-            getTocSidebarOpen: () => Boolean(appState.getMarkdownToolbarManager()?.toolbar?.tocPanel?.isVisible),
-            setTocSidebarOpen: (_path, isOpen) => appState.getMarkdownToolbarManager()?.setTocVisibility?.(isOpen),
-            getAiSidebarOpen: (path) => aiFileTaskSidebar.isOpenForTab(path),
-            setAiSidebarOpen: (path, isOpen) => aiFileTaskSidebar.setTabContext(path, isOpen),
+            getOpen: (path) => aiFileTaskSidebar.isOpenForTab(path),
+            setOpen: (path, isOpen) => aiFileTaskSidebar.setTabContext(path, isOpen),
         });
         const unsubscribeTabSidebarState = appState.onCurrentFileChange((path) => {
-            tabSidebarStateController.activate(path);
+            aiSidebarState.activate(path);
         });
         const unsubscribeClosedDocumentState = documentManager?.subscribe?.((event) => {
-            if (event?.type === 'close' && event.path) {
-                tabSidebarStateController.forget(event.path);
+            if (event?.type === 'open' && event.document?.pinned === false) {
+                tocSidebarState.forgetClosed(path => documentManager.getDocumentByPath(path)
+                    || secondaryRuntime.getDocumentPath() === path);
+            } else if (event?.type === 'close' && event.path) {
+                aiSidebarState.forget(event.path);
+                if (secondaryRuntime.getDocumentPath() !== event.path) tocSidebarState.forget(event.path);
             } else if (event?.type === 'rename' && event.oldPath && event.newPath) {
-                tabSidebarStateController.rename(event.oldPath, event.newPath);
+                aiSidebarState.rename(event.oldPath, event.newPath);
             }
         });
         appState.setCleanupFunction('tabSidebarStateController', () => {
@@ -893,6 +898,7 @@ export function createAppBootstrap({
         await setupDistributionUpdates();
 
         const markdownToolbarManager = new MarkdownToolbarManager(appServices, {
+            onTocToggle: tocSidebarState.remember,
             executeCommand: (commandId, payload, context) => commandManager.executeCommand(commandId, payload, context),
             getEditorRegistry: () => getActivePaneContext().editorRegistry,
             getCurrentFilePath: () => getActivePaneContext().documentPath,

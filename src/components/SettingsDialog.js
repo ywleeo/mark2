@@ -1,3 +1,4 @@
+/** 应用设置对话框，负责偏好展示与表单提交。 */
 import { Dropdown } from './Dropdown.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t, getLocale, setLocale } from '../i18n/index.js';
@@ -36,6 +37,7 @@ const getAiService = async () => {
     return aiService;
 };
 
+/** 管理各设置页的控件和保存流程。 */
 export class SettingsDialog {
     constructor(options = {}) {
         this.onSubmit = typeof options.onSubmit === 'function' ? options.onSubmit : null;
@@ -228,6 +230,10 @@ export class SettingsDialog {
                                     <option value="900">${t('settings.weightBlack')}</option>
                                 </select>
                             </label>
+                            <label class="settings-row">
+                                <span class="settings-row__label">${t('settings.showTocOnOpen')}</span>
+                                <input type="checkbox" name="showTocOnOpen" class="settings-row__control settings-row__control--toggle" />
+                            </label>
                         </div>
                     </section>
 
@@ -319,6 +325,7 @@ export class SettingsDialog {
         this.showTabCloseButtonCheckbox = this.form.querySelector('input[name="showTabCloseButton"]');
         this.sidebarFontSizeInput = this.form.querySelector('input[name="sidebarFontSize"]');
         this.tocFontSizeInput = this.form.querySelector('input[name="tocFontSize"]');
+        this.showTocOnOpenCheckbox = this.form.querySelector('input[name="showTocOnOpen"]');
         this.autoSaveCheckbox = this.form.querySelector('input[name="autoSave"]');
         this.allowAutoUpdateCheckbox = this.form.querySelector('input[name="allowAutoUpdate"]');
         for (const [action, handler] of [
@@ -629,6 +636,7 @@ export class SettingsDialog {
         if (this.tocFontSizeInput) {
             this.tocFontSizeInput.value = Number(editorPrefs.tocFontSize) || 12;
         }
+        this.showTocOnOpenCheckbox.checked = editorPrefs.showTocOnOpen === true;
         if (this.autoSaveCheckbox) {
             this.autoSaveCheckbox.checked = editorPrefs.autoSave !== false;
         }
@@ -866,6 +874,7 @@ export class SettingsDialog {
             showTabCloseButton,
             sidebarFontSize: normalizedSidebarSize,
             tocFontSize: normalizedTocSize,
+            showTocOnOpen: this.showTocOnOpenCheckbox.checked,
             autoSave,
             allowAutoUpdate,
         };

@@ -1,3 +1,4 @@
+/** 编辑器偏好的默认值、持久化和界面应用。 */
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import { createStore } from '../services/storage.js';
@@ -35,6 +36,7 @@ export const defaultEditorSettings = {
     showTabCloseButton: true,
     sidebarFontSize: 12,
     tocFontSize: 12,
+    showTocOnOpen: false,
     autoSave: true,
     allowAutoUpdate: true,
     focusMode: false,
@@ -61,6 +63,7 @@ function normalizeFontWeight(weight) {
     return nearest;
 }
 
+/** 将存储或表单传入的设置规范化，缺失的字段使用默认值。 */
 export function normalizeEditorSettings(candidate) {
     const prefs = {
         ...defaultEditorSettings,
@@ -180,6 +183,10 @@ export function normalizeEditorSettings(candidate) {
             if (Number.isFinite(size)) {
                 prefs.tocFontSize = clamp(size, 9, 24);
             }
+        }
+
+        if (typeof candidate.showTocOnOpen === 'boolean') {
+            prefs.showTocOnOpen = candidate.showTocOnOpen;
         }
 
         if (candidate.autoSave !== undefined) {

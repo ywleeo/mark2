@@ -1,3 +1,4 @@
+/** 管理 Markdown 工具栏生命周期及编辑器、侧栏之间的交互。 */
 import { MarkdownToolbar } from './index.js';
 import { COMMAND_IDS } from '../../core/commands/commandIds.js';
 import { createStore } from '../../services/storage.js';
@@ -26,6 +27,7 @@ export class MarkdownToolbarManager {
         this.isInitialized = false;
         this.executeCommand = options.executeCommand || null;
         this.onToggleViewMode = options.onToggleViewMode || null;
+        this.onTocToggle = options.onTocToggle;
         this.onCardExport = options.onCardExport || null;
         this._getEditorRegistry = options.getEditorRegistry || null;
         this._getCurrentFilePath = options.getCurrentFilePath || null;
@@ -62,6 +64,7 @@ export class MarkdownToolbarManager {
         this.toolbar = new MarkdownToolbar({
             position: 'top',
             theme: this.getTheme(),
+            onTocToggle: this.onTocToggle,
             getCurrentFilePath: this._getCurrentFilePath,
             getFocusedPaneId: this._getFocusedPaneId,
             getAiWritingState: () => this.getAiWritingState(),

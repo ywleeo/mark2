@@ -1,3 +1,4 @@
+/** 组装应用服务、控制器及其跨模块依赖。 */
 import 'katex/dist/katex.min.css';
 import { invoke } from '@tauri-apps/api/core';
 import { confirm } from '@tauri-apps/plugin-dialog';
@@ -52,6 +53,7 @@ import { EditorRegistry } from '../state/EditorRegistry.js';
 import { PaneRuntimeRegistry } from '../state/PaneRuntimeRegistry.js';
 import { createEditorHistoryController } from './editorHistoryController.js';
 import { createToolbarController } from './toolbarController.js';
+import { createTabSidebarStateController } from './tabSidebarStateController.js';
 import { invalidateMermaidTheme } from '../utils/mermaidRenderer.js';
 import { createUntitledController } from './untitledController.js';
 import { createWindowLifecycle } from './windowLifecycle.js';
@@ -143,6 +145,10 @@ const documentManager = createDocumentManager({
     documentRegistry,
 });
 const paneManager = createPaneManager({ logger: paneLogger });
+const tocSidebarState = createTabSidebarStateController({
+    getDefaultOpen: () => appState.getEditorSettings()?.showTocOnOpen,
+    setOpen: (_path, open) => appState.getMarkdownToolbarManager()?.setTocVisibility(open),
+});
 
 /**
  * 将现有标签激活事件投影到主栏，不让 PaneManager 成为第二套标签真源。
@@ -157,6 +163,7 @@ const unsubscribeDocumentPaneSync = documentManager.subscribe((event) => {
         return;
     }
     if (event?.type === 'rename') {
+        tocSidebarState.rename(event.oldPath, event.newPath);
         paneManager.renameDocumentPath(event.oldPath, event.newPath);
     }
 });
@@ -257,7 +264,11 @@ const { scheduleDocumentSnapshotSync } = documentSnapshotSyncController;
 const editorHistoryController = createEditorHistoryController({
     getCodeEditor: () => editorRegistry.getCodeEditor(),
     getEditorSettings: () => appState.getEditorSettings(),
-    setEditorSettings: (s) => appState.setEditorSettings(s),
+    setEditorSettings: (settings) => {
+        const previous = appState.getEditorSettings();
+        appState.setEditorSettings(settings);
+        if (previous?.showTocOnOpen !== settings.showTocOnOpen) tocSidebarState.refreshDefault();
+    },
     reloadKeybindings: () => {
         // 清理旧的快捷键绑定，重新注册（含用户自定义覆盖）
         appState.getCleanupFunction('keybindingManager')?.();
@@ -332,15 +343,6 @@ const viewController = createViewController({
         handleToolbarOnViewModeChange(nextMode);
         if (nextMode !== 'markdown' && nextMode !== 'split') {
             featureManager.getFeatureApi('card-export')?.hide?.();
-        }
-        // TOC 仅在 markdown 视图下可用
-        const tocBtn = document.getElementById('statusBarToc');
-        if (tocBtn) {
-            const isMarkdown = nextMode === 'markdown';
-            tocBtn.disabled = !isMarkdown;
-            if (!isMarkdown && tocBtn.classList.contains('is-active')) {
-                appState.getMarkdownToolbarManager()?.toggleToc?.();
-            }
         }
     },
 });
@@ -443,6 +445,7 @@ const {
 
 // ========== 工具栏控制器 ==========
 const toolbarController = createToolbarController({
+    tocSidebarState,
     getFocusedPaneId: () => paneManager.getFocusedPane().id,
     getMarkdownEditor: () => getActivePaneContext().editorRegistry.getMarkdownEditor(),
     getCodeEditor: () => getActivePaneContext().editorRegistry.getCodeEditor(),
@@ -712,6 +715,7 @@ const {
 bootstrap = createAppBootstrap({
     appState,
     documentManager,
+    tocSidebarState,
     commandManager,
     keybindingManager,
     featureManager,

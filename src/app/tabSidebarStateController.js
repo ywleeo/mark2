@@ -1,54 +1,62 @@
 /**
- * 按当前文档 tab 隔离文档目录（TOC）与 AI 文档任务侧栏的显隐状态。
+ * 按文档保存一个侧栏的显隐状态。大纲跟随就绪的编辑器，AI 侧栏跟随活动标签，
+ * 两者分别实例化，避免把视图暂时隐藏大纲当成用户手动关闭。
  *
  * @param {object} options - 侧栏状态读写器与初始文档
- * @returns {{activate:(path:string|null)=>void,forget:(path:string)=>void,rename:(oldPath:string,newPath:string)=>void}}
+ * @param {string|null} [options.initialPath] - 已有侧栏状态的初始文档
+ * @param {(path:string)=>boolean} [options.getOpen] - 离开时读取侧栏状态，大纲改用 remember 记录手动选择
+ * @param {(path:string|null,open:boolean)=>void} options.setOpen - 应用文档状态
+ * @param {(path:string)=>boolean} [options.getDefaultOpen] - 未手动选择时跟随的默认值
  */
-export function createTabSidebarStateController(options = {}) {
+export function createTabSidebarStateController(options) {
     const states = new Map();
     let activePath = options.initialPath || null;
 
-    /** 读取当前窗口实际显示状态，避免与按钮切换不同步。 */
-    const getCurrentState = (path = activePath) => ({
-        tocOpen: Boolean(options.getTocSidebarOpen?.()),
-        aiOpen: Boolean(options.getAiSidebarOpen?.(path)),
-    });
-
-    if (activePath) {
-        states.set(activePath, getCurrentState(activePath));
+    /** AI 侧栏还需要读取后台任务的逻辑状态。默认展开的大纲不写入标签状态。 */
+    function capture() {
+        if (activePath && options.getOpen) states.set(activePath, Boolean(options.getOpen(activePath)));
     }
 
-    /** 将指定文档的侧栏状态应用到当前窗口。 */
-    function apply(path, state) {
-        options.setTocSidebarOpen?.(path, state.tocOpen);
-        options.setAiSidebarOpen?.(path, state.aiOpen);
+    /** 只让没有手动选择的文档响应默认值变更。 */
+    function refreshDefault() {
+        if (activePath && !states.has(activePath)) {
+            options.setOpen(activePath, Boolean(options.getDefaultOpen?.(activePath)));
+        }
     }
 
+    capture();
     return {
+        refreshDefault,
+
+        /** 仅在用户实际切换侧栏后调用，自动显隐不产生覆盖值。 */
+        remember(open) {
+            if (activePath) states.set(activePath, open);
+        },
+
         /**
-         * 在文档 tab 切换时保存旧状态并恢复目标状态；从未激活过的新 tab 默认关闭两栏。
+         * 优先恢复当前标签的手动选择，其余文档读取最新偏好。
          * @param {string|null} path - 新活动文档路径
          */
         activate(path) {
             const nextPath = path || null;
             if (nextPath === activePath) return;
 
-            if (activePath && states.has(activePath)) {
-                states.set(activePath, getCurrentState(activePath));
-            }
-
+            capture();
             activePath = nextPath;
             if (!activePath) {
-                apply(null, { tocOpen: false, aiOpen: false });
+                options.setOpen(null, false);
                 return;
             }
 
-            const state = states.get(activePath) || {
-                tocOpen: false,
-                aiOpen: false,
-            };
-            states.set(activePath, state);
-            apply(activePath, state);
+            if (states.has(activePath)) options.setOpen(activePath, states.get(activePath));
+            else refreshDefault();
+        },
+
+        /** 共享预览替换文档时没有 close 事件，清理已离开所有栏的选择。 */
+        forgetClosed(isOpen) {
+            for (const path of states.keys()) {
+                if (!isOpen(path)) states.delete(path);
+            }
         },
 
         /**
@@ -56,7 +64,12 @@ export function createTabSidebarStateController(options = {}) {
          * @param {string} path - 已关闭文档路径
          */
         forget(path) {
-            if (path) states.delete(path);
+            if (!path) return;
+            states.delete(path);
+            if (activePath === path) {
+                activePath = null;
+                options.setOpen(null, false);
+            }
         },
 
         /**
@@ -66,11 +79,12 @@ export function createTabSidebarStateController(options = {}) {
          */
         rename(oldPath, newPath) {
             if (!oldPath || !newPath || oldPath === newPath) return;
+            if (activePath === oldPath) activePath = newPath;
+            if (!states.has(oldPath)) return;
             const previousState = states.get(oldPath);
             states.delete(oldPath);
-            if (!previousState) return;
             states.set(newPath, previousState);
-            if (activePath === newPath) apply(newPath, previousState);
+            if (activePath === newPath) options.setOpen(newPath, previousState);
         },
     };
 }

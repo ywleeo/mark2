@@ -286,6 +286,7 @@
   "settings.showTabCloseButton": "顯示頁籤關閉按鈕",
   "settings.sidebarFontSize": "側邊欄字型大小",
   "settings.tocFontSize": "大綱字型大小",
+  "settings.showTocOnOpen": "開啟 Markdown 時顯示大綱",
   "settings.autoSave": "自動儲存",
   "settings.allowAutoUpdate": "允許自動更新",
   "settings.gistSharing": "GitHub Gist 分享",
