@@ -151,6 +151,7 @@ export function createMarkdownCodeMode({
         activeViewMode,
         editor,
         codeEditor,
+        isCurrent = () => true,
     }) {
         if (!currentFile || !editor || !codeEditor) {
             return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
@@ -172,6 +173,7 @@ export function createMarkdownCodeMode({
                 trustedSourceContent: sourceContent,
                 sourceHasChanges,
             });
+            if (!isCurrent()) return { changed: false };
 
             // 光标位置同样只在编辑器装的就是当前文件时才取
             const pos = editorMatchesFile ? editor.getCurrentSourcePosition?.() : null;
@@ -236,6 +238,7 @@ export function createMarkdownCodeMode({
                 trustedSourceContent: sourceContent,
                 sourceHasChanges,
             });
+            if (!isCurrent()) return { changed: false };
 
             const pos = codeMatchesFile ? codeEditor.getCurrentPosition?.() : null;
             const sourceScrollRatio = codeMatchesFile ? getCodeScrollRatio(codeEditor) : null;

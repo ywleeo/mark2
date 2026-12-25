@@ -135,14 +135,15 @@ export function createNavigationController({
     function isCurrentContentTab(tab) {
         const tabManager = getTabManager();
         const fileTree = getFileTree();
+        // 侧栏选中态和共享预览 ID 可先于正文切换，有实际活动路径时以它为准。
+        const activePath = getCurrentFile() || documentManager?.getActivePath?.();
+        if (activePath && tab?.path) {
+            return getPathIdentityKey(activePath) === getPathIdentityKey(tab.path);
+        }
         return isActiveContentTab({
             tab,
             activeTabId: tabManager?.activeTabId || null,
-            activePaths: [
-                getCurrentFile?.(),
-                documentManager?.getActivePath?.(),
-                fileTree?.currentFile,
-            ],
+            activePaths: [fileTree?.currentFile],
             normalizePath: value => normalizeComparablePath(fileTree, value),
         });
     }
@@ -216,9 +217,11 @@ export function createNavigationController({
         const normalizedNext = normalizePath(filePath);
         const previousIdentity = getPathIdentityKey(normalizedPrevious);
         const nextIdentity = getPathIdentityKey(normalizedNext);
-        const shouldForceReload = filePath
-            ? Boolean(fileTree?.consumeExternalModification?.(filePath))
-            : false;
+        const externallyModified = filePath && fileTree?.consumeExternalModification?.(filePath);
+        const hasLocalEdits = externallyModified && documentRegistry.isDirty?.(filePath);
+        if (hasLocalEdits) documentSessions.markExternalConflict?.(filePath, { source: 'navigation' });
+        const shouldForceReload = Boolean(externallyModified && !hasLocalEdits
+            && !documentSessions.hasExternalConflict?.(filePath));
         logger?.info?.('handleFileSelect:start', {
             filePath,
             autoFocus,
@@ -415,6 +418,9 @@ export function createNavigationController({
     /** 关闭时一次询问覆盖、放弃或取消。普通保存继续使用原来的确认流程。 */
     async function resolveFileClose(filePath) {
         if (!await checkFileHasUnsavedChanges(filePath)) return 'close';
+        const model = documentRegistry.getDocument?.(filePath);
+        const revision = model?.getRevision?.();
+        const unchanged = () => model === documentRegistry.getDocument?.(filePath) && revision === model?.getRevision?.();
         const conflict = Boolean(documentSessions.hasExternalConflict?.(filePath));
         let decision;
         try {
@@ -423,6 +429,7 @@ export function createNavigationController({
             logger?.warn?.('resolveFileClose:dialogFailed', { path: filePath, error });
             return 'cancel';
         }
+        if (!unchanged()) return 'cancel';
         if (decision !== 'save') return decision;
 
         try {
@@ -432,7 +439,7 @@ export function createNavigationController({
         } catch (error) {
             logger?.warn?.('resolveFileClose:saveFailed', { path: filePath, error });
         }
-        return await confirmDiscardAfterFailedSave(filePath) ? 'discard' : 'cancel';
+        return unchanged() && await confirmDiscardAfterFailedSave(filePath) && unchanged() ? 'discard' : 'cancel';
     }
 
     /** 丢弃草稿后解除冲突和文件树标记，重新打开时读取磁盘版本。 */
@@ -593,7 +600,8 @@ export function createNavigationController({
         if (mode === 'markdown' && getEditor()?.hasPermissionSaveFailure?.(currentPath)) return false;
         if (mode === 'code' && isFileAccessPermissionError(getCodeEditor()?.getLastSaveError?.())) return false;
         try {
-            const saved = await saveFile(currentPath);
+            // 写入成功仅代表旧快照已落盘。保存期间的新输入仍须保留在原标签。
+            const saved = await saveFile(currentPath) && !await checkFileHasUnsavedChanges(currentPath);
             logger?.info?.('autoSaveActiveFileIfNeeded:done', {
                 path: currentPath,
                 saved: Boolean(saved),
@@ -632,7 +640,7 @@ export function createNavigationController({
     async function handleUntitledTabClose(tab, { suppressFallback = false } = {}) {
         const tabManager = getTabManager();
         const targetPath = tab.path;
-        const wasActive = isCurrentContentTab(tab);
+        let wasActive = isCurrentContentTab(tab);
 
         // 清除自动保存定时器
         const editor = getEditor();
@@ -640,7 +648,11 @@ export function createNavigationController({
 
         // 获取目标草稿快照；后台条目只读取自己的模型或缓存。
         const activeViewMode = getActiveViewMode();
-        const content = getUntitledCloseContent({ path: targetPath, isActive: wasActive,
+        const source = activeViewMode === 'markdown' ? editor : activeViewMode === 'code' ? getCodeEditor() : null;
+        const model = documentRegistry.getDocument?.(targetPath);
+        const revision = model?.getRevision();
+        const content = getUntitledCloseContent({ path: targetPath,
+            isActive: wasActive && source?.currentFile === targetPath && !source.isLoading?.(),
             documentRegistry, untitledFileManager,
             getActiveContent: () => activeViewMode === 'markdown'
                 ? editor?.getMarkdown?.() || '' : getCodeEditor()?.getValue?.() || '' });
@@ -656,6 +668,8 @@ export function createNavigationController({
             try {
                 const choice = await askDocumentClose(displayName, { showMessage });
                 if (choice === 'cancel') return;
+                if (documentRegistry.getDocument?.(targetPath) !== model || model?.getRevision() !== revision) return;
+                wasActive = isCurrentContentTab(tab);
                 if (choice === 'save' && !await saveUntitledFile?.(targetPath, content)) return;
             } catch (error) {
                 console.warn('确认保存弹窗失败', error);

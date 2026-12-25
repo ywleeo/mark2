@@ -40,6 +40,19 @@ export function createFileWatcherController({
         }
     };
 
+    // 检测和延迟刷新之间也可能发生输入。后台文档只能从模型判断，不能跟着前台编辑器走。
+    function protectUnsavedChanges(path) {
+        const isCurrent = normalizeFsPath(getCurrentFile()) === path;
+        const mode = getActiveViewMode();
+        const editor = mode === 'markdown' ? getEditor() : getCodeEditor?.();
+        if (documentRegistry?.isDirty?.(path) || documentRegistry?.getCachedEntry?.(path)?.hasChanges
+            || (isCurrent && normalizeFsPath(editor?.currentFile) === path && editor?.hasUnsavedChanges?.())) {
+            markExternalConflict(path, 'file-watcher');
+            return true;
+        }
+        return false;
+    }
+
     function handleFolderWatcherEvent(watchedPath, event) {
         if (!fileTree) return;
 
@@ -66,23 +79,8 @@ export function createFileWatcherController({
                 clearLocalWatcherFlag(changedPath);
                 return;
             }
-            if (fileTree?.isFileOpen?.(changedPath)) {
-                const editor = getEditor();
-                const codeEditor = getCodeEditor?.();
-                const editorPath = editor ? normalizeFsPath(editor.currentFile) : null;
-                if (editor && editorPath === changedPath) {
-                    if (typeof editor.hasUnsavedChanges === 'function' && editor.hasUnsavedChanges()) {
-                        markExternalConflict(changedPath, 'folder-watcher');
-                        return;
-                    }
-                }
-                if (codeEditor && normalizeFsPath(codeEditor.currentFile) === changedPath) {
-                    if (typeof codeEditor.hasUnsavedChanges === 'function' && codeEditor.hasUnsavedChanges()) {
-                        markExternalConflict(changedPath, 'folder-watcher');
-                        return;
-                    }
-                }
-                handleFileRefresh(changedPath);
+            if (fileTree?.isFileOpen?.(changedPath) && !protectUnsavedChanges(changedPath)) {
+                scheduleFileRefresh(changedPath);
             }
         });
 
@@ -99,37 +97,7 @@ export function createFileWatcherController({
             return;
         }
 
-        const editor = getEditor();
-        const codeEditor = getCodeEditor();
-        const editorPath = editor ? normalizeFsPath(editor.currentFile) : null;
-        const currentFilePath = normalizeFsPath(getCurrentFile());
-        const isMarkdownActive = editor && editorPath === normalizedPath;
-        const activeViewMode = getActiveViewMode();
-        const isCodeActive = (activeViewMode === 'code' || activeViewMode === 'html') && currentFilePath === normalizedPath;
-
-        const cachedEntry = documentRegistry?.getCachedEntry?.(normalizedPath);
-        const hasCachedChanges = cachedEntry?.hasChanges;
-
-        if (isMarkdownActive && typeof editor?.hasUnsavedChanges === 'function' && editor.hasUnsavedChanges()) {
-            markExternalConflict(normalizedPath, 'file-watcher');
-            return;
-        }
-
-        if (isCodeActive && codeEditor?.hasUnsavedChanges?.()) {
-            markExternalConflict(normalizedPath, 'file-watcher');
-            return;
-        }
-
-        if (!isMarkdownActive && !isCodeActive && hasCachedChanges) {
-            markExternalConflict(normalizedPath, 'file-watcher-cache');
-            return;
-        }
-
-        handleFileRefresh(normalizedPath);
-    }
-
-    function handleFileRefresh(filePath) {
-        scheduleFileRefresh(filePath);
+        if (!protectUnsavedChanges(normalizedPath)) scheduleFileRefresh(normalizedPath);
     }
 
     // 接收 root 或任意已展开子目录路径。refreshFolder 内部按 isRootPath 决定走哪条
@@ -167,6 +135,7 @@ export function createFileWatcherController({
 
         const timer = setTimeout(async () => {
             fileRefreshTimers.delete(normalizedPath);
+            if (shouldIgnoreLocalWrite(normalizedPath) || protectUnsavedChanges(normalizedPath)) return;
             const currentFilePath = normalizeFsPath(getCurrentFile());
             const additionalContext = getAdditionalFileContexts().find(context => {
                 return normalizeFsPath(context?.path) === normalizedPath;

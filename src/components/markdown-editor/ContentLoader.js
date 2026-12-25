@@ -263,11 +263,11 @@ export class ContentLoader {
                 this.getSearchBoxManager()?.refreshSearchOnDocumentChange();
             }
         } finally {
-            // 无条件重置，防止 session 被替换后 isLoadingFile 永远为 true
-            if (this.loadingSessionId === sessionId) {
+            // 旧请求收尾时不能解除下一篇文档的加载保护。
+            if (this.loadingSessionId === sessionId && filePath === this.loadedFilePath) {
                 this.loadingSessionId = null;
+                this.isLoadingFile = false;
             }
-            this.isLoadingFile = false;
             if (typeof onReady === 'function') {
                 requestAnimationFrame(() => {
                     if (isCurrentLoad()) onReady();

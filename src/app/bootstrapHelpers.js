@@ -94,6 +94,8 @@ export function createBootstrapHelpers(deps) {
         const codeEditor = snapshot.codeEditor || editorRegistry.getCodeEditor();
 
         if (currentFile && untitledFileManager.isUntitledPath(currentFile)) {
+            const source = activeViewMode === 'markdown' ? editor : activeViewMode === 'code' ? codeEditor : null;
+            if (source?.currentFile !== currentFile || source.isLoading?.()) return;
             let content = '';
             if (activeViewMode === 'markdown' && editor) {
                 content = editor.getMarkdown?.() || '';

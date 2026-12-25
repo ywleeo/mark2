@@ -392,6 +392,7 @@ appState.setEmbedCodeMode(embedCodeMode);
 
 // ========== 编辑器动作 ==========
 const editorActions = createEditorActions({
+    saveCurrentFile: () => saveCurrentFile(),
     getActiveViewMode: () => appState.getActiveViewMode(),
     setActiveViewMode: (mode) => { setActivePaneViewMode(mode); },
     getEditor: () => editorRegistry.getMarkdownEditor(),
@@ -409,7 +410,6 @@ const editorActions = createEditorActions({
     getImageViewer: () => editorRegistry.getImageViewer(),
     getSpreadsheetViewer: () => editorRegistry.getSpreadsheetViewer(),
     getFileService: () => appServices?.file,
-    getLoadFile: () => ({ openPathsFromSelection, loadFile }),
 });
 const {
     insertTextIntoActiveEditor,

@@ -127,7 +127,7 @@ export class SaveManager {
         const documentCandidate = this.getDocument?.() || null;
         const targetDocument = documentCandidate?.uri === targetFile ? documentCandidate : null;
 
-        if (!targetFile) return false;
+        if (!targetFile || this.isLoadingFile() || (documentCandidate && !targetDocument)) return false;
 
         // untitled 文件不自动保存
         if (targetFile.startsWith('untitled://')) {
@@ -174,6 +174,7 @@ export class SaveManager {
         if (this.isSaving) {
             return this.activeSavePromise ?? false;
         }
+        if (targetDocument?.getSaveState?.() === 'saving') return false;
 
         this.clearAutoSaveTimer();
         this.isSaving = true;
@@ -192,7 +193,8 @@ export class SaveManager {
                 }
                 await services.file.writeText(targetFile, markdown);
                 this.documentSessions?.markLocalWrite?.(localWriteKey);
-                if (!targetSessionId || targetSessionId === this.getCurrentSessionId()) {
+                if (targetFile === this.getCurrentFile() && documentCandidate === (this.getDocument?.() || null)
+                    && (!targetSessionId || targetSessionId === this.getCurrentSessionId())) {
                     const pendingChanges = saveToken
                         ? targetDocument.commitSave(saveToken)
                         : this.getMarkdown() !== markdown;

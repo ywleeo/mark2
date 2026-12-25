@@ -241,6 +241,8 @@ export class CodeEditor {
         if (snapshotKey && this.preparedFilePath === null) {
             this.saveViewStateForTab(snapshotKey);
         }
+        if (isFileSwitching) this.cancelAutoSave();
+        if (this._currentDocument && this._currentDocument.uri !== filePath) this.detachDocument();
         this.preparedFilePath = filePath;
         this.currentSessionId = sessionId;
         this.loadingSessionId = sessionId;
@@ -317,7 +319,8 @@ export class CodeEditor {
                 this._tabSizeCompartment.of(EditorState.tabSize.of(tabSize)),
                 this._indentUnitCompartment.of(indentUnit.of(indent)),
                 this._readOnlyCompartment.of(this.translationEditability()),
-                EditorState.changeFilter.of(() => !isTranslationEditLocked(this._currentDocument) || this.suppressChange),
+                EditorState.changeFilter.of(() => this.suppressChange
+                    || (!this.isLoading() && !isTranslationEditLocked(this._currentDocument))),
                 searchDecorationField,
                 navigationHighlightField,
                 this._updateListener,
@@ -359,7 +362,7 @@ export class CodeEditor {
 
         this._updateListener = EditorView.updateListener.of((update) => {
             this.writingModeController?.handleViewUpdate(update);
-            if (update.docChanged && !this.suppressChange) {
+            if (update.docChanged && !this.suppressChange && !this.isLoading()) {
                 const currentContent = update.state.doc.toString();
                 this.isDirty = currentContent !== this.baseContent;
                 this._currentDocument?.applyEditorChange?.(currentContent, {
@@ -453,12 +456,15 @@ export class CodeEditor {
         const { autoFocus = true, tabId = null } = options;
         const sessionId = session?.id ?? this.currentSessionId ?? null;
         if (session && !this.isSessionActive(sessionId)) return;
+        // HTML、SVG 和 CSV 源码直接调用 show，不一定经过 attachDocument。
+        if (this._currentDocument && this._currentDocument.uri !== filePath) this.detachDocument();
 
         this.currentTabId = getEditorViewStateKey(filePath, tabId || (this.currentFile === filePath ? this.currentTabId : null));
         this.currentSessionId = sessionId;
         this.loadingSessionId = sessionId;
         await this.ensureEditor();
 
+        if (this.currentSessionId !== sessionId) return;
         if (!this.editor) {
             if (this.loadingSessionId === sessionId) {
                 this.loadingSessionId = null;
@@ -526,7 +532,10 @@ export class CodeEditor {
         const content = doc.getContent();
 
         this.prepareForDocument(session, filePath, tabId);
+        const sessionId = this.currentSessionId;
         await this.show(filePath, content, language, session, { autoFocus, tabId });
+        if (this.currentFile !== filePath || this.currentSessionId !== sessionId
+            || !this.isSessionActive(sessionId)) return false;
 
         // 跨 tab 保留的 dirty:恢复 baseContent 为磁盘原文，并同步到 DM
         if (doc.dirty) {
@@ -741,6 +750,7 @@ export class CodeEditor {
 
     clear() {
         this.cancelAutoSave();
+        this.detachDocument();
         this.currentFile = null;
         this.currentLanguage = null;
         this.writingModeController?.refreshEditorView();
@@ -774,7 +784,7 @@ export class CodeEditor {
 
     /** 是否正在加载中，saveCache 等读取路径用它过滤 in-flight 状态 */
     isLoading() {
-        return this.loadingSessionId !== null;
+        return this.loadingSessionId !== null || this.preparedFilePath != null;
     }
 
     /**
@@ -987,7 +997,8 @@ export class CodeEditor {
 
     /** 取消授权后暂停当前文稿的自动重试，显式保存仍可再次申请权限。 */
     async performAutoSave(sessionId = null) {
-        if (!this.isDirty || !this.currentFile) return;
+        if (!this.isDirty || !this.currentFile || this.isLoading()) return;
+        if (this._currentDocument && this._currentDocument.uri !== this.currentFile) return;
         // 自动保存被关掉就直接返回（防御性兜底，正常情况 scheduleAutoSave 已拦截）
         if (!isAutoSaveEnabled()) return;
         // untitled 文件无磁盘路径，跳过且不重新调度（防御性兜底，正常情况 scheduleAutoSave 已拦截）
@@ -1001,7 +1012,7 @@ export class CodeEditor {
             });
             return;
         }
-        if (this.isSaving) {
+        if (this.isSaving || this._currentDocument?.getSaveState?.() === 'saving') {
             this.scheduleAutoSave();
             return;
         }
@@ -1036,7 +1047,8 @@ export class CodeEditor {
                 }
                 await services.file.writeText(filePath, content);
                 this.documentSessions?.markLocalWrite?.(localWriteKey);
-                if (!sessionId || sessionId === this.currentSessionId) {
+                if (this.currentFile === filePath && this._currentDocument === targetDocument
+                    && (!sessionId || sessionId === this.currentSessionId)) {
                     const pendingChanges = this.markSaved(content, saveToken, targetDocument);
                     if (pendingChanges) {
                         this.scheduleAutoSave();

@@ -6,7 +6,6 @@
  * 通过构造函数接收 toolbar 引用,从中读取 editor 并在需要时回调 toolbar(如 emoji)。
  */
 import { liftTarget } from '@tiptap/pm/transform';
-import { TextSelection } from '@tiptap/pm/state';
 
 export class ToolbarTipTapHandlers {
     constructor(toolbar) {
@@ -46,7 +45,7 @@ export class ToolbarTipTapHandlers {
     handleAction(action) {
         switch (action) {
             case 'bold':
-                return this.toggleBoldWithSpacing();
+                return this.runCommand(chain => chain.toggleBold(), { blockedNodes: ['mermaidBlock'] });
             case 'italic':
                 return this.runCommand(chain => chain.toggleItalic());
             case 'underline':
@@ -107,48 +106,6 @@ export class ToolbarTipTapHandlers {
             default:
                 return false;
         }
-    }
-
-    /**
-     * 加粗选区并在中文等紧邻文本场景自动补空格。
-     * 该逻辑由统一命令与工具栏共用，避免只在 TipTap 固定 Mod+B 键位生效。
-     * @returns {boolean|string}
-     */
-    toggleBoldWithSpacing() {
-        if (!this.isEditor()) return false;
-        if (this.isSelectionInsideNode(['mermaidBlock'])) return 'blocked';
-
-        const { state } = this.editor;
-        const { from, to, empty } = state.selection;
-        const boldType = state.schema.marks.bold;
-        const isBold = Boolean(boldType?.isInSet(state.selection.$from.marks()));
-        if (empty || isBold) {
-            return this.runCommand(chain => chain.toggleBold());
-        }
-
-        const { doc, tr } = state;
-        const $from = state.selection.$from;
-        const isAtBlockStart = $from.parentOffset === 0;
-        const charBefore = from > 0 ? doc.textBetween(from - 1, from) : '';
-        const charAfter = to < doc.content.size
-            ? doc.textBetween(to, Math.min(to + 1, doc.content.size))
-            : '';
-        const needSpaceBefore = !isAtBlockStart && charBefore !== '' && charBefore !== ' ' && charBefore !== '\n';
-        const needSpaceAfter = charAfter !== '' && charAfter !== ' ' && charAfter !== '\n';
-
-        if (!needSpaceBefore && !needSpaceAfter) {
-            return this.runCommand(chain => chain.toggleBold());
-        }
-
-        let offset = 0;
-        if (needSpaceAfter) tr.insertText(' ', to);
-        if (needSpaceBefore) {
-            tr.insertText(' ', from);
-            offset = 1;
-        }
-        tr.setSelection(TextSelection.create(tr.doc, from + offset, to + offset));
-        this.editor.view.dispatch(tr);
-        return this.runCommand(chain => chain.toggleBold());
     }
 
     /**

@@ -320,7 +320,7 @@ export class MarkdownEditor {
                 }
                 return this.contentLoader.getMarkdown();
             },
-            getCurrentFile: () => this.getDocumentFilePath(),
+            getCurrentFile: () => this.getDocumentFilePath() === this.currentFile ? this.currentFile : null,
             getDocument: () => this._currentDocument,
             getCurrentSessionId: () => this.contentLoader.currentSessionId,
             isSessionActive: (id) => this.contentLoader._isSessionActive(id),
@@ -428,6 +428,7 @@ export class MarkdownEditor {
     // 内容加载
     /** 开始加载前清除上一文档尚未执行的打字机滚动和 AI 写回。 */
     prepareForDocument(session, filePath, tabId) {
+        if (this._currentDocument && this._currentDocument.uri !== filePath) this.detachDocument();
         this.writingModeController?.cancelCursorCentering();
         this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
         return this.contentLoader.prepareForDocument(session, filePath, tabId);
@@ -462,6 +463,7 @@ export class MarkdownEditor {
             this.tabStateManager?.forget(tabId);
         }
         const result = await this.loadFile(session, filePath, content, { autoFocus, tabId, onReady });
+        if (this.currentFile !== filePath || (session && !this.contentLoader._isSessionActive(session.id))) return false;
 
         // 跨 tab 保留的 dirty:恢复编辑器侧 originalMarkdown 基线，并同步到 DM
         if (doc.dirty && this.contentLoader) {
@@ -975,7 +977,7 @@ export class MarkdownEditor {
     // ─── 生命周期 ──────────────────────────────────────────────────────────────
 
     clear() {
-        this.selectionRewriteManager?.cancel({ discardDocumentProgress: true });
+        this.detachDocument();
         this.contentLoader.reset();
         if (!this.editor) return;
         this.focusManager.forceBlur();

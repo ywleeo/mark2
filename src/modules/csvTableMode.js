@@ -1,3 +1,4 @@
+import { openSourceDocument } from './sourceDocument.js';
 import { spreadsheetDataToCsv, parseCsvToSpreadsheetData } from '../utils/csvParser.js';
 import { basename } from '../utils/pathUtils.js';
 
@@ -21,8 +22,6 @@ export function createCsvTableMode({
     if (typeof detectLanguageForPath !== 'function') {
         throw new Error('createCsvTableMode 需要提供 detectLanguageForPath');
     }
-
-    let toggleState = null;
 
     /**
      * 从 DocumentRegistry 拿权威 CSV 文本。spreadsheetViewer 装的不是当前文件时
@@ -60,6 +59,9 @@ export function createCsvTableMode({
         activeViewMode,
         spreadsheetViewer,
         codeEditor,
+        documentRegistry,
+        fileService,
+        isCurrent = () => true,
     }) {
         if (!currentFile || !spreadsheetViewer || !codeEditor) {
             return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
@@ -72,49 +74,13 @@ export function createCsvTableMode({
 
         // 从表格视图切换到代码编辑模式
         if (activeViewMode === 'spreadsheet') {
-            // 只有 spreadsheetViewer 装着当前文件、且 sheets 已就绪时才信任它的内存数据
-            const viewerMatchesFile = spreadsheetViewer.currentFile === currentFile
-                && Array.isArray(spreadsheetViewer.sheets)
-                && spreadsheetViewer.sheets.length > 0;
-
-            let csvContent = '';
-            if (viewerMatchesFile) {
-                const spreadsheetData = {
-                    sheets: [{
-                        name: 'Sheet1',
-                        rows: spreadsheetViewer.sheets[spreadsheetViewer.activeSheetIndex]?.rows || [],
-                    }],
-                };
-                csvContent = spreadsheetDataToCsv(spreadsheetData) || '';
-            }
-            // 内存里没有可信内容 → 从 DocumentRegistry 真源读取，避免拿到其他 tab 残留
-            if (!csvContent) {
-                csvContent = await readAuthoritativeCsv(currentFile);
-            }
-
-            // 保存原始状态
-            toggleState = {
-                originalCsvContent: csvContent,
-            };
-
-            // 切换到代码视图
-            spreadsheetViewer?.saveViewStateForTab?.(currentFile);
-            view.activate('code');
-
-            const language = detectLanguageForPath(currentFile) || 'csv';
-            await codeEditor.show(currentFile, csvContent, language, null, { tabId: currentFile });
-
-            // 标记为未修改（因为刚从表格视图切换过来）
-            codeEditor.markSaved();
-
-            return {
-                changed: true,
-                nextViewMode: 'code',
-                hasUnsavedChanges: false,
-            };
+            spreadsheetViewer.saveViewStateForTab?.(currentFile);
+            return openSourceDocument({
+                currentFile, codeEditor, documentRegistry, fileService, isCurrent, view,
+                language: detectLanguageForPath(currentFile) || 'csv',
+            });
         }
 
-        // 从代码编辑模式切换回表格视图
         if (activeViewMode === 'code') {
             const codeMatchesFile = codeEditor.currentFile === currentFile && !codeEditor.isLoading?.();
             // 编辑器装的就是当前文件 → 用编辑器内容（含未保存编辑）；否则从 DM 真源读
@@ -137,6 +103,7 @@ export function createCsvTableMode({
                 csvContent = await readAuthoritativeCsv(currentFile);
             }
 
+            if (!isCurrent()) return { changed: false };
             // 保存代码编辑器状态
             codeEditor?.saveViewStateForTab?.(currentFile);
 
@@ -148,12 +115,11 @@ export function createCsvTableMode({
             const spreadsheetData = parseCsvToSpreadsheetData(csvContent, fileName);
             await spreadsheetViewer.loadWorkbook(currentFile, spreadsheetData, { forceReload: true });
 
+            if (!isCurrent()) return { changed: false };
             // 标记为未修改（如果代码编辑器没有未保存的更改）
             if (!hadUnsavedChanges) {
                 codeEditor.markSaved();
             }
-
-            toggleState = null;
 
             return {
                 changed: true,
@@ -165,19 +131,5 @@ export function createCsvTableMode({
         return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
     }
 
-    function reset() {
-        toggleState = null;
-    }
-
-    function handleCodeSaved(content) {
-        if (toggleState) {
-            toggleState.originalCsvContent = content;
-        }
-    }
-
-    return {
-        toggle,
-        reset,
-        handleCodeSaved,
-    };
+    return { toggle };
 }

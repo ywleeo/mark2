@@ -8,6 +8,7 @@ export function createEditorActions({
     getEmbedCodeMode,
     getCsvTableMode,
     getCurrentFile,
+    saveCurrentFile,
     setHasUnsavedChanges,
     saveCurrentEditorContentToCache,
     persistWorkspaceState,
@@ -16,7 +17,6 @@ export function createEditorActions({
     getImageViewer,
     getSpreadsheetViewer,
     getFileService,
-    getLoadFile,
 }) {
     function insertTextIntoActiveEditor(text, options = {}) {
         const nextText = typeof text === 'string' ? text : '';
@@ -123,118 +123,30 @@ export function createEditorActions({
         console.warn('[EditorActions] 插入文本失败：未找到可用编辑器', { position, mode });
     }
 
-    async function toggleMarkdownCodeMode() {
-        const activeViewMode = getActiveViewMode?.();
+    // 共用一次文档身份检查，避免慢读取收尾时抢走后来打开的文档。
+    async function toggleMode(controller, extra = {}) {
         const currentFile = getCurrentFile?.();
-        const codeEditor = getCodeEditor?.();
-
-        const markdownCodeMode = getMarkdownCodeMode?.();
-        if (!markdownCodeMode) {
-            return;
-        }
-
-        const editor = getEditor?.();
-        const result = await markdownCodeMode.toggle({
-            currentFile,
-            activeViewMode: activeViewMode ?? getActiveViewMode?.(),
-            editor,
-            codeEditor,
-        });
-
-        if (!result?.changed) {
-            return;
-        }
-
-        setActiveViewMode?.(result.nextViewMode);
-        setHasUnsavedChanges?.(result.hasUnsavedChanges);
-
-        saveCurrentEditorContentToCache?.();
-        persistWorkspaceState?.();
-        void updateWindowTitle?.();
-    }
-
-    async function toggleSvgCodeMode() {
-        const svgCodeMode = getSvgCodeMode?.();
-        if (!svgCodeMode) {
-            return;
-        }
-
-        const imageViewer = getImageViewer?.();
-        const codeEditor = getCodeEditor?.();
-        const fileService = getFileService?.();
-        const loadFile = getLoadFile?.();
-        const result = await svgCodeMode.toggle({
-            currentFile: getCurrentFile?.(),
-            activeViewMode: getActiveViewMode?.(),
-            imageViewer,
-            codeEditor,
-            fileService,
-            loadFile,
-        });
-
-        if (!result?.changed) {
-            return;
-        }
-
-        setActiveViewMode?.(result.nextViewMode);
-        setHasUnsavedChanges?.(result.hasUnsavedChanges);
-
-        saveCurrentEditorContentToCache?.();
-        persistWorkspaceState?.();
-        void updateWindowTitle?.();
-    }
-
-    async function toggleEmbedCodeMode() {
-        const embedCodeMode = getEmbedCodeMode?.();
-        if (!embedCodeMode) {
-            return;
-        }
-
-        const result = await embedCodeMode.toggle({
-            currentFile: getCurrentFile?.(),
+        if (!controller || !currentFile) return;
+        const isCurrent = () => getCurrentFile() === currentFile;
+        const result = await controller.toggle({
+            currentFile, isCurrent, documentRegistry, saveCurrentFile,
             activeViewMode: getActiveViewMode?.(),
             codeEditor: getCodeEditor?.(),
             fileService: getFileService?.(),
+            ...extra,
         });
-
-        if (!result?.changed) {
-            return;
-        }
-
+        if (!result?.changed || !isCurrent()) return;
         setActiveViewMode?.(result.nextViewMode);
         setHasUnsavedChanges?.(result.hasUnsavedChanges);
-
         saveCurrentEditorContentToCache?.();
         persistWorkspaceState?.();
         void updateWindowTitle?.();
     }
 
-    async function toggleCsvTableMode() {
-        const csvTableMode = getCsvTableMode?.();
-        if (!csvTableMode) {
-            return;
-        }
-
-        const spreadsheetViewer = getSpreadsheetViewer?.();
-        const codeEditor = getCodeEditor?.();
-        const result = await csvTableMode.toggle({
-            currentFile: getCurrentFile?.(),
-            activeViewMode: getActiveViewMode?.(),
-            spreadsheetViewer,
-            codeEditor,
-        });
-
-        if (!result?.changed) {
-            return;
-        }
-
-        setActiveViewMode?.(result.nextViewMode);
-        setHasUnsavedChanges?.(result.hasUnsavedChanges);
-
-        saveCurrentEditorContentToCache?.();
-        persistWorkspaceState?.();
-        void updateWindowTitle?.();
-    }
+    const toggleMarkdownCodeMode = () => toggleMode(getMarkdownCodeMode?.(), { editor: getEditor?.() });
+    const toggleSvgCodeMode = () => toggleMode(getSvgCodeMode?.(), { imageViewer: getImageViewer?.() });
+    const toggleEmbedCodeMode = () => toggleMode(getEmbedCodeMode?.());
+    const toggleCsvTableMode = () => toggleMode(getCsvTableMode?.(), { spreadsheetViewer: getSpreadsheetViewer?.() });
 
     async function requestActiveEditorContext(options = {}) {
         const preferSelection = options?.preferSelection !== false;

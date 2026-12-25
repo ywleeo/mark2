@@ -337,5 +337,5 @@ export function loadWorkspaceState() {
 }
 
 export function saveWorkspaceState(state) {
-    store.set('state', normalizeWorkspaceState(state));
+    return store.set('state', normalizeWorkspaceState(state));
 }

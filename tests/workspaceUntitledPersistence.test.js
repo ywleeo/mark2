@@ -181,3 +181,25 @@ test('untitled 编辑内容变化后自动防抖持久化工作区正文', async
 
     assert.equal(persisted, 1);
 });
+
+test('工作区写入失败时，关窗流程能感知错误并重试未保存临时稿', async () => {
+    const { createWorkspaceManager } = await import('../src/core/workspace/WorkspaceManager.js');
+    const { createDefaultWorkspaceState } = await import('../src/utils/workspaceState.js');
+    const untitledFileManager = createUntitledFileManager();
+    const path = untitledFileManager.createUntitledFile();
+    untitledFileManager.setContent(path, '临时正文');
+    const attempts = [];
+    const workspaceManager = createWorkspaceManager({
+        createDefaultWorkspaceState, loadWorkspaceState: () => null,
+        saveWorkspaceState: state => attempts.push(state.untitledTabs[0].content) > 1,
+    });
+    const controller = createWorkspaceController({
+        getCurrentFile: () => path, getFileTree: () => null, getTabManager: () => null,
+        fileService: createFileServiceDouble(), workspaceManager, untitledFileManager,
+        documentManager: { getOpenDocuments: () => [{ path }] },
+    });
+    const persist = () => controller.persistWorkspaceState({}, { force: true, requireSuccess: true });
+    assert.throws(persist, /写入失败/);
+    persist();
+    assert.deepEqual(attempts, ['临时正文', '临时正文']);
+});

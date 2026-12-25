@@ -162,6 +162,8 @@ export function createDocumentRegistry({
 
     async function getFileContent(filePath, options = {}) {
         const { skipCache = false } = options;
+        const initialModel = documents.get(filePath);
+        const initialRevision = initialModel?.getRevision();
         // 文本编辑器可能同时绑定同一个 DocumentModel。强制刷新和 mtime 变化时
         // 必须原地 reload，不能替换对象，否则另一 Pane 会继续持有失联的旧模型。
         let documentToReload = null;
@@ -262,6 +264,14 @@ export function createDocumentRegistry({
             }
 
             const content = await readText(filePath);
+            // 读取 mtime 和正文期间，另一个编辑窗格可能已经提交了新输入。
+            const latestModel = documents.get(filePath);
+            if (latestModel && (latestModel !== initialModel || latestModel.getRevision() !== initialRevision)) {
+                if (latestModel.dirty && content !== latestModel.getOriginalContent()) {
+                    options.onExternalConflict?.(filePath);
+                }
+                return snapshotFromDocument(latestModel);
+            }
             const resolvedViewMode = TEXT_VIEW_MODES.has(viewMode) ? viewMode : 'code';
             if (documentToReload) {
                 documentToReload.viewMode = resolvedViewMode;

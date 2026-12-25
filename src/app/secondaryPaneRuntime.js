@@ -546,6 +546,10 @@ export class SecondaryPaneRuntime {
             viewMode: this.activeViewMode,
         };
         const forceReloadCurrent = previous.path === filePath && options.forceReload === true;
+        if (forceReloadCurrent && previous.document?.dirty) {
+            this.documentSessions.markExternalConflict(filePath, { source: 'secondary-refresh' });
+            return false;
+        }
         if (forceReloadCurrent && !previous.document?.dirty && isTranslationEditLocked(previous.document)) {
             await this.registry.getFileContent(filePath, { skipCache: true });
             return true;
@@ -577,6 +581,7 @@ export class SecondaryPaneRuntime {
             if (initialViewMode !== 'image' && initialViewMode !== 'media') {
                 fileData = await this.registry.getFileContent(filePath, {
                     skipCache: options.forceReload === true,
+                    onExternalConflict: this.documentSessions.markExternalConflict,
                 });
                 if (!this.isLoadActive(requestId, sessionId)) {
                     this.documentSessions.closeSession(sessionId);
@@ -709,22 +714,28 @@ export class SecondaryPaneRuntime {
      * @returns {Promise<boolean>} 是否保存成功。
      */
     async save() {
+        if (this.loadingPath) return false;
         if (!this.currentPath || !this.isDirty()) {
             return true;
         }
-        if (this.currentPath.startsWith('untitled://')) {
+        const path = this.currentPath;
+        const model = this.currentDocument;
+        if (path.startsWith('untitled://') || model?.uri !== path || model.getSaveState() === 'saving'
+            || this.documentSessions.hasExternalConflict(path)) {
             return false;
         }
         if (this.activeViewMode === 'markdown') {
-            const saved = await this.editorRegistry.getMarkdownEditor()?.save?.({ force: true });
+            const editor = this.editorRegistry.getMarkdownEditor();
+            if (editor?.currentFile !== path || editor.isLoading() || editor._currentDocument !== model) return false;
+            const saved = await editor.save({ force: true });
             if (saved) {
-                await this.registry.refreshModifiedTime?.(this.currentPath);
+                await this.registry.refreshModifiedTime?.(path);
                 this.handleContentChange();
             }
-            return Boolean(saved);
+            return Boolean(saved && this.currentDocument === model && !model.dirty);
         }
         if (this.activeViewMode !== 'code') {
-            return true;
+            return false;
         }
         return this.saveCodeEditor();
     }
@@ -735,7 +746,9 @@ export class SecondaryPaneRuntime {
      */
     async saveCodeEditor() {
         const editor = this.editorRegistry.getCodeEditor();
-        if (!editor || editor.currentFile !== this.currentPath) {
+        const model = this.currentDocument;
+        if (!editor || editor.currentFile !== this.currentPath || editor.isLoading?.()
+            || editor.isSaving || editor._currentDocument !== model) {
             return false;
         }
         const filePath = this.currentPath;
@@ -746,12 +759,16 @@ export class SecondaryPaneRuntime {
             this.documentSessions.markLocalWrite?.(filePath);
             await this.fileService.writeText(filePath, content);
             this.documentSessions.markLocalWrite?.(filePath);
-            editor.markSaved?.(content, token);
+            if (editor._currentDocument === model && editor.currentFile === filePath && !this.loadingPath) {
+                editor.markSaved(content, token, model);
+            } else {
+                model.commitSave(token);
+            }
             await this.registry.refreshModifiedTime?.(filePath);
             this.handleContentChange();
-            return true;
+            return this.currentDocument === model && !model.dirty;
         } catch (error) {
-            editor.failSave?.(token, error);
+            editor.failSave?.(token, error, model);
             this.documentSessions.clearLocalWriteSuppression?.(filePath);
             this.onAutoSaveError?.(error);
             return false;

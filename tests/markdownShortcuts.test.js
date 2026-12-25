@@ -4,6 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
 import { APP_DEFAULT_KEYBINDINGS, registerCoreCommands } from '../src/app/commandSetup.js';
 import { COMMAND_IDS } from '../src/core/commands/commandIds.js';
 import { createKeybindingManager } from '../src/core/commands/KeybindingManager.js';
@@ -13,6 +15,8 @@ import {
     MARKDOWN_SHORTCUT_COMMANDS,
 } from '../src/modules/markdown-shortcuts/markdownShortcutDefinitions.js';
 import { ToolbarPlainMarkdownHandlers } from '../src/components/markdown-toolbar/ToolbarPlainMarkdownHandlers.js';
+import { ToolbarTipTapHandlers } from '../src/components/markdown-toolbar/ToolbarTipTapHandlers.js';
+import { createMarkdownRoundTripSession } from './helpers/markdownRoundTripHarness.js';
 
 /** 创建可供源码处理器操作的最小 textarea 代理。 */
 function createTextEditor(value, start = 0, end = start) {
@@ -81,6 +85,36 @@ test('Markdown 命令通过统一命令层透传切换动作', async () => {
         { action: 'heading4', payload: {} },
         { action: 'quote', payload: {} },
     ]);
+});
+
+test('Mod+B 加粗和取消加粗只切换格式，不改变选区两侧的文字、标点和空格', t => {
+    const { action } = MARKDOWN_SHORTCUT_COMMANDS.find(item => item.defaultShortcut === 'Mod+B');
+    for (const [before, selected, after] of [
+        ['这是', '重点', '内容'],
+        ['今天', '很开心', '。'],
+        ['用', 'AI', '写文章'],
+        ['保留 ', '原有', ' 空格'],
+    ]) {
+        const text = before + selected + after;
+        const source = text + '\n\n';
+        const session = createMarkdownRoundTripSession(source);
+        const tiptap = new Editor({ element: null, extensions: [StarterKit], content: session.documentNode.toJSON() });
+        t.after(() => tiptap.destroy());
+        // 无 DOM 环境只跳过 focus，选区、格式事务和 Markdown 序列化均走实际实现。
+        const handlers = new ToolbarTipTapHandlers({ editor: {
+            get state() { return tiptap.state; },
+            view: tiptap.view,
+            chain: () => ({ focus: () => tiptap.chain() }),
+        } });
+        const from = before.length + 1;
+        const to = from + selected.length;
+        tiptap.commands.setTextSelection({ from, to });
+        assert.equal(handlers.handleAction(action), true);
+        assert.equal(tiptap.state.doc.textContent, text);
+        assert.equal(session.serialize(tiptap.state.doc), before + '**' + selected + '**' + after + '\n\n');
+        assert.equal(handlers.handleAction(action), true);
+        assert.equal(session.serialize(tiptap.state.doc), source);
+    }
 });
 
 test('源码模式连续执行同级标题动作会在标题与正文之间切换', () => {
@@ -200,4 +234,36 @@ test('源码模式支持标题升降级、下划线和多行缩进', () => {
     assert.equal(indentEditor.value, '    - 一\n    - 二');
     assert.equal(indentHandlers.adjustIndent('outdent'), true);
     assert.equal(indentEditor.value, '- 一\n- 二');
+});
+
+test('输入控件、正文删除、输入法和长按不会误触文档快捷键', () => {
+    const manager = createKeybindingManager();
+    for (const [commandId, shortcut] of [...APP_DEFAULT_KEYBINDINGS, ...MARKDOWN_DEFAULT_KEYBINDINGS]) {
+        manager.registerBinding({ commandId, shortcut });
+    }
+    let keydown;
+    const calls = [];
+    manager.attach({
+        target: { addEventListener(_, handler) { keydown = handler; } },
+        executeCommand: command => calls.push(command),
+    });
+    const input = { closest: selector => selector.includes('input') };
+    const editor = { isContentEditable: true, closest: selector => selector.includes('.ProseMirror') };
+    function fire(target, key, options = {}) {
+        let prevented = false;
+        keydown({ key, target, ctrlKey: true, preventDefault() { prevented = true; }, stopPropagation() {}, ...options });
+        return prevented;
+    }
+    for (const key of ['z', 'b', 'Backspace', 'Delete', 'e']) assert.equal(fire(input, key), false);
+    for (const key of ['Backspace', 'Delete']) assert.equal(fire(editor, key), false);
+    for (const options of [{ isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }]) {
+        assert.equal(fire(editor, 'b', options), false);
+    }
+    for (const key of ['w', 'b', 'e']) assert.equal(fire(editor, key, { repeat: true }), true);
+    assert.deepEqual(calls, []);
+    fire(editor, 'b');
+    fire(editor, 'z', { repeat: true });
+    fire(editor, 'w');
+    fire({}, 'Backspace');
+    assert.deepEqual(calls, ['markdown.bold', 'editor.undo', 'document.closeTab', 'document.delete']);
 });

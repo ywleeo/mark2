@@ -303,6 +303,7 @@ export function createWorkspaceController({
 
             workspaceManager.persistWorkspaceState(nextState, options);
         } catch (error) {
+            if (options.requireSuccess) throw error;
             console.warn('保存工作区状态失败', error);
         }
     }

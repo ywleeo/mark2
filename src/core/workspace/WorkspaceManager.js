@@ -209,7 +209,9 @@ export function createWorkspaceManager(options = {}) {
             return nextState;
         }
 
-        saveWorkspaceState(nextState);
+        if (saveWorkspaceState(nextState) === false) {
+            throw new Error('工作区存储写入失败');
+        }
         lastPersistedSnapshot = nextState;
         logger?.info?.('workspace:persist', {
             currentFile: nextState.currentFile || null,

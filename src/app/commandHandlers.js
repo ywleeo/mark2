@@ -10,6 +10,7 @@ import { checkDistributionUpdate } from '../modules/distributionUpdates.js';
 import { shareCurrentDocument } from '../modules/share/shareDocument.js';
 import { isMarkdownFilePath } from '../utils/fileTypeUtils.js';
 import { EXPORT_IDS } from './exportSetup.js';
+import { isAuxiliaryInput } from '../core/commands/KeybindingManager.js';
 
 /**
  * 构造 registerCoreCommands 所需的 handlers 字典。
@@ -105,21 +106,38 @@ export function createCommandHandlers(deps) {
         return appState.getMarkdownToolbarManager()?.executeMarkdownAction?.(action, payload);
     };
 
+    // macOS 原生菜单可绕过 WebView 的 keydown，需要在命令入口再次检查焦点。
+    function editCommand(command) {
+        if (isAuxiliaryInput(globalThis.document?.activeElement)) return document.execCommand(command);
+        return getActiveEditor()?.[command]?.() ?? false;
+    }
+
+    function captureSelection(editor) {
+        const path = editor?.currentFile;
+        const state = editor?.editor?.state;
+        const focus = document.activeElement;
+        return () => editor === getActiveEditor() && editor?.currentFile === path
+            && editor?.editor?.state === state && document.activeElement === focus;
+    }
+
     return {
         onAbout: showAboutDialog,
         onQuit: async () => {
             const { getCurrentWindow } = await import('@tauri-apps/api/window');
             await getCurrentWindow().close();
         },
-        onUndo: () => getActiveEditor()?.undo?.() ?? false,
-        onRedo: () => getActiveEditor()?.redo?.() ?? false,
-        onSelectAll: () => getActiveEditor()?.selectAll?.(),
+        onUndo: () => editCommand('undo'),
+        onRedo: () => editCommand('redo'),
+        onSelectAll: () => editCommand('selectAll'),
         onCut: async () => {
+            if (isAuxiliaryInput(document.activeElement)) return document.execCommand('cut');
             const editor = getActiveEditor();
             if (editor) {
                 const text = editor.getSelectionText?.() || editor.getSelectedMarkdown?.() || '';
                 if (text) {
+                    const stillCurrent = captureSelection(editor);
                     await navigator.clipboard.writeText(text);
+                    if (!stillCurrent()) return;
                     const viewMode = getActivePaneContext?.()?.viewMode || appState.getActiveViewMode();
                     if (viewMode === 'markdown' && editor.editor) {
                         editor.editor.chain().focus().deleteSelection().run();
@@ -132,6 +150,7 @@ export function createCommandHandlers(deps) {
             document.execCommand('cut');
         },
         onCopy: async () => {
+            if (isAuxiliaryInput(document.activeElement)) return document.execCommand('copy');
             const editor = getActiveEditor();
             if (editor) {
                 const text = editor.getSelectionText?.() || editor.getSelectedMarkdown?.() || '';
@@ -143,19 +162,22 @@ export function createCommandHandlers(deps) {
             document.execCommand('copy');
         },
         onPaste: async () => {
-            if (await tryOpenClipboardFiles?.(document.activeElement)) return;
+            if (isAuxiliaryInput(document.activeElement)) return document.execCommand('paste');
             const editor = getActiveEditor();
+            const stillCurrent = captureSelection(editor);
+            if (await tryOpenClipboardFiles?.(document.activeElement) || !stillCurrent()) return;
             if (editor && typeof editor.insertTextAtCursor === 'function') {
                 try {
                     const { readClipboardText } = await import('../api/clipboard.js');
                     const text = await readClipboardText();
+                    if (!stillCurrent()) return;
                     if (text) {
                         editor.insertTextAtCursor(text);
                         return;
                     }
                 } catch {}
             }
-            document.execCommand('paste');
+            if (stillCurrent()) document.execCommand('paste');
         },
         onMarkdownAction: executeMarkdownAction,
         // 文档工作区的打开入口只选择文件；保存位置仍由原有保存流程负责。

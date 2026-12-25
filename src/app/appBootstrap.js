@@ -299,12 +299,16 @@ export function createAppBootstrap({
             if (!secondaryRuntime.isDirty()) {
                 return true;
             }
+            const model = secondaryRuntime.currentDocument;
+            const revision = model?.getRevision();
+            const unchanged = () => secondaryRuntime.currentDocument === model && model?.getRevision() === revision;
             const shouldSave = await confirm(`副栏文档有未保存修改，是否保存后${actionLabel}？`, {
                 title: `${actionLabel}副栏文档`,
                 kind: 'warning',
                 okLabel: `保存并${actionLabel}`,
                 cancelLabel: '其他选项',
             });
+            if (!unchanged()) return false;
             if (shouldSave) {
                 return secondaryRuntime.save();
             }
@@ -314,10 +318,7 @@ export function createAppBootstrap({
                 okLabel: `不保存并${actionLabel}`,
                 cancelLabel: '取消',
             });
-            if (!shouldDiscard) {
-                return false;
-            }
-            return secondaryRuntime.discardChanges();
+            return shouldDiscard && unchanged() && secondaryRuntime.discardChanges();
         }
 
         /**
@@ -363,9 +364,12 @@ export function createAppBootstrap({
                 secondaryRuntime.editorRegistry.getCodeEditor()?.cancelAutoSave?.();
                 const sessions = secondaryRuntime.documentSessions;
                 const conflict = sessions.getExternalConflict(path);
+                const model = secondaryRuntime.currentDocument;
+                const revision = model?.getRevision();
+                const unchanged = () => secondaryRuntime.currentDocument === model && model?.getRevision() === revision;
                 try {
                     const choice = await askDocumentClose(basename(path), { conflict: Boolean(conflict) });
-                    if (choice === 'cancel' || secondaryRuntime.getDocumentPath() !== path) return false;
+                    if (choice === 'cancel' || !unchanged() || secondaryRuntime.getDocumentPath() !== path) return false;
                     let discard = choice === 'discard';
                     if (choice === 'save') {
                         let saved = false;
@@ -382,7 +386,7 @@ export function createAppBootstrap({
                         if (saved && secondaryRuntime.isDirty()) return false;
                     }
                     if (secondaryRuntime.getDocumentPath() !== path) return false;
-                    if (discard && !await documentRegistry.discardChanges(path)) return false;
+                    if (discard && (!unchanged() || !await documentRegistry.discardChanges(path))) return false;
                     sessions.clearExternalConflict(path);
                     documentSessions.clearExternalConflict(path);
                     appState.getFileTree()?.clearExternalModification?.(path);
@@ -705,6 +709,16 @@ export function createAppBootstrap({
         });
         appState.setCleanupFunction('tabContextMenu', () => tabContextController.dispose());
 
+        const refreshExternalFile = (path, discardSnapshot = null) => loadFile(path, {
+            skipWatchSetup: true,
+            forceReload: true,
+            externalRefresh: true,
+            discardSnapshot,
+            autoFocus: false,
+            tabId: normalizeFsPath(path) || path,
+            suppressMissingFileErrors: true,
+        });
+
         const fileWatcherController = createFileWatcherController({
             fileTree,
             normalizeFsPath,
@@ -712,16 +726,7 @@ export function createAppBootstrap({
             getActiveViewMode: () => appState.getActiveViewMode(),
             getEditor: () => editorRegistry.getMarkdownEditor(),
             getCodeEditor: () => editorRegistry.getCodeEditor(),
-            scheduleLoadFile: async (path) => {
-                const normalized = normalizeFsPath(path) || path || null;
-                await loadFile(path, {
-                    skipWatchSetup: true,
-                    forceReload: true,
-                    autoFocus: false,
-                    tabId: normalized,
-                    suppressMissingFileErrors: true,
-                });
-            },
+            scheduleLoadFile: refreshExternalFile,
             documentRegistry,
             documentSessions,
             getAdditionalFileContexts: () => {
@@ -927,16 +932,7 @@ export function createAppBootstrap({
             getCodeEditor: () => editorRegistry.getCodeEditor(),
             getCurrentFile: () => appState.getCurrentFile(),
             getActiveViewMode: () => appState.getActiveViewMode(),
-            scheduleLoadFile: async (path) => {
-                const normalized = normalizeFsPath(path) || path || null;
-                await loadFile(path, {
-                    skipWatchSetup: true,
-                    forceReload: true,
-                    autoFocus: false,
-                    tabId: normalized,
-                    suppressMissingFileErrors: true,
-                });
-            },
+            scheduleLoadFile: refreshExternalFile,
         });
         appState.setCleanupFunction('windowFocusHandler', () => windowFocusHandler.dispose());
         await windowFocusHandler.setup();

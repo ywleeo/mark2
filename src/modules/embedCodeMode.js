@@ -1,8 +1,9 @@
+import { openSourceDocument, saveSourceBeforePreview } from './sourceDocument.js';
 import { isEmbedFilePath } from '../utils/fileTypeUtils.js';
 
 /**
  * embed(渲染视图)↔ code 切换。结构与 svgCodeMode 一致:
- * - 渲染视图 → code:用真正的 CodeMirror(codeEditor.show)编辑源码,不另做编辑器。
+ * - 渲染视图 → code:使用绑定到当前文件模型的 CodeMirror 编辑源码。
  * - code → 渲染视图:有改动先写回磁盘,再重跑该文件的 embed renderer 重新渲染。
  *
  * 对 embed 类型保持通用:通过 renderer registry 取 handler 重渲染,不依赖具体类型(html 等)。
@@ -17,7 +18,7 @@ export function createEmbedCodeMode({
         throw new Error('createEmbedCodeMode 需要 view 协议');
     }
 
-    async function toggle({ currentFile, activeViewMode, codeEditor, fileService }) {
+    async function toggle({ currentFile, activeViewMode, codeEditor, fileService, documentRegistry, isCurrent = () => true, saveCurrentFile }) {
         if (!currentFile || !codeEditor || !fileService) {
             return { changed: false, nextViewMode: activeViewMode, hasUnsavedChanges: false };
         }
@@ -27,30 +28,20 @@ export function createEmbedCodeMode({
 
         // 渲染视图 → code:加载源码到 CodeMirror
         if (activeViewMode === 'embed') {
-            view.activate('code');
-            const content = await fileService.readText(currentFile);
-            await codeEditor.show(currentFile, content, 'html', null, { tabId: currentFile });
-            return { changed: true, nextViewMode: 'code', hasUnsavedChanges: false };
+            return openSourceDocument({
+                currentFile, codeEditor, documentRegistry, fileService, isCurrent, view,
+                language: 'html',
+            });
         }
 
-        // code → 渲染视图:先存盘(若有改动),再重跑 embed renderer
         if (activeViewMode === 'code') {
-            codeEditor?.saveViewStateForTab?.(currentFile);
-            if (codeEditor.hasUnsavedChanges?.()) {
-                try {
-                    const content = typeof codeEditor.getValueForSave === 'function'
-                        ? codeEditor.getValueForSave()
-                        : codeEditor.getValue();
-                    await fileService.writeText(currentFile, content);
-                    codeEditor.markSaved?.();
-                } catch (error) {
-                    console.error('[embedCodeMode] 写回失败:', error);
-                }
+            if (!await saveSourceBeforePreview({ currentFile, codeEditor, saveCurrentFile, isCurrent })) {
+                return { changed: false, nextViewMode: 'code', hasUnsavedChanges: true };
             }
-
-            view.activate('embed');
             const renderer = getRendererForPath?.(currentFile);
             const fileData = (await getFileContent?.(currentFile)) || {};
+            if (!isCurrent() || codeEditor.hasUnsavedChanges?.()) return { changed: false };
+            view.activate('embed');
             await renderer?.load?.({
                 filePath: currentFile,
                 fileData,

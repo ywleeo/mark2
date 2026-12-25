@@ -563,13 +563,9 @@ fn build_menu(
 
     let rename_file_item = MenuItemBuilder::with_id("file-rename", l["rename"]).build(handle)?;
     let move_file_item = MenuItemBuilder::with_id("file-move", l["move"]).build(handle)?;
-    let delete_file_item = MenuItemBuilder::with_id("file-delete", l["delete"])
-        .accelerator(get_accelerator(
-            "file-delete",
-            "CmdOrCtrl+Delete",
-            custom_accel,
-        ))
-        .build(handle)?;
+    // Let the WebView route Mod+Delete/Backspace by focus. A native accelerator
+    // would intercept word/line deletion before the text editor sees the key.
+    let delete_file_item = MenuItemBuilder::with_id("file-delete", l["delete"]).build(handle)?;
 
     let open_recent_submenu = SubmenuBuilder::new(handle, l["open-recent"]).build()?;
 

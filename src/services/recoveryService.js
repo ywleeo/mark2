@@ -21,6 +21,7 @@ export function createRecoveryService({
 
     const timers = new Map();
     const operationQueues = new Map();
+    const failedPending = new Map();
     const historyBaselines = new Set();
     let disposed = false;
 
@@ -70,7 +71,15 @@ export function createRecoveryService({
     function capturePending(path, document = documentRegistry.getDocument?.(path)) {
         if (!supportsPath(path) || !document?.dirty) return Promise.resolve();
         const snapshot = createSnapshot(document, 'pending');
-        return enqueue(path, () => api.upsertRecoverySnapshot(snapshot));
+        return enqueue(path, async () => {
+            try {
+                await api.upsertRecoverySnapshot(snapshot);
+                failedPending.delete(path);
+            } catch (error) {
+                failedPending.set(path, error);
+                throw error;
+            }
+        });
     }
 
     /** 防抖安排一次恢复点写入。 */
@@ -173,12 +182,20 @@ export function createRecoveryService({
 
     /** 在窗口真正销毁前刷新所有防抖中的 dirty 文档。 */
     async function flushAll() {
-        const scheduledPaths = Array.from(timers.keys());
-        for (const path of scheduledPaths) {
-            cancelPending(path);
-            await capturePending(path);
+        // 已失败的后台写入在退出时重试一次。写盘期间新排队的输入也必须刷完。
+        const retry = new Set(failedPending.keys());
+        do {
+            for (const path of new Set([...retry, ...timers.keys()])) {
+                cancelPending(path);
+                void capturePending(path);
+            }
+            retry.clear();
+            await Promise.allSettled(Array.from(operationQueues.values()));
+        } while (timers.size || operationQueues.size);
+        for (const [path, error] of failedPending) {
+            if (documentRegistry.getDocument?.(path)?.dirty) throw error;
+            failedPending.delete(path);
         }
-        await Promise.allSettled(Array.from(operationQueues.values()));
     }
 
     /** 返回带正文的 pending 恢复点。 */
@@ -221,6 +238,7 @@ export function createRecoveryService({
         unsubscribe?.();
         for (const timer of timers.values()) clearTimeout(timer);
         timers.clear();
+        failedPending.clear();
         historyBaselines.clear();
     }
 

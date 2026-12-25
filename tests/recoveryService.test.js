@@ -178,3 +178,36 @@ test('untitled 文档继续由工作区热退出机制负责，不重复写恢�
 
     assert.deepEqual(api.calls, []);
 });
+
+test('退出期间继续输入也必须写入最后一版恢复点', async t => {
+    const document = new DocumentModel({ uri: '/draft.md', viewMode: 'markdown', content: '原文' });
+    const pending = [];
+    const api = { async upsertRecoverySnapshot(snapshot) {
+        if (snapshot.kind !== 'pending') return;
+        pending.push(snapshot.content);
+        if (pending.length === 1) document.applyEditorChange('后续输入');
+    } };
+    const service = createRecoveryService({ documentRegistry: createRegistry(document), api });
+    t.after(() => service.dispose());
+    document.applyEditorChange('第一版');
+    await service.flushAll();
+    assert.deepEqual(pending, ['第一版', '后续输入']);
+});
+
+test('恢复点写入失败时阻止退出，重试成功后允许退出', async t => {
+    const document = new DocumentModel({ uri: '/draft.md', viewMode: 'markdown', content: '原文' });
+    const api = createApiDouble();
+    let failed = true;
+    const write = api.upsertRecoverySnapshot;
+    api.upsertRecoverySnapshot = snapshot => {
+        if (failed && snapshot.kind === 'pending') throw new Error('磁盘已满');
+        return write(snapshot);
+    };
+    const service = createRecoveryService({ documentRegistry: createRegistry(document), api, logger: {} });
+    t.after(() => service.dispose());
+    document.applyEditorChange('未保存');
+    await assert.rejects(service.flushAll(), /磁盘已满/);
+    failed = false;
+    await service.flushAll();
+    assert.equal(api.calls.at(-1).snapshot.content, '未保存');
+});

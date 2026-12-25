@@ -323,6 +323,16 @@ export function createFileOperations({
         }
     }
 
+    // 切换中路径可能已变，编辑器仍在清空或装载。弹窗、等待写入后也要重新核对。
+    function canSaveEditor(path, mode, session) {
+        const editor = mode === 'markdown' ? getEditor() : mode === 'code' ? getCodeEditor() : null;
+        return session?.state === 'ready' && session.filePath === path
+            && documentSessions.isSessionActive(session.id)
+            && getCurrentFile() === path && getActiveViewMode() === mode
+            && editor?.currentFile === path && !editor.isLoading?.()
+            && (!editor._currentDocument || editor._currentDocument.uri === path);
+    }
+
     async function saveCurrentFileAs() {
         const currentFile = getCurrentFile();
         if (!currentFile || untitledFileManager?.isUntitledPath?.(currentFile)) {
@@ -333,6 +343,8 @@ export function createFileOperations({
         const codeEditor = getCodeEditor();
         const activeViewMode = getActiveViewMode();
 
+        const session = documentSessions.getActiveSession();
+        if (!canSaveEditor(currentFile, activeViewMode, session)) return false;
         let content = '';
         if (activeViewMode === 'markdown' && editor) {
             content = editor.getMarkdown?.() || '';
@@ -366,7 +378,12 @@ export function createFileOperations({
                     { name: 'TOML', extensions: ['toml'] },
                 ],
             });
-            if (!targetPath) return false;
+            if (!targetPath || !canSaveEditor(currentFile, activeViewMode, session)) return false;
+            if (getIdentityKeyForPath(targetPath) === getIdentityKeyForPath(currentFile)) return saveCurrentFile();
+            if (documentRegistry.isDirty(normalizeFsPath(targetPath))) {
+                alert('目标文件有未保存的修改，请先保存该文件或选择其他位置。');
+                return false;
+            }
             await fileService.writeText(targetPath, content);
             return true;
         } catch (err) {
@@ -387,13 +404,10 @@ export function createFileOperations({
             activeViewMode: getActiveViewMode(),
         });
 
-        // 处理 untitled 文件的保存
-        if (untitledFileManager?.isUntitledPath?.(currentFile)) {
-            return saveUntitledFileFromEditor(currentFile);
-        }
-
         const activeSession = documentSessions.getActiveSession();
-        if (!activeSession || activeSession.filePath !== currentFile) {
+        const activeViewMode = getActiveViewMode();
+        const stillCurrent = () => canSaveEditor(currentFile, activeViewMode, activeSession);
+        if (!stillCurrent()) {
             logger?.warn?.('saveCurrentFile:skip', {
                 reason: 'session-mismatch',
                 path: currentFile,
@@ -402,9 +416,11 @@ export function createFileOperations({
             return false;
         }
 
+        if (untitledFileManager?.isUntitledPath?.(currentFile)) {
+            return saveUntitledFileFromEditor(currentFile);
+        }
         const editor = getEditor();
         const codeEditor = getCodeEditor();
-        const activeViewMode = getActiveViewMode();
 
         if (activeViewMode === 'markdown' && editor) {
             // Excel 文件在 csv-table 模式下：另存为新 CSV 文件，不覆盖原 Excel
@@ -415,6 +431,10 @@ export function createFileOperations({
             if (!conflictResolution.allowed) {
                 return false;
             }
+            if (!stillCurrent()) {
+                conflictResolution.complete(false);
+                return false;
+            }
             let result;
             try {
                 result = await editor.save();
@@ -422,7 +442,7 @@ export function createFileOperations({
                 conflictResolution.complete(false);
                 throw error;
             }
-            if (result) {
+            if (result && stillCurrent()) {
                 const stillDirty = editor.hasUnsavedChanges?.() || false;
                 saveCurrentEditorContentToCache();
                 await documentRegistry.refreshModifiedTime?.(currentFile);
@@ -433,7 +453,7 @@ export function createFileOperations({
                     writer: 'markdown-editor',
                     pendingChanges: stillDirty,
                 });
-            } else {
+            } else if (!result) {
                 const error = editor.getLastSaveError?.();
                 if (error) {
                     const message = getReadableErrorMessage(error);
@@ -451,14 +471,16 @@ export function createFileOperations({
                 return false;
             }
             const localWriteKey = getSessionPathKey(currentFile);
+            const savingDocument = codeEditor._currentDocument;
             let saveToken = null;
             let ownsSaveLock = false;
             try {
                 // 手动保存与自动保存共用一条写盘车道，避免旧快照后完成而覆盖新内容。
-                if (codeEditor.isSaving) {
-                    if (!codeEditor.activeSavePromise) return false;
-                    const previousSaveSucceeded = await codeEditor.activeSavePromise;
-                    if (!previousSaveSucceeded || getCurrentFile() !== currentFile) return false;
+                const ready = !codeEditor.isSaving || await codeEditor.activeSavePromise;
+                if (!ready || codeEditor.isSaving || savingDocument?.getSaveState() === 'saving'
+                    || !stillCurrent() || codeEditor._currentDocument !== savingDocument) {
+                    conflictResolution.complete(false);
+                    return false;
                 }
                 codeEditor.isSaving = true;
                 ownsSaveLock = true;
@@ -472,6 +494,11 @@ export function createFileOperations({
                 }
                 await fileService.writeText(currentFile, content);
                 documentSessions.markLocalWrite?.(localWriteKey);
+                if (!stillCurrent() || codeEditor._currentDocument !== savingDocument) {
+                    savingDocument?.commitSave?.(saveToken);
+                    conflictResolution.complete(true);
+                    return true;
+                }
                 const latestRaw = codeEditor.getValue();
                 const editedDuringSave = latestRaw !== raw;
                 // 如果内容被格式化了，同步更新编辑器内容
@@ -503,7 +530,7 @@ export function createFileOperations({
                 conflictResolution.complete(true);
                 return true;
             } catch (error) {
-                codeEditor.failSave?.(saveToken, error);
+                codeEditor.failSave?.(saveToken, error, savingDocument);
                 if (localWriteKey && documentSessions.clearLocalWriteSuppression) {
                     documentSessions.clearLocalWriteSuppression(localWriteKey);
                 }
@@ -588,25 +615,36 @@ export function createFileOperations({
         }
 
         const localWriteKey = getSessionPathKey(filePath);
+        const model = documentRegistry.getDocument(filePath);
+        const revision = model?.getRevision();
         const conflictResolution = await prepareExternalConflictOverwrite(filePath, options);
         if (!conflictResolution.allowed) {
             return false;
         }
+        if (!model || documentRegistry.getDocument(filePath) !== model
+            || model.getRevision() !== revision || model.getContent() !== cached.content
+            || model.getSaveState() === 'saving') {
+            conflictResolution.complete(false);
+            return false;
+        }
+        const token = model.beginSave(cached.content);
         try {
             if (localWriteKey && documentSessions.markLocalWrite) {
                 documentSessions.markLocalWrite(localWriteKey);
             }
             await fileService.writeText(filePath, cached.content);
             documentSessions.markLocalWrite?.(localWriteKey);
-            documentRegistry.clearEntry(filePath);
+            model.commitSave(token);
+            await documentRegistry.refreshModifiedTime?.(filePath);
             conflictResolution.complete(true);
             logger?.info?.('saveFile:done', {
                 requestedPath: filePath,
                 writer: 'cached-session',
                 contentLength: typeof cached.content === 'string' ? cached.content.length : 0,
             });
-            return true;
+            return !model.dirty;
         } catch (error) {
+            model.failSave(token, error);
             if (localWriteKey && documentSessions.clearLocalWriteSuppression) {
                 documentSessions.clearLocalWriteSuppression(localWriteKey);
             }
@@ -643,19 +681,17 @@ export function createFileOperations({
         const activeViewMode = getActiveViewMode();
 
         // 获取内容：优先编辑器实时内容，回退到 documentRegistry 缓存
-        let content = '';
-        if (isCurrentFile) {
+        let content;
+        if (isCurrentFile && canSaveEditor(normalizedOld, activeViewMode, documentSessions.getActiveSession())) {
             if (activeViewMode === 'markdown' && editor) {
                 content = editor.getMarkdown?.() || '';
             } else if (activeViewMode === 'code' && codeEditor) {
                 content = codeEditor.getValue?.() || '';
             }
         }
-        if (!content) {
+        if (content === undefined) {
             const cached = documentRegistry?.getCachedEntry?.(normalizedOld);
-            if (cached && typeof cached.content === 'string') {
-                content = cached.content;
-            }
+            content = typeof cached?.content === 'string' ? cached.content : '';
         }
 
         // 创建 untitled 路径
@@ -731,6 +767,19 @@ export function createFileOperations({
     let loadPipeline = Promise.resolve();
 
     async function performLoad(filePath, options = {}) {
+        // 等待加载队列时用户可能已切换文件或继续输入，旧的刷新请求随即失效。
+        if (options.externalRefresh) {
+            if (normalizeFsPath(getCurrentFile()) !== normalizeFsPath(filePath)) return;
+            const model = documentRegistry.getDocument(filePath);
+            const editor = getActiveViewMode() === 'code' ? getCodeEditor() : getEditor();
+            const discard = options.discardSnapshot;
+            if (model?.dirty || (editor?.currentFile === filePath && editor.hasUnsavedChanges?.())) {
+                if (!discard || discard.model !== model || discard.revision !== model?.getRevision()) {
+                    documentSessions.markExternalConflict(filePath, { source: 'queued-refresh' });
+                    return;
+                }
+            }
+        }
         const {
             skipWatchSetup = false,
             forceReload = false,
@@ -746,7 +795,10 @@ export function createFileOperations({
             ? documentRegistry.getDocument?.(filePath)
             : null;
         if (currentDocument && !currentDocument.dirty && isTranslationEditLocked(currentDocument)) {
-            await documentRegistry.getFileContent(filePath, { skipCache: true });
+            await documentRegistry.getFileContent(filePath, {
+                skipCache: true,
+                onExternalConflict: documentSessions.markExternalConflict,
+            });
             return;
         }
 
@@ -819,10 +871,7 @@ export function createFileOperations({
                 // untitled 文件切换：离开前把编辑器当前内容同步到 untitledFileManager，
                 // 确保切回时 TabStateManager.restore() 能做内容匹配。
                 if (previousFile !== filePath && untitledFileManager?.isUntitledPath?.(previousFile)) {
-                    const savedContent = previousViewMode === 'code'
-                        ? (getCodeEditor()?.getValue?.() ?? '')
-                        : (getEditor()?.getMarkdown?.() ?? '');
-                    untitledFileManager.setContent?.(previousFile, savedContent);
+                    saveCurrentEditorContentToCache({ currentFile: previousFile, activeViewMode: previousViewMode });
                 }
             }
             if (previousFile !== filePath) {
@@ -1019,7 +1068,10 @@ export function createFileOperations({
                 return;
             }
 
-            const fileData = await documentRegistry.getFileContent(filePath, { skipCache: forceReload });
+            const fileData = await documentRegistry.getFileContent(filePath, {
+                skipCache: forceReload,
+                onExternalConflict: documentSessions.markExternalConflict,
+            });
             if (shouldAbort('after-read')) {
                 return;
             }
@@ -1119,8 +1171,10 @@ export function createFileOperations({
             if (shouldAbort('finalize')) {
                 return;
             }
-            fileTree?.clearExternalModification?.(filePath);
-            documentSessions.clearExternalConflict?.(getSessionPathKey(filePath));
+            if (!documentRegistry.isDirty?.(filePath)) {
+                fileTree?.clearExternalModification?.(filePath);
+                documentSessions.clearExternalConflict?.(getSessionPathKey(filePath));
+            }
             persistWorkspaceState();
 
             // 记录文件打开历史
@@ -1147,11 +1201,7 @@ export function createFileOperations({
             if (sessionId) {
                 documentSessions.closeSession(sessionId);
             }
-            // 如果读取失败，清理缓存，避免下次仍然返回旧内容
-            if (documentRegistry?.clearEntry && filePath) {
-                documentRegistry.clearEntry(filePath);
-            }
-
+            // 读取失败时模型可能是唯一副本，尤其是下方的文件丢失恢复流程。
             if (isMissingFileError(error)) {
                 // 已打开的文档：文件被外部重命名/删除 → 转换为 untitled 保留内容
                 if (filePath && documentManager?.getDocumentByPath?.(filePath)) {

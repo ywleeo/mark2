@@ -246,50 +246,32 @@ export function createWindowLifecycle({
         try {
             const currentWindow = getCurrentWindow();
             await currentWindow.onCloseRequested(async (event) => {
-                if (closeInProgress) return;
-                // 先阻止系统立即销毁 WebView，确保最后一轮 dirty 快照完成原子写入。
                 event.preventDefault();
-                const tabManager = appState.getTabManager();
-                const allTabs = tabManager?.getAllTabs() || [];
-                const untitledTabs = allTabs.filter(tab =>
-                    tab.path && untitledFileManager.isUntitledPath(tab.path)
-                );
-
-                const currentFile = appState.getCurrentFile();
-
-                for (const tab of untitledTabs) {
-                    if (tab.path === currentFile) {
-                        const editor = editorRegistry.getMarkdownEditor();
-                        const codeEditor = editorRegistry.getCodeEditor();
-                        const activeViewMode = appState.getActiveViewMode();
-
-                        let content = '';
-                        if (activeViewMode === 'markdown' && editor) {
-                            content = editor.getMarkdown?.() || '';
-                        } else if (activeViewMode === 'code' && codeEditor) {
-                            content = codeEditor.getValue?.() || '';
-                        }
-
-                        untitledFileManager.setContent(tab.path, content);
-                        // 当前编辑器是关闭瞬间的最终真源；同步模型后，工作区采集器
-                        // 才不会用尚未来得及更新的旧模型覆盖最新正文。
-                        documentRegistry.getDocument?.(tab.path)?.applyEditorChange?.(content, {
-                            source: 'window-close',
-                        });
-                    }
-                }
-
-                // Sublime-style：关闭时不强制保存；untitled 走工作区快照，普通文件走恢复仓库。
-                if (untitledTabs.length > 0) {
-                    getPersistWorkspaceState?.()?.({}, { force: true });
-                }
-                try {
-                    await recoveryService?.flushAll?.();
-                } catch (error) {
-                    console.warn('[Recovery] 关闭前刷新恢复点失败', error);
-                }
+                if (closeInProgress) return;
                 closeInProgress = true;
-                currentWindow.destroy();
+                try {
+                    // 先等磁盘文档的恢复点，再同步采集关窗瞬间的临时稿。
+                    await recoveryService?.flushAll?.();
+                    const tabs = appState.getTabManager()?.getAllTabs() || [];
+                    if (tabs.some(tab => tab.path && untitledFileManager.isUntitledPath(tab.path))) {
+                        const path = appState.getCurrentFile();
+                        const mode = appState.getActiveViewMode();
+                        const editor = mode === 'markdown' ? editorRegistry.getMarkdownEditor()
+                            : mode === 'code' ? editorRegistry.getCodeEditor() : null;
+                        if (path && untitledFileManager.isUntitledPath(path) && editor?.currentFile === path
+                            && !editor.isLoading?.()) {
+                            const content = mode === 'code' ? editor.getValue() : editor.getMarkdown();
+                            untitledFileManager.setContent(path, content);
+                            documentRegistry.getDocument?.(path)?.applyEditorChange?.(content, { source: 'window-close' });
+                        }
+                        getPersistWorkspaceState()({}, { force: true, requireSuccess: true });
+                    }
+                    await currentWindow.destroy();
+                } catch (error) {
+                    closeInProgress = false;
+                    console.warn('[Recovery] 关闭前保存失败', error);
+                    alert('未能保存退出前的文稿，窗口已保留。请先手动保存未保存的文稿，再尝试关闭。');
+                }
             });
         } catch (error) {
             console.warn('设置窗口关闭处理器失败:', error);

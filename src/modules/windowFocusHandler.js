@@ -131,76 +131,33 @@ export function createWindowFocusHandler(options = {}) {
             }
 
             const previousModifiedTime = fileModifiedTimeCache.get(normalized);
-            if (previousModifiedTime === undefined) {
-                const cachedEntry = documentRegistry?.getCachedEntry?.(normalized);
-                const cachedModifiedTime = cachedEntry?.modifiedTime ?? null;
-                if (cachedModifiedTime !== null && cachedModifiedTime !== latestModifiedTime) {
-                    const isActive = currentNormalized === normalized;
-                    const hasUnsavedChanges = hasUnsavedChangesForPath(normalized);
-                    if (isActive && hasUnsavedChanges) {
-                        documentSessions?.markExternalConflict?.(normalized, { source: 'window-focus' });
-                        const shouldReload = await confirm(
-                            '检测到文件在外部被修改，是否重新加载并覆盖当前未保存内容？',
-                            {
-                                title: '文件已更新',
-                                kind: 'warning',
-                                okLabel: '重新加载',
-                                cancelLabel: '保留当前内容',
-                            }
-                        );
-                        if (shouldReload && typeof scheduleLoadFile === 'function') {
-                            await scheduleLoadFile(normalized);
-                            documentSessions?.clearExternalConflict?.(normalized);
-                        }
-                    } else if (!hasUnsavedChanges) {
-                        if (isActive && typeof scheduleLoadFile === 'function') {
-                            await scheduleLoadFile(normalized);
-                        } else {
-                            documentRegistry?.clearEntry?.(normalized);
-                        }
+            const cachedModifiedTime = documentRegistry?.getCachedEntry?.(normalized)?.modifiedTime ?? null;
+            fileModifiedTimeCache.set(normalized, latestModifiedTime);
+            // 第一次聚焦以模型为基准，之后也要排除已由手动保存更新的时间戳。
+            if ((previousModifiedTime ?? cachedModifiedTime) == null
+                || latestModifiedTime === previousModifiedTime || latestModifiedTime === cachedModifiedTime) continue;
+
+            const activePath = getCurrentFile?.();
+            const isActive = (normalizePath ? normalizePath(activePath) : activePath) === normalized;
+            if (hasUnsavedChangesForPath(normalized)) {
+                documentSessions?.markExternalConflict?.(normalized, { source: 'window-focus' });
+                if (!isActive) continue;
+                const model = documentRegistry?.getDocument?.(normalized);
+                const revision = model?.getRevision();
+                const shouldReload = await confirm(
+                    '检测到文件在外部被修改，是否重新加载并覆盖当前未保存内容？',
+                    {
+                        title: '文件已更新',
+                        kind: 'warning',
+                        okLabel: '重新加载',
+                        cancelLabel: '保留当前内容',
                     }
-                }
-                fileModifiedTimeCache.set(normalized, latestModifiedTime);
-                continue;
-            }
-
-            if (latestModifiedTime !== previousModifiedTime) {
-                fileModifiedTimeCache.set(normalized, latestModifiedTime);
-                const cachedModifiedTime = documentRegistry?.getCachedEntry?.(normalized)?.modifiedTime ?? null;
-                if (cachedModifiedTime === latestModifiedTime) {
-                    // 手动保存已经刷新了 DocumentRegistry 的 mtime，不应在窗口重新聚焦时当作外部修改。
-                    continue;
-                }
-                const isActive = currentNormalized === normalized;
-                const hasUnsavedChanges = hasUnsavedChangesForPath(normalized);
-
-                if (isActive && hasUnsavedChanges) {
-                    documentSessions?.markExternalConflict?.(normalized, { source: 'window-focus' });
-                    const shouldReload = await confirm(
-                        '检测到文件在外部被修改，是否重新加载并覆盖当前未保存内容？',
-                        {
-                            title: '文件已更新',
-                            kind: 'warning',
-                            okLabel: '重新加载',
-                            cancelLabel: '保留当前内容',
-                        }
-                    );
-                    if (shouldReload && typeof scheduleLoadFile === 'function') {
-                        await scheduleLoadFile(normalized);
-                        documentSessions?.clearExternalConflict?.(normalized);
-                    }
-                    continue;
-                }
-
-                if (hasUnsavedChanges) {
-                    continue;
-                }
-
-                if (isActive && typeof scheduleLoadFile === 'function') {
-                    await scheduleLoadFile(normalized);
-                } else {
-                    documentRegistry?.clearEntry?.(normalized);
-                }
+                );
+                if (shouldReload) await scheduleLoadFile?.(normalized, { model, revision });
+            } else if (isActive) {
+                await scheduleLoadFile?.(normalized);
+            } else {
+                documentRegistry?.clearEntry?.(normalized);
             }
         }
 

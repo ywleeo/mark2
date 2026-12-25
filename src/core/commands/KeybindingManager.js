@@ -5,6 +5,23 @@
 
 import { isMac } from '../../utils/platform.js';
 import { getKeyboardEventKey, parseShortcut } from './keybindingUtils.js';
+import { COMMAND_IDS } from './commandIds.js';
+
+/** 搜索、重命名、设置和弹窗等输入控件拥有独立的选区和撤销栈。 */
+export function isAuxiliaryInput(target) {
+    if (target?.closest?.('input, textarea, select')) return true;
+    return Boolean(target?.isContentEditable && !target.closest?.('.ProseMirror, .cm-content'));
+}
+
+function shouldUseNativeEditing(target, id, key) {
+    const auxiliary = isAuxiliaryInput(target);
+    if (id === COMMAND_IDS.DOCUMENT_DELETE && (key === 'Backspace' || key === 'Delete')) {
+        return auxiliary || target?.isContentEditable;
+    }
+    return auxiliary && (id.startsWith('markdown.') || id === COMMAND_IDS.EDITOR_UNDO
+        || id === COMMAND_IDS.EDITOR_REDO || id === COMMAND_IDS.EDITOR_SELECT_SEARCH_MATCHES
+        || id === COMMAND_IDS.VIEW_TOGGLE_SOURCE_MODE || id === COMMAND_IDS.DOCUMENT_DELETE);
+}
 
 /**
  * 判断事件是否匹配快捷键定义。
@@ -84,7 +101,7 @@ export function createKeybindingManager(options = {}) {
         }
 
         const handler = (event) => {
-            if (event?.isComposing) {
+            if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
                 return;
             }
             if (typeof document !== 'undefined'
@@ -96,8 +113,12 @@ export function createKeybindingManager(options = {}) {
                     continue;
                 }
 
+                if (shouldUseNativeEditing(event.target, binding.commandId, event.key)) return;
                 event.preventDefault();
                 event.stopPropagation();
+                // 长按关闭、删除或格式切换键不能重复执行；撤销和重做仍支持长按。
+                if (event.repeat && (binding.commandId.startsWith('document.')
+                    || binding.commandId.startsWith('markdown.') || binding.commandId.startsWith('view.'))) return;
                 logger?.info?.('keybinding:triggered', {
                     commandId: binding.commandId,
                     shortcut: binding.shortcut,

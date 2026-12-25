@@ -132,6 +132,10 @@ export function createUntitledController({
 
     /** 首次保存成功后记录目标的访问权限，供工作区下次启动时恢复。 */
     async function saveUntitledFile(untitledPath, content) {
+        const model = documentRegistry.getDocument(untitledPath);
+        const revision = model?.getRevision();
+        const unchanged = () => documentRegistry.getDocument(untitledPath) === model
+            && model?.getRevision() === revision;
         try {
             const { save } = await import('@tauri-apps/plugin-dialog');
             const displayName = untitledFileManager.getDisplayName(untitledPath);
@@ -150,10 +154,16 @@ export function createUntitledController({
             if (!targetPath) return false;
 
             const normalizedPath = normalizeFsPath(targetPath);
-            if (!normalizedPath) return false;
+            if (!normalizedPath || !unchanged()) return false;
+            if (documentRegistry.isDirty(normalizedPath)) {
+                alert('目标文件有未保存的修改，请先保存该文件或选择其他位置。');
+                return false;
+            }
 
             await getFileService().writeText(normalizedPath, content);
             await captureSecurityScopeForPath(normalizedPath);
+            // 写入期间继续输入时保留临时稿，不能用旧快照替换当前标签。
+            if (!unchanged()) return false;
             await convertUntitledToRealFile(untitledPath, normalizedPath);
 
             return true;
