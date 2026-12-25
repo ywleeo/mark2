@@ -10,7 +10,23 @@ import {
 } from '../src/core/documents/DocumentConflict.js';
 import { reconcileSavedSnapshot } from '../src/core/documents/SaveSnapshot.js';
 import { createDocumentSessionManager } from '../src/modules/documentSessionManager.js';
+import { createWindowFocusHandler } from '../src/modules/windowFocusHandler.js';
 import { normalizeContentLoadArguments } from '../src/components/markdown-editor/ContentLoader.js';
+
+test('窗口聚焦读取元数据失败时，保留当前文档和后台未保存文档的模型', async () => {
+    const cleared = [];
+    const focus = createWindowFocusHandler({
+        getFileTree: () => ({ getOpenFilePaths: () => ['/dirty.md', '/clean.md'] }),
+        getCurrentFile: () => '/active.md',
+        fileService: { metadata: async () => { throw new Error('EACCES'); } },
+        documentRegistry: {
+            getCachedEntry: path => ({ hasChanges: path === '/dirty.md' }),
+            clearEntry: path => cleared.push(path),
+        },
+    });
+    await focus.checkNow();
+    assert.deepEqual(cleared, ['/clean.md']);
+});
 
 test('保存期间继续编辑时，旧快照写盘后仍保持待保存状态', () => {
     const result = reconcileSavedSnapshot('写盘快照', '写盘快照\n继续输入');

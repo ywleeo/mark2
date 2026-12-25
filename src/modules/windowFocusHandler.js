@@ -114,7 +114,8 @@ export function createWindowFocusHandler(options = {}) {
         );
 
         for (const normalized of allTargets) {
-            if (!normalized) {
+            // 临时稿没有磁盘元数据。清掉它的模型会让源码编辑器失去正确的绑定目标。
+            if (!normalized || normalized.startsWith('untitled://')) {
                 continue;
             }
             normalizedOpenFiles.add(normalized);
@@ -122,7 +123,10 @@ export function createWindowFocusHandler(options = {}) {
             const latestModifiedTime = await getFileModifiedTime(normalized);
             if (latestModifiedTime === null) {
                 fileModifiedTimeCache.delete(normalized);
-                documentRegistry?.clearEntry?.(normalized);
+                // 元数据读取失败也可能只是暂时失去权限，保留正在编辑和有未保存修改的模型。
+                if (normalized !== currentNormalized && !hasUnsavedChangesForPath(normalized)) {
+                    documentRegistry?.clearEntry?.(normalized);
+                }
                 continue;
             }
 

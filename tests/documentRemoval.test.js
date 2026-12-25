@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { DocumentHistory } from '../src/modules/document-library/DocumentHistory.js';
 import { createDocumentManager } from '../src/core/documents/DocumentManager.js';
+import { createDocumentRegistry } from '../src/core/documents/DocumentRegistry.js';
+import { createUntitledFileManager } from '../src/modules/untitledFileManager.js';
+import { createWindowFocusHandler } from '../src/modules/windowFocusHandler.js';
+import { createMarkdownCodeMode } from '../src/modules/markdownCodeMode.js';
 import { createDocumentRemovalAction } from '../src/modules/document-library/documentRemoval.js';
 import { getDocumentCloseTarget } from '../src/modules/document-library/documentNavigation.js';
 
@@ -19,6 +23,95 @@ const imports = registerHooks({
 });
 const { createNavigationController } = await import('../src/modules/navigationController.js');
 imports.deregister();
+
+test('Editorial 临时稿重新聚焦、编辑源码、放弃并切到另一篇时不改写后台预览', async t => {
+    const previousFrame = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 0;
+    t.after(() => {
+        if (previousFrame) globalThis.requestAnimationFrame = previousFrame;
+        else delete globalThis.requestAnimationFrame;
+    });
+    const local = '/local.md';
+    const original = '本地原文';
+    const untitledFileManager = createUntitledFileManager();
+    const draft = untitledFileManager.createUntitledFile();
+    const checked = [];
+    const fileService = {
+        metadata: async path => {
+            checked.push(path);
+            if (path === draft) throw new Error('ENOENT');
+            return { modified_time: 1 };
+        },
+        readText: async () => original, readSpreadsheet() {}, readBinaryBase64() {},
+    };
+    const registry = createDocumentRegistry({ fileService, getViewModeForPath: () => 'markdown' });
+    const manager = createDocumentManager({ documentRegistry: registry });
+    const preview = registry.registerInMemoryDocument(local, { viewMode: 'markdown', content: original });
+    manager.openDocument(local, { pinned: false });
+    const model = registry.registerInMemoryDocument(draft, { viewMode: 'markdown' });
+    manager.openDocument(draft, { kind: 'untitled' });
+    model.applyEditorChange('临时稿');
+    const tree = { getOpenFilePaths: () => ['/pinned.md'], selectFile() {} };
+    const common = { documentRegistry: registry, getFileTree: () => tree, getCurrentFile: () => manager.getActivePath() };
+    await createWindowFocusHandler({ ...common, fileService }).checkNow();
+
+    // 隐藏的源码编辑器上次编辑的是本地文件。只更新显示文本不会改变它绑定的模型。
+    let bound = preview;
+    let source;
+    const codeEditor = {
+        attachDocument(doc) { bound = doc; this.show(doc.uri, doc.getContent()); },
+        detachDocument() { bound = null; },
+        show(path, text) { this.currentFile = path; source = text; },
+        getValue: () => source,
+        getScrollHeight: () => 0,
+        getClientHeight: () => 0,
+    };
+    const editor = {
+        currentFile: draft,
+        text: model.getContent(),
+        attachDocument(doc) { this.currentFile = doc.uri; this.text = doc.getContent(); },
+        loadFile(path, text) { this.currentFile = path; this.text = text; },
+        getMarkdown: () => editor.text,
+        hasUnsavedChanges: () => registry.isDirty(editor.currentFile),
+    };
+    const mode = createMarkdownCodeMode({
+        isMarkdownFilePath: () => true, detectLanguageForPath: () => 'markdown',
+        view: { activate() {} }, getDocument: registry.getDocument,
+    });
+    await mode.toggle({ currentFile: draft, activeViewMode: 'markdown', editor, codeEditor });
+    source = '编辑后的临时稿';
+    bound?.applyEditorChange(source);
+    await mode.toggle({ currentFile: draft, activeViewMode: 'code', editor, codeEditor });
+    assert.equal(editor.getMarkdown(), source);
+
+    const tab = getDocumentCloseTarget(draft, manager.getDocumentByPath(draft));
+    const tabs = {
+        activeTabId: draft, getAllTabs: () => [getDocumentCloseTarget(local, { pinned: false }), tab],
+        removeFileTab: path => manager.closeDocument(path), setActiveTab(id) { this.activeTabId = id; }, showSharedTab() {},
+    };
+    const writes = [];
+    const navigation = createNavigationController({
+        ...common, documentManager: manager, untitledFileManager, getTabManager: () => tabs,
+        getEditor: () => editor, getCodeEditor: () => codeEditor, getActiveViewMode: () => 'markdown',
+        documentSessions: { closeSessionForPath() {} }, persistWorkspaceState() {},
+        saveCurrentEditorContentToCache() {}, clearActiveFileView() {},
+        loadFile(path) {
+            manager.openDocument(path, { pinned: false });
+            editor.loadFile(path, registry.getDocument(path)?.getContent() ?? '');
+        },
+        saveFile(path) { writes.push([path, editor.getMarkdown()]); return true; },
+        showMessage: async (_, { buttons }) => buttons.no,
+    });
+    await navigation.handleTabClose(tab);
+    assert.equal(manager.getActivePath(), local);
+    await navigation.handleFileSelect('/another.md');
+    assert.deepEqual(writes, []);
+    assert.equal(preview.getContent(), original);
+    assert.equal(preview.dirty, false);
+    assert.equal(model.getContent(), '编辑后的临时稿');
+    assert.equal(registry.getDocument(draft), null);
+    assert.deepEqual(checked, ['/pinned.md']);
+});
 
 /** 将真实 DocumentManager 和关闭控制器连接到列表动作，文件读写、对话框由替身提供。 */
 function fixture({ paths = ['/a.md', '/b.md', '/c.md'], active = '/a.md', pinned = false, dirty = false,

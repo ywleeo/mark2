@@ -193,6 +193,8 @@ export function createMarkdownCodeMode({
                     language,
                 });
             } else {
+                // show 只替换文本。若保留上次绑定，源码输入会写进另一篇文档。
+                codeEditor.detachDocument?.();
                 await codeEditor.show(currentFile, markdownContent, language, null, { tabId: currentFile });
             }
             editor?.refreshSearch?.();
@@ -253,6 +255,8 @@ export function createMarkdownCodeMode({
                     discardViewState: true,
                 });
             } else {
+                // 与源码视图一致，纯文本加载不能沿用旧模型的读写订阅。
+                editor.detachDocument?.();
                 await editor.loadFile(currentFile, codeContent, undefined, { tabId: currentFile });
             }
             editor?.refreshSearch?.();

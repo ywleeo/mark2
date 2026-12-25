@@ -3,6 +3,31 @@ import test from 'node:test';
 import { DocumentModel } from '../src/core/documents/DocumentModel.js';
 import { createMarkdownCodeMode } from '../src/modules/markdownCodeMode.js';
 
+test('缺少目标模型时，源码和可视编辑器均需先解除之前的文档绑定', async () => {
+    const currentFile = 'untitled://untitled-1.md';
+    const mode = createMarkdownCodeMode({
+        isMarkdownFilePath: () => true, detectLanguageForPath: () => 'markdown',
+        view: { activate() {} }, getDocument: () => null,
+        getFileContent: async () => ({ content: '草稿', hasChanges: true }),
+    });
+    const events = [];
+    const codeEditor = {
+        detachDocument: () => events.push('detach-code'),
+        show: (path, content) => events.push(['code', path, content]),
+    };
+    const editor = {
+        detachDocument: () => events.push('detach-markdown'),
+        loadFile: (path, content) => events.push(['markdown', path, content]),
+    };
+    for (const activeViewMode of ['markdown', 'code']) {
+        await mode.toggle({ currentFile, activeViewMode, editor, codeEditor });
+    }
+    assert.deepEqual(events, [
+        'detach-code', ['code', currentFile, '草稿'],
+        'detach-markdown', ['markdown', currentFile, '草稿'],
+    ]);
+});
+
 /**
  * 构造只覆盖模式切换协议的轻量编辑器替身。
  * @param {string} filePath - 测试文档路径
