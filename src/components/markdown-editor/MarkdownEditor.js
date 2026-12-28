@@ -21,6 +21,7 @@ import { extractFrontmatter, preprocessMarkdown } from './MarkdownPreprocessor.j
 import { createEditorExtensions } from './editorExtensions.js';
 import { ContentLoader } from './ContentLoader.js';
 import { TrailingParagraphManager } from './TrailingParagraphManager.js';
+import { handleBlockDeletion } from './blockEditing.js';
 import { FocusManager } from './FocusManager.js';
 import { TableBubbleToolbar } from './TableBubbleToolbar.js';
 import { AiStreamManager } from './AiStreamManager.js';
@@ -132,6 +133,7 @@ export class MarkdownEditor {
             parseOptions: { preserveWhitespace: 'full' },
             editorProps: {
                 attributes: { class: 'tiptap-editor', 'data-markdown-editor-host': 'true' },
+                handleKeyDown: (view, event) => handleBlockDeletion(view, event, this.editor),
                 // 外部富文本先清除字体、字号、颜色和行距等展示属性，再交给
                 // ProseMirror 解析其标题、列表、链接、强调等语义结构。
                 transformPastedHTML: html => sanitizePastedHtml(html),
@@ -278,7 +280,7 @@ export class MarkdownEditor {
             getViewElement: () => this.viewElement,
             getCurrentFile: () => this.contentLoader.loadedFilePath,
             onEmptyAreaClick: (isEmpty) => {
-                if (isEmpty) this.trailingParagraphManager.ensure({ preserveSelection: false });
+                if (isEmpty) this.trailingParagraphManager.ensure();
                 const docSize = Math.max(0, this.editor.state?.doc?.content?.size ?? 0);
                 const clamp = (v) => Math.max(0, Math.min(v, docSize));
                 this.focusManager.scheduleEditorFocus({

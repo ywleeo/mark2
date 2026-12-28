@@ -1,8 +1,9 @@
 /**
  * 表格右键菜单
- * 负责表格的行列操作菜单以及 IME 空单元格补全逻辑
+ * 负责表格的行列操作菜单
  */
 
+import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
 
 const TABLE_MENU_GROUPS = [
@@ -79,10 +80,6 @@ export class TableBubbleToolbar {
         };
 
         this._viewElement?.addEventListener('contextmenu', this._contextMenuHandler);
-
-        this._editor.on('selectionUpdate', () => {
-            this._fillEmptyTableCellAtCursor();
-        });
     }
 
     destroy() {
@@ -128,19 +125,15 @@ export class TableBubbleToolbar {
                 btn.type = 'button';
                 btn.className = 'table-context-menu__item' + (item.danger ? ' table-context-menu__item--danger' : '');
                 btn.textContent = t(item.i18nKey);
-                // mousedown 只防 ProseMirror 改选区（preventDefault 阻止 focus 切走）+
-                // 阻止冒泡到 _closeHandler 把菜单关掉。真正执行放到 click，避免菜单在
-                // mousedown 阶段就 remove → 后续 click 穿透到下层（如果下面是图片，会打开图片）
+                // 按下时只保留选区，松开后由统一的点击处理执行操作。
                 btn.addEventListener('mousedown', (e) => {
                     e.preventDefault();
                     e.stopPropagation();
                 });
-                btn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
+                addClickHandler(btn, () => {
                     this._hide();
                     this._executeAction(item.action);
-                });
+                }, { preventDefault: true });
                 menu.appendChild(btn);
             });
         });
@@ -202,7 +195,6 @@ export class TableBubbleToolbar {
             deleteTable:     () => this._editor.chain().focus().deleteTable().run(),
         };
         commands[action]?.();
-        setTimeout(() => this._fillEmptyTableCells(), 10);
     }
 
     /**
@@ -221,61 +213,5 @@ export class TableBubbleToolbar {
             }
         }
         return { rows: 0, cols: 0 };
-    }
-
-    /**
-     * 用零宽空格填充所有空的表格单元格，避免 IME 异常
-     */
-    _fillEmptyTableCells() {
-        if (!this._editor) return;
-        const { state } = this._editor;
-        const { doc, schema } = state;
-        const cellTypes = new Set(['tableCell', 'tableHeader']);
-        const positions = [];
-
-        doc.descendants((node, pos) => {
-            if (cellTypes.has(node.type.name)) {
-                node.forEach((child, offset) => {
-                    if (child.type.name === 'paragraph' && child.content.size === 0) {
-                        positions.push(pos + 1 + offset + 1);
-                    }
-                });
-            }
-        });
-
-        if (positions.length === 0) return;
-
-        let tr = state.tr;
-        for (let i = positions.length - 1; i >= 0; i--) {
-            tr = tr.insert(positions[i], schema.text('\u200B'));
-        }
-        tr.setMeta('addToHistory', false);
-        this._editor.view.dispatch(tr);
-    }
-
-    /**
-     * 光标移入空单元格时，填充零宽空格
-     */
-    _fillEmptyTableCellAtCursor() {
-        if (!this._editor) return;
-        const { state } = this._editor;
-        const { $from } = state.selection;
-        const cellTypes = new Set(['tableCell', 'tableHeader']);
-
-        for (let d = $from.depth; d > 0; d--) {
-            const node = $from.node(d);
-            if (cellTypes.has(node.type.name)) {
-                const cellPos = $from.before(d);
-                node.forEach((child, offset) => {
-                    if (child.type.name === 'paragraph' && child.content.size === 0) {
-                        const insertPos = cellPos + 1 + offset + 1;
-                        const tr = state.tr.insert(insertPos, state.schema.text('\u200B'));
-                        tr.setMeta('addToHistory', false);
-                        this._editor.view.dispatch(tr);
-                    }
-                });
-                break;
-            }
-        }
     }
 }

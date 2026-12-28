@@ -817,3 +817,50 @@
     background-color: var(--file-selected-bg, rgba(59, 130, 246, 0.18));
     box-shadow: none;
 }
+
+/* Classic 文稿导航：一行放置文件入口。空目录保留打开按钮，省去第二个空章节。 */
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) #fileTree {
+    position: relative;
+    padding-top: 12px;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .skin-masthead {
+    position: absolute;
+    top: 15px;
+    right: 10px;
+    z-index: 1;
+    min-height: 0;
+    margin: 0;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .skin-masthead__name,
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .folders-section:not(:has(#foldersContent > *)) :is(.section-title, .section-collapse-indicator, .section-has-items-hint, #foldersContent) {
+    display: none;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) #openFilesHeader {
+    box-sizing: border-box;
+    min-height: 34px;
+    padding: 0 40px 0 16px;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) #fileTree:not(:has(#foldersContent > *)) #openFilesHeader {
+    padding-right: 66px;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .folders-section:not(:has(#foldersContent > *)) {
+    position: absolute;
+    right: 39px;
+    top: 12px;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .folders-section:not(:has(#foldersContent > *)) .section-header {
+    margin: 0;
+    padding: 0;
+    min-height: 34px;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .section-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+:root[data-app-skin='classic'] :is(.is-paper-view, .is-paper-empty) .open-file-item.selected {
+    background: color-mix(in srgb, var(--body-text-color) 7%, transparent);
+}

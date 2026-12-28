@@ -8,6 +8,7 @@ import { createStatusBarController } from '../modules/statusBarController.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { ZOOM_STEP } from './viewController.js';
 import { t } from '../i18n/index.js';
+import { paperTitleLabel } from './readingLayout.js';
 
 /**
  * 初始化状态栏控制器
@@ -178,6 +179,18 @@ export function setupTabManager({
         onRenameConfirm: handleTabRenameConfirm,
         onRenameCancel: handleTabRenameCancel,
         onCreateUntitled: handleCreateUntitled,
+        onTabsRendered(tabs) {
+            const button = document.getElementById('paperTitle');
+            const tab = tabs.length === 1 ? tabs[0] : null;
+            button.hidden = !tab;
+            const name = paperTitleLabel(tab, t('settings.untitled'));
+            button.querySelector('span').textContent = name;
+            button.classList.toggle('is-dirty', Boolean(tab?.dirty));
+            button.classList.toggle('is-syncing', Boolean(tab?.syncing));
+            button.title = [name, tab?.dirty && t('documentLibrary.unsaved'), t('statusBar.toc')]
+                .filter(Boolean).join(' · ');
+            button.setAttribute('aria-label', button.title);
+        },
     });
 
     if (documentManager && typeof tabManager.bindDocumentManager === 'function') {

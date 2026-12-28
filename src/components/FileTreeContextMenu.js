@@ -96,7 +96,7 @@ export class FileTreeContextMenu {
         this._onScroll = () => this.hideMenu();
 
         this.container?.addEventListener('contextmenu', this._onContextMenu);
-        window.addEventListener('click', this._onGlobalClose, true);
+        this._cleanupOutsideClick = addClickHandler(window, this._onGlobalClose, { capture: true });
         window.addEventListener('blur', this._onGlobalClose);
         window.addEventListener('resize', this._onGlobalClose);
         window.addEventListener('keydown', this._onKeydown, true);
@@ -383,7 +383,8 @@ export class FileTreeContextMenu {
 
     dispose() {
         this.container?.removeEventListener('contextmenu', this._onContextMenu);
-        window.removeEventListener('click', this._onGlobalClose, true);
+        this._cleanupOutsideClick?.();
+        this._cleanupOutsideClick = null;
         window.removeEventListener('blur', this._onGlobalClose);
         window.removeEventListener('resize', this._onGlobalClose);
         window.removeEventListener('keydown', this._onKeydown, true);

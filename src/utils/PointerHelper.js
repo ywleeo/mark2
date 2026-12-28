@@ -34,6 +34,7 @@ export function isPrimaryPointerActivation(event) {
  * @param {Object} options - 配置选项
  * @param {Function} options.shouldHandle - 可选，判断是否应该处理事件（比如检查 target）
  * @param {Boolean} options.preventDefault - 可选，是否阻止默认行为（默认 false）
+ * @param {Boolean} options.capture - 在捕获阶段监听菜单外的点击（默认 false）
  */
 export function addClickHandler(element, handler, options = {}) {
     if (!element || typeof handler !== 'function') {
@@ -41,7 +42,7 @@ export function addClickHandler(element, handler, options = {}) {
     }
 
     const state = { handled: false };
-    const { shouldHandle, preventDefault = false } = options;
+    const { shouldHandle, preventDefault = false, capture = false } = options;
 
     // pointerup 事件处理
     const onPointerUp = (event) => {
@@ -90,13 +91,13 @@ export function addClickHandler(element, handler, options = {}) {
         handler(event);
     };
 
-    element.addEventListener('pointerup', onPointerUp);
-    element.addEventListener('click', onClick);
+    element.addEventListener('pointerup', onPointerUp, capture);
+    element.addEventListener('click', onClick, capture);
 
     // 返回清理函数
     return () => {
-        element.removeEventListener('pointerup', onPointerUp);
-        element.removeEventListener('click', onClick);
+        element.removeEventListener('pointerup', onPointerUp, capture);
+        element.removeEventListener('click', onClick, capture);
     };
 }
 

@@ -852,6 +852,11 @@
     line-height: var(--code-line-height, 1.3);
 }
 
+/* 编辑器内始终为复制按钮保留右侧空间（边距 8px + 按钮 28px + 间隙 8px），避免悬停时重新换行。 */
+.view-content .tiptap-editor pre {
+    padding-right: 44px;
+}
+
 .tiptap-editor code {
     padding: 2px 6px;
     border-radius: 3px;
@@ -1552,8 +1557,15 @@
     overflow: hidden;
 }
 
-.csv-table-node.ProseMirror-selectednode {
-    outline: none;
+.tiptap-editor .ProseMirror-selectednode {
+    outline: 2px solid var(--accent-color, #4285d4);
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+.tiptap-editor .tableWrapper.ProseMirror-selectednode,
+.tiptap-editor .csv-table-node.ProseMirror-selectednode {
+    outline-offset: -2px;
 }
 
 .csv-context-menu {

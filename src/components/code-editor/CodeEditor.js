@@ -11,7 +11,7 @@ import {
 } from '../../utils/markdownFormatting.js';
 import { isAutoSaveEnabled } from '../../utils/editorSettings.js';
 import { createLogger } from '../../core/diagnostics/Logger.js';
-import { createExternalModificationConflict } from '../../core/documents/DocumentConflict.js';
+import { createExternalModificationConflict, recheckDiskConflict } from '../../core/documents/DocumentConflict.js';
 import { getEditorViewStateKey } from '../../core/documents/editorViewStateKey.js';
 import { isTranslationEditLocked, observeTranslationEditLock } from '../../features/aiWriting/TranslationEditLock.js';
 import { reconcileSavedSnapshot } from '../../core/documents/SaveSnapshot.js';
@@ -1005,6 +1005,14 @@ export class CodeEditor {
         if (this.currentFile.startsWith('untitled://')) return;
         if (sessionId && !this.isSessionActive(sessionId)) return;
         if (isFileAccessPermissionError(this.getLastSaveError())) return;
+        if (this._currentDocument && this.documentSessions?.hasExternalConflict?.(this.currentFile)) {
+            const model = this._currentDocument;
+            const path = this.currentFile;
+            const current = () => this._currentDocument === model && this.currentFile === path
+                && (!sessionId || this.isSessionActive(sessionId)) && !this.isLoading();
+            await recheckDiskConflict(this.documentSessions, getAppServices().file, path, model, current);
+            if (!current() || !this.isDirty) return;
+        }
         if (this.documentSessions?.hasExternalConflict?.(this.currentFile)) {
             const error = createExternalModificationConflict(this.currentFile);
             Promise.resolve(this.callbacks.onAutoSaveError?.(error)).catch(callbackError => {

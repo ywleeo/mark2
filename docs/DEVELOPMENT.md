@@ -362,6 +362,8 @@ macOS 触控板轻点会同时触发 `pointerup` 和 `click`，容易导致回�
 
 **所有需要处理点击的交互组件，必须使用** `addClickHandler` 工具函数，不要直接使用 `addEventListener('click')`。
 
+按钮、图标和动态菜单项应直接绑定到可操作元素。不要在 `shouldHandle` 中只允许 `click`，也不要要求先收到同一按钮的 `pointerdown`。轻点可能只收到 `pointerup`，键盘激活可能只收到 `click`。两者的去重由 `addClickHandler` 负责。
+
 ### 2. 使用方法
 
 ```javascript

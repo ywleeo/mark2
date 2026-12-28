@@ -110,6 +110,7 @@ export class WorkspaceSearchPanel {
         this.host.closest('.sidebar')?.classList.add('is-workspace-search-active');
         this.host.hidden = false;
         requestAnimationFrame(() => {
+            if (!this.isVisible()) return;
             this.input?.focus();
             this.input?.select();
         });

@@ -48,7 +48,7 @@ export function createWindowLifecycle({
             let lineCount = null;
             let lastModified = '';
 
-            if (currentFile) {
+            if (currentFile && activeViewMode !== 'markdown') {
                 const viewMode = getViewManager?.()?.resolveViewMode?.(currentFile);
 
                 if (viewMode === 'markdown') {
@@ -73,10 +73,6 @@ export function createWindowLifecycle({
                 lastModified,
                 isDirty: hasUnsavedChanges,
             });
-
-            if (!hasUnsavedChanges) {
-                statusBarController?.hideProgress();
-            }
 
             await win.setTitle('Mark2');
         } catch (error) {

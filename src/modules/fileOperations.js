@@ -5,6 +5,7 @@ import { isSpreadsheetFilePath, isCsvFilePath } from '../utils/fileTypeUtils.js'
 import { t } from '../i18n/index.js';
 import { prepareDocumentOpen } from './document-library/documentNavigation.js';
 import { isFileAccessPermissionError } from '../utils/fileAccessErrors.js';
+import { recheckDiskConflict } from '../core/documents/DocumentConflict.js';
 
 let sharedExternalDropOpener = null;
 let lastExternalDropKey = null;
@@ -138,6 +139,15 @@ export function createFileOperations({
      */
     async function prepareExternalConflictOverwrite(filePath, { overwriteExternalConflict = false } = {}) {
         const pathKey = getSessionPathKey(filePath);
+        if (pathKey && documentSessions.hasExternalConflict?.(pathKey)) {
+            const model = documentRegistry.getDocument(filePath);
+            const current = () => model === documentRegistry.getDocument(filePath);
+            const source = documentSessions.getExternalConflict?.(pathKey)?.source;
+            const result = await recheckDiskConflict(documentSessions, fileService, pathKey, model, current);
+            logger?.info?.('save:conflictCheck', { source, result });
+            if (!current() || result === 'stale') return { allowed: false };
+            if (result === 'same') getFileTree()?.clearExternalModification?.(pathKey);
+        }
         const hasConflict = Boolean(pathKey && documentSessions.hasExternalConflict?.(pathKey));
         if (!hasConflict) {
             return { allowed: true, complete: () => {} };
@@ -158,10 +168,10 @@ export function createFileOperations({
         return {
             allowed: true,
             complete: (success) => {
-                if (success) {
-                    documentSessions.clearExternalConflict?.(pathKey);
-                    getFileTree()?.clearExternalModification?.(pathKey);
-                } else {
+                // 确认时已清除旧标记，写入期间收到的新通知不能一并清掉。
+                if (documentSessions.hasExternalConflict?.(pathKey)) return;
+                if (success) getFileTree()?.clearExternalModification?.(pathKey);
+                else {
                     documentSessions.markExternalConflict?.(pathKey, { source: 'save-failed' });
                 }
             },
@@ -443,6 +453,7 @@ export function createFileOperations({
                 throw error;
             }
             if (result && stillCurrent()) {
+                getStatusBarController?.()?.clearSaveError?.(currentFile);
                 const stillDirty = editor.hasUnsavedChanges?.() || false;
                 saveCurrentEditorContentToCache();
                 await documentRegistry.refreshModifiedTime?.(currentFile);
@@ -458,7 +469,7 @@ export function createFileOperations({
                 if (error) {
                     const message = getReadableErrorMessage(error);
                     logger?.error?.('saveCurrentFile:failed', { path: currentFile, activeViewMode, error: message });
-                    getStatusBarController?.()?.showProgress?.(`${t('tabClose.saveFailed.title')}: ${message}`, { state: 'error' });
+                    getStatusBarController?.()?.showProgress?.(`${t('tabClose.saveFailed.title')}: ${message}`, { state: 'error', path: currentFile });
                 }
             }
             conflictResolution.complete(Boolean(result));
@@ -513,6 +524,7 @@ export function createFileOperations({
                         codeEditor.setPositionOnly(position.lineNumber, position.column);
                     }
                 }
+                getStatusBarController?.()?.clearSaveError?.(currentFile);
                 const stillDirty = codeEditor.markSaved(content, saveToken);
                 if (stillDirty) {
                     codeEditor.scheduleAutoSave?.();

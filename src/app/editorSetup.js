@@ -45,6 +45,7 @@ export function createEditorCallbacks({
             if (!targetPath) {
                 return;
             }
+            appState.getStatusBarController?.()?.clearSaveError?.(targetPath);
             const editor = editorRegistry.getMarkdownEditor();
             const codeEditor = editorRegistry.getCodeEditor();
             const activeViewMode = appState.getActiveViewMode();
@@ -68,10 +69,13 @@ export function createEditorCallbacks({
             if (isExternalModificationConflict(error)) {
                 appState.getStatusBarController?.()?.showProgress?.(
                     t('fileConflict.autoSaveBlocked'),
-                    { state: 'error' }
+                    { state: 'error', path: appState.getCurrentFile() }
                 );
                 return;
             }
+            appState.getStatusBarController?.()?.showProgress?.(
+                t('statusBar.saveError'), { state: 'error', path: appState.getCurrentFile() }
+            );
             console.error('自动保存失败:', error);
         },
     };

@@ -34,7 +34,7 @@ export class ToolbarAiMenu {
             </svg>
         `;
         this.cleanups.push(addClickHandler(trigger, () => this.toggle(), {
-            shouldHandle: event => event.type === 'click', preventDefault: true,
+            preventDefault: true,
         }));
 
         const panel = document.createElement('div');
@@ -76,14 +76,15 @@ export class ToolbarAiMenu {
     }
 
     /** 根据当前状态切换菜单或显示未配置提示。 */
-    toggle() {
+    toggle(anchor = this.trigger) {
+        this.anchor = anchor;
         if (this.isOpen) {
             this.close();
             return;
         }
         const state = this.getState() || {};
         if (!state.hasApiKey) {
-            this.onMissingConfig(this.trigger);
+            this.onMissingConfig(anchor);
             return;
         }
         this.open(state);
@@ -137,7 +138,7 @@ export class ToolbarAiMenu {
                 }
                 this.dispatchAction(item.action);
             }, {
-                shouldHandle: event => event.type === 'click' && this.isOpen && !button.disabled,
+                shouldHandle: () => this.isOpen && !button.disabled,
                 preventDefault: true,
             }));
             this.panel.appendChild(button);
@@ -161,7 +162,7 @@ export class ToolbarAiMenu {
             this.renderItems(resolveAiWritingToolbarActions(this.snapshot));
             this.panel.querySelector('[data-ai-action="translate"]')?.focus();
             this.position();
-        }, { shouldHandle: event => event.type === 'click', preventDefault: true }));
+        }, { preventDefault: true }));
 
         for (const { code, label } of getTranslationLanguageChoices(getLocale())) {
             const button = document.createElement('button');
@@ -172,7 +173,7 @@ export class ToolbarAiMenu {
             button.setAttribute('role', 'menuitem');
             button.textContent = label;
             this.itemCleanups.push(addClickHandler(button, () => this.dispatchAction('translate', code), {
-                shouldHandle: event => event.type === 'click' && this.isOpen,
+                shouldHandle: () => this.isOpen,
                 preventDefault: true,
             }));
             this.panel.appendChild(button);
@@ -190,7 +191,7 @@ export class ToolbarAiMenu {
         const payload = {
             action,
             range: this.snapshot?.selectionRange ? { ...this.snapshot.selectionRange } : null,
-            anchor: this.trigger,
+            anchor: this.anchor || this.trigger,
             ...(targetLanguage ? { targetLanguage } : {}),
         };
         this.close();
@@ -199,7 +200,7 @@ export class ToolbarAiMenu {
 
     /** 将菜单右对齐到 AI 按钮，并限制在窗口边界内。 */
     position() {
-        const rect = this.trigger.getBoundingClientRect();
+        const rect = (this.anchor || this.trigger).getBoundingClientRect();
         const panelWidth = Math.max(this.panel.offsetWidth, 220);
         const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8));
         this.panel.style.left = `${Math.round(left)}px`;

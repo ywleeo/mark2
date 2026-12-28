@@ -63,6 +63,7 @@ function loadRecentItems() {
 function saveRecentItems(items) {
     // 只保留前 MAX_RECENT_ITEMS 个
     store.set('items', items.slice(0, MAX_RECENT_ITEMS));
+    globalThis.document?.dispatchEvent?.(new Event('recent-files-changed'));
 }
 
 /**
@@ -166,6 +167,7 @@ export function createRecentFilesService() {
      */
     function clearAll() {
         store.remove('items');
+        globalThis.document?.dispatchEvent?.(new Event('recent-files-changed'));
     }
 
     /**

@@ -105,6 +105,12 @@ export class MarkdownToolbarManager {
             // 导致旧 listener 永远解绑不掉。
             const boundInstance = manager.editorInstance;
             return {
+                // 切换文稿时，活动路径会先于复用的 TipTap 正文改变。
+                get documentReady() {
+                    const editor = manager._getEditorRegistry?.()?.getMarkdownEditor?.();
+                    const path = manager._getCurrentFilePath?.();
+                    return !editor || (!editor.isLoading?.() && (!path || editor.currentFile === path));
+                },
                 get state() {
                     return manager.editorInstance?.state;
                 },
@@ -456,7 +462,7 @@ export class MarkdownToolbarManager {
      */
     loadVisibility() {
         const saved = store.get('visible');
-        this.isVisible = saved == null ? true : Boolean(saved);
+        this.isVisible = saved === true;
     }
 
     /**

@@ -1,0 +1,544 @@
+import { COMMAND_IDS as CMD } from '../core/commands/commandIds.js';
+import { t } from '../i18n/index.js';
+import { addClickHandler } from '../utils/PointerHelper.js';
+import { isMac } from '../utils/platform.js';
+import { countReadingWords } from '../modules/readingStatus.js';
+import { BUTTON_CONFIG, SELECT_CONFIGS } from './markdown-toolbar/toolbarConfig.js';
+import { deleteRule } from './markdown-editor/blockEditing.js';
+import { captureActionTarget, levels, styles, insertions, currentStyle, changeStyle, insertBlock, slashQuery, matchesAction } from './markdown-editor/documentEditing.js';
+
+const marks = ['bold', 'italic', 'strikethrough', 'code', 'link', 'clearFormatting'];
+const heading = level => t('settings.kb.mdHeading' + level);
+const label = id => id === 'mathBlock' ? t('document.mathBlock') : t('toolbar.' + id);
+const shortcut = isMac ? '⇧⌘P' : 'Ctrl+Shift+P';
+
+function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+}
+
+export function setupDocumentActions({
+    classicNavigation, getManager, getContext, toggleSidebar, showDocumentTask, execute, getModified, isUntitled, onError,
+}) {
+    const trigger = document.getElementById('documentActions');
+    const search = document.getElementById('documentSearch');
+    const title = document.getElementById('paperTitle');
+    const sidebar = document.getElementById('sidebarToggle');
+    const panel = element('div', 'document-actions');
+    panel.hidden = true;
+    document.body.append(panel);
+    for (const [button, key] of [[trigger, 'document.actions'], [search, 'document.search'], [sidebar, 'menu.toggleSidebar']]) {
+        button.title = t(key);
+        button.setAttribute('aria-label', button.title);
+    }
+    search.title += '  ' + shortcut;
+
+    const handlers = new WeakMap();
+    const itemCleanups = [];
+    function clearItems() {
+        for (const dispose of itemCleanups) dispose();
+        itemCleanups.length = 0;
+    }
+    let back, restore, mode, frame, menuRelease;
+    function close(returnFocus = false) {
+        if (menuRelease != null) cancelAnimationFrame(menuRelease);
+        menuRelease = null;
+        panel.hidden = true;
+        clearItems();
+        panel.replaceChildren();
+        trigger.setAttribute('aria-expanded', 'false');
+        search.setAttribute('aria-expanded', 'false');
+        if (returnFocus) restore?.();
+        back = restore = mode = null;
+    }
+
+    function open(kind, x, y, keyboard = false, object = null, query = '') {
+        const manager = getManager();
+        if (!manager?.isInitialized || trigger.hidden) return;
+        if (!manager.editorInstance || manager.editorInstance.isDestroyed) return;
+        const { valid, restoreCursor, documentPath, editor, rich, doc, selection, editable } = captureActionTarget(getContext, getManager);
+        if (!rich && kind !== 'more') return;
+        const active = rich && currentStyle(editor);
+        const selected = rich && !selection.empty;
+        const checkTarget = kind === 'heading' || (kind === 'text' && !selected) ? restoreCursor : valid;
+        const run = (id, payload) => manager.executeMarkdownAction(id, payload);
+        const command = id => () => execute(id);
+        const focus = () => {
+            if (valid() && rich) editor.view.focus();
+            else if (!rich) trigger.focus();
+        };
+
+        function item(name, action, { parent = panel, more = false, hint, icon } = {}) {
+            const button = element('button', more ? 'has-more' : '');
+            button.type = 'button';
+            if (icon && BUTTON_CONFIG[icon]) {
+                const glyph = element('span', 'document-glyph');
+                glyph.innerHTML = BUTTON_CONFIG[icon].icon;
+                button.append(glyph);
+            } else if (icon === 'paragraph' || /^heading[4-6]$/.test(icon)) {
+                const glyph = element('span', 'document-glyph', icon === 'paragraph' ? '¶' : 'H' + icon.slice(-1));
+                glyph.setAttribute('aria-hidden', 'true');
+                button.append(glyph);
+            }
+            button.append(element('span', '', name));
+            if (hint) button.append(element('kbd', '', hint));
+            const activate = () => {
+                if (!checkTarget()) return close();
+                if (!more) close(panel.contains(document.activeElement));
+                try { Promise.resolve(action()).catch(onError); } catch (error) { onError(error); }
+            };
+            handlers.set(button, activate);
+            itemCleanups.push(addClickHandler(button, event => {
+                if (menuRelease != null) return;
+                // 轻点在 pointerup 时已经命中。保留原按钮到本次抬起结束，
+                // 防止后续 mouseup/click 命中菜单下方的编辑区或下一层菜单。
+                if (event.type === 'pointerup' && ['text', 'heading', 'blank', 'object', 'slash'].includes(kind)) {
+                    menuRelease = requestAnimationFrame(() => {
+                        menuRelease = null;
+                        activate();
+                    });
+                } else activate();
+            }, { preventDefault: true }));
+            parent.append(button);
+            return button;
+        }
+        const divider = () => panel.append(element('hr'));
+        const group = (name, render) => item(name, () => page(render, name), { more: true });
+        const action = id => item(BUTTON_CONFIG[id].title, () => run(id), { icon: id });
+        const choices = id => SELECT_CONFIGS[id].items.forEach(({ value, label }) =>
+            item(label, () => id === 'heading' ? run(id, { level: value }) : run(value)));
+        const format = () => marks.forEach(action);
+        const writing = () => item(t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger));
+        const chat = () => item(t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath));
+        const canWrite = editable && manager.getAiWritingState().hasApiKey;
+
+        async function insert(id, where) {
+            let payload;
+            if (id === 'image') {
+                payload = await manager.toolbar.tipTap.chooseImage();
+                if (!payload) return;
+            } else if (id === 'mathBlock') {
+                const { showMathBlockDialog } = await import('./markdown-toolbar/InsertDialogs.js');
+                const result = await showMathBlockDialog();
+                if (!result?.latex) return;
+                payload = { type: id, attrs: { latex: result.latex } };
+            }
+            if (valid()) insertBlock(editor, id, where, payload);
+        }
+        function insertMenu(where) {
+            const grid = element('section', 'document-grid');
+            panel.append(grid);
+            for (const id of insertions) {
+                if (!matchesAction(query, label(id), id, aliases(id))) continue;
+                const btn = item(label(id), () => insert(id, where), { parent: grid, icon: id });
+                if (id === 'mathBlock') btn.prepend(element('span', 'document-glyph', '∑'));
+            }
+            if (!grid.childElementCount) return close();
+            if (where === 'slash') grid.firstChild.classList.add('hot');
+            else if (where === 'here') {
+                divider();
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
+                item(t('document.search'), () => open('search'), { hint: shortcut });
+            }
+        }
+        function styleMenu() {
+            if (!rich) { choices('heading'); choices('list'); action('quote'); action('codeBlock'); return; }
+            const grid = element('section', 'document-grid levels');
+            panel.append(element('div', '', t('document.headingLevel')), grid);
+            for (const level of levels) {
+                const id = 'heading' + level;
+                const button = item(heading(level), () => changeStyle(editor, id), { parent: grid });
+                const glyph = element('span', 'document-glyph', 'H' + level);
+                glyph.setAttribute('aria-hidden', 'true');
+                button.prepend(glyph);
+                button.setAttribute('aria-pressed', String(id === active));
+            }
+            divider();
+            for (const id of styles) {
+                if (id === active) continue;
+                item(t('document.changeTo', { style: label(id) }), () => changeStyle(editor, id), { icon: id });
+            }
+            if (kind === 'heading') {
+                divider();
+                group(t('document.insertBelow'), () => insertMenu('below'));
+            }
+        }
+        function info() {
+            panel.append(element('div', '', documentPath));
+            if (isUntitled(documentPath)) return;
+            const modified = element('div');
+            panel.append(modified);
+            getModified(documentPath).then(time => {
+                if (time) modified.textContent = t('document.modified', { time });
+            }).catch(onError);
+            item(t('contextMenu.revealInFileManager'), () => execute(CMD.WORKSPACE_REVEAL_IN_FINDER, { path: documentPath }));
+        }
+        function moreMenu() {
+            const classic = classicNavigation?.active;
+            const docs = classic ? classicNavigation.docs : [];
+            const current = docs.find(tab => tab.path === documentPath);
+            if (classic) {
+                if (current) panel.append(element('div', 'classic-menu-name', current.label));
+                item(t('classic.switch'), classicNavigation.pick, { hint: isMac ? '⌘P' : 'Ctrl+P' });
+                item(t('classic.list'), classicNavigation.revealFiles);
+                if (rich) item(t('classic.outline'), classicNavigation.revealOutline);
+                item(t('classic.browse'), classicNavigation.showFolders);
+                divider();
+                item(t('classic.new'), command(CMD.DOCUMENT_NEW_UNTITLED));
+                if (current && docs.length > 1) {
+                    const target = { id: current.id, path: current.path };
+                    item(t('classic.others'), () => execute(CMD.DOCUMENT_CLOSE_TABS, { target, scope: 'others' }));
+                }
+                item(t('classic.close'), command(CMD.DOCUMENT_CLOSE_TAB));
+                divider();
+                if (rich) item(t('document.search'), () => open('search'), { hint: shortcut });
+                group(t('document.actions'), editorMenu);
+                return;
+            }
+            editorMenu();
+        }
+        function editorMenu() {
+            const classic = classicNavigation?.active;
+            if (rich) {
+                const count = countReadingWords(doc.textBetween(selected ? selection.from : 0, selected ? selection.to : doc.content.size, ' '));
+                panel.append(element('div', '', t(selected ? 'statusBar.selected' : 'statusBar.wordTotal', { count })));
+                if (!classic) item(t('statusBar.toc'), command(CMD.FEATURE_TOC_TOGGLE));
+                item(t('menu.toggleSidebar'), toggleSidebar);
+            }
+            action('toggleViewMode');
+            if (rich) item(t('menu.toggleTheme'), command(CMD.THEME_TOGGLE));
+            divider();
+            item(t('menu.undo'), command(CMD.EDITOR_UNDO));
+            item(t('menu.redo'), command(CMD.EDITOR_REDO));
+            group(t('menu.edit'), () => {
+                choices('copy');
+                if (!rich || editable) { divider(); format(); }
+            });
+            if (!rich || editable) {
+                group(t('document.styles'), styleMenu);
+                group(t('document.insert'), () => {
+                    choices('insert');
+                    if (rich) {
+                        item(label('mathBlock'), () => run('mathBlock'));
+                        action('codeBlock');
+                    }
+                });
+            }
+            divider();
+            group(t('document.share'), () => { action('cardExport'); action('shareLink'); });
+            if (canWrite && !manager.isVisible) group('AI', () => { writing(); chat(); });
+            else chat();
+            group(t('document.info'), info);
+            if (!classic && title.getClientRects().length) {
+                divider();
+                item(t('tab.newTab'), command(CMD.DOCUMENT_NEW_UNTITLED));
+                item(t('settings.kb.closeTab'), command(CMD.DOCUMENT_CLOSE_TAB));
+            }
+        }
+        function textMenu() {
+            if (selected) {
+                const row = element('section', 'document-marks');
+                panel.append(row);
+                for (const id of marks) {
+                    const button = item('', () => run(id), { parent: row, icon: id });
+                    button.title = label(id);
+                    button.setAttribute('aria-label', button.title);
+                }
+                divider();
+                item(t('menu.copy'), command(CMD.EDITOR_COPY));
+                item(t('menu.cut'), command(CMD.EDITOR_CUT));
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
+            } else {
+                group(t('document.styles'), styleMenu);
+                if (selection.$from.parent.type.name === 'paragraph') {
+                    group(t('document.insertHere'), () => insertMenu('cursor'));
+                } else {
+                    group(t('document.insertBelow'), () => insertMenu('below'));
+                }
+                divider();
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
+                group(t('document.format'), format);
+            }
+            if (canWrite) writing();
+            divider();
+            item(t('document.search'), () => open('search'), { hint: shortcut });
+        }
+        function objectMenu() {
+            const { node, pos } = object;
+            const id = node.type.name;
+            const type = label(id);
+            if (id === 'mathBlock' || id === 'image') {
+                item(t('document.editObject', { type }), async () => {
+                    const dialogs = await import('./markdown-toolbar/InsertDialogs.js');
+                    if (id === 'mathBlock') {
+                        const result = await dialogs.showMathBlockDialog(node.attrs);
+                        if (result?.latex && valid()) editor.commands.updateAttributes(id, { latex: result.latex });
+                    } else {
+                        const image = await manager.toolbar.tipTap.chooseImage({
+                            url: node.attrs.dataOriginalSrc || node.attrs.src, alt: node.attrs.alt || '',
+                        });
+                        if (image && valid()) editor.commands.updateAttributes(id, image.attrs);
+                    }
+                });
+            }
+            if (id === 'codeBlock' || id === 'mathBlock') {
+                item(t('document.copyObject', { type }), () => navigator.clipboard.writeText(node.attrs.latex ?? node.textContent));
+            }
+            item(t('document.deleteObject', { type }), () => {
+                const chain = editor.chain().focus();
+                if (id === 'horizontalRule') chain.command(({ tr }) => deleteRule(tr, pos));
+                else chain.deleteRange({ from: pos, to: pos + node.nodeSize });
+                chain.run();
+            }).className = 'danger';
+        }
+        function aliases(id) {
+            if (id === 'horizontalRule') return t('document.ruleAliases') + ' hr ---';
+            if (id === 'mathBlock') return 'latex math $$';
+            return id.startsWith('heading') ? 'h' + id.slice(-1) + ' 标题' + id.slice(-1) : '';
+        }
+        function palette() {
+            const input = element('input');
+            input.type = 'text';
+            input.placeholder = t('document.searchHint');
+            input.setAttribute('aria-label', t('document.search'));
+            input.autocomplete = 'off';
+            const results = element('section', 'document-results');
+            panel.append(input, results);
+            function filter() {
+                clearItems();
+                results.replaceChildren();
+                function result(id, name, handler) {
+                    if (matchesAction(input.value, name, id, aliases(id))) item(name, handler, { parent: results, icon: id });
+                }
+                if (editable) {
+                    for (const id of ['table', 'horizontalRule', 'image', 'mathBlock', 'video', ...marks, 'emoji']) {
+                        result(id, label(id), () => run(id));
+                    }
+                    for (const level of levels) result('heading' + level, heading(level), () => changeStyle(editor, 'heading' + level));
+                    for (const id of styles) result(id, label(id), () => changeStyle(editor, id));
+                }
+                for (const [key, id] of [
+                    ['statusBar.toc', CMD.FEATURE_TOC_TOGGLE], ['settings.kb.find', CMD.EDITOR_FIND],
+                    ['menu.undo', CMD.EDITOR_UNDO], ['menu.redo', CMD.EDITOR_REDO],
+                    ['menu.toggleSidebar', CMD.VIEW_TOGGLE_SIDEBAR], ['menu.toggleTheme', CMD.THEME_TOGGLE],
+                    ['menu.toggleToolbar', CMD.TOOLBAR_TOGGLE_MARKDOWN], ['menu.toggleStatusBar', CMD.VIEW_TOGGLE_STATUS_BAR],
+                    ['toolbar.toggleViewMode', CMD.VIEW_TOGGLE_SOURCE_MODE], ['menu.settings', CMD.APP_SETTINGS],
+                    ['menu.save', CMD.DOCUMENT_SAVE], ['menu.exportPdf', CMD.EXPORT_PDF],
+                ]) result(id, t(key), command(id));
+                for (const id of ['cardExport', 'shareLink', 'copyMarkdown']) result(id, label(id), () => run(id));
+                if (results.firstChild) results.firstChild.classList.add('hot');
+                else results.append(element('div', '', t('search.noMatches')));
+                results.scrollTop = 0;
+            }
+            input.addEventListener('input', filter);
+            filter();
+        }
+
+        const main = {
+            more: moreMenu, heading: styleMenu, text: textMenu, object: objectMenu,
+            blank: () => insertMenu('here'), slash: () => insertMenu('slash'), search: palette,
+        }[kind];
+        function page(render, name) {
+            close();
+            mode = kind;
+            restore = focus;
+            panel.classList.toggle('is-search', kind === 'search');
+            panel.hidden = false;
+            if (kind === 'more') trigger.setAttribute('aria-expanded', 'true');
+            if (kind === 'search') search.setAttribute('aria-expanded', 'true');
+            if (name) {
+                back = classicNavigation?.active && kind === 'more' && render !== editorMenu
+                    ? () => page(editorMenu, t('document.actions'))
+                    : () => page(main);
+                item('‹  ' + name, back, { more: true }).className = 'back';
+                divider();
+            }
+            render();
+            if (panel.hidden) return;
+            const left = kind === 'search' ? (innerWidth - panel.offsetWidth) / 2 : kind === 'more' ? x - panel.offsetWidth : x;
+            const top = kind === 'search' ? innerHeight * 0.12 : y;
+            panel.style.left = Math.max(6, Math.min(left, innerWidth - panel.offsetWidth - 6)) + 'px';
+            panel.style.top = Math.max(6, Math.min(top, innerHeight - panel.offsetHeight - 6)) + 'px';
+            panel.scrollTop = 0;
+            if (kind === 'search') panel.querySelector('input').focus({ preventScroll: true });
+            else if (keyboard) panel.querySelector('button')?.focus({ preventScroll: true });
+        }
+        page(main);
+    }
+
+    function targetEditor(event) {
+        const manager = getManager();
+        if (event.defaultPrevented || manager?.editorType !== 'tiptap' || trigger.hidden) return;
+        const editor = manager.editorInstance;
+        if (!editor || editor.isDestroyed || !editor.isEditable || editor.view.composing
+            || event.target.closest('input, textarea, table, a, button')) return;
+        const { dom } = editor.view;
+        if (dom.contains(event.target)) return editor;
+        if (event.type === 'contextmenu' && event.target.contains(dom)
+            && dom.closest('.view-pane.markdown-pane')?.contains(event.target)) return editor;
+    }
+
+    // 在右侧页边距按同一水平线命中标题，避免 posAtCoords 落到下一段或返回空值。
+    function headingAt(view, target, x, y) {
+        const { dom } = view;
+        if (target.contains(dom)) {
+            const bounds = dom.getBoundingClientRect();
+            const middle = (bounds.left + bounds.right) / 2;
+            if (x < middle) return;
+            target = dom.ownerDocument.elementFromPoint(middle, y);
+        }
+        const heading = target?.closest('h1,h2,h3,h4,h5,h6');
+        if (!heading || !dom.contains(heading) || heading.closest('table, [contenteditable=false]')) return;
+        const start = view.posAtDOM(heading, 0);
+        const $start = view.state.doc.resolve(start);
+        if ($start.parent.type.name !== 'heading') return;
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        return { start, end: $start.end(), right: range.getBoundingClientRect().right };
+    }
+
+    function contextMenu(event) {
+        const editor = targetEditor(event);
+        if (!editor || event.shiftKey) return;
+        const { view, state } = editor;
+        const { clientX: x, clientY: y } = event;
+        const heading = headingAt(view, event.target, x, y);
+        if (!heading && !view.dom.contains(event.target)) return;
+        let hit = view.posAtCoords({ left: x, top: y });
+        const afterTitle = heading && x > heading.right;
+        if (heading && (!hit || afterTitle || hit.pos < heading.start || hit.pos > heading.end)) {
+            hit = { pos: heading.end };
+        }
+        if (!hit) return;
+        const { from, to } = state.selection;
+        if (!afterTitle && from !== to && hit.pos >= from && hit.pos <= to && !state.selection.node) {
+            event.preventDefault();
+            open('text', x, y);
+            return;
+        }
+        const target = event.target.closest('img, .math-block, hr, pre');
+        if (target) {
+            const pos = view.posAtDOM(target.parentNode, Array.prototype.indexOf.call(target.parentNode.childNodes, target));
+            const node = state.doc.nodeAt(pos);
+            if (!node || !['codeBlock', 'horizontalRule', 'image', 'mathBlock'].includes(node.type.name)) return;
+            event.preventDefault();
+            editor.commands.setNodeSelection(pos);
+            open('object', x, y, false, { pos, node });
+            return;
+        }
+        if (event.target.closest('[contenteditable=false]')) return;
+        const $pos = state.doc.resolve(hit.pos);
+        if (!$pos.parent.isTextblock) return;
+        event.preventDefault();
+        editor.commands.setTextSelection(hit.pos);
+        if ($pos.parent.type.name === 'heading') {
+            const rect = view.nodeDOM($pos.before()).getBoundingClientRect();
+            const end = heading?.right ?? rect.right;
+            if (end + 300 < innerWidth) open('heading', Math.max(x, end + 16), rect.top - 28);
+            else open('heading', x, rect.bottom + 6);
+        } else {
+            open($pos.parent.content.size ? 'text' : 'blank', x, y);
+        }
+    }
+    function input(event) {
+        const editor = targetEditor(event);
+        if (!editor || event.isComposing || (mode !== 'slash' && event.data !== '/')) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            if (editor !== getManager()?.editorInstance || editor.isDestroyed || !editor.isFocused) return;
+            const query = slashQuery(editor.state.selection);
+            if (query == null) { if (mode === 'slash') close(); return; }
+            const rect = editor.view.coordsAtPos(editor.state.selection.from);
+            open('slash', rect.left, rect.bottom + 6, false, null, query);
+        });
+    }
+    function keydown(event) {
+        if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+        const { key } = event;
+        if (panel.hidden) {
+            if (event.shiftKey && (isMac ? event.metaKey : event.ctrlKey) && key.toLowerCase() === 'p'
+                && !event.altKey && !search.hidden && (targetEditor(event) || event.target === document.body || event.target.closest('#titlebar'))) {
+                event.preventDefault();
+                open('search');
+            } else if (event.shiftKey && key === 'F10') {
+                const editor = targetEditor(event);
+                if (!editor) return;
+                event.preventDefault();
+                const rect = editor.view.coordsAtPos(editor.state.selection.from);
+                const { selection } = editor.state;
+                const kind = !selection.empty ? 'text' : editor.isActive('heading') ? 'heading' : selection.$from.parent.content.size ? 'text' : 'blank';
+                open(kind, rect.left, rect.bottom, true);
+            }
+            return;
+        }
+        const buttons = [...panel.querySelectorAll('button')];
+        const hot = panel.querySelector('.hot');
+        if (key === 'Escape' || (key === 'ArrowLeft' && back)) {
+            if (key === 'ArrowLeft') back();
+            else close(true);
+        } else if (buttons.length && ['ArrowDown', 'ArrowUp'].includes(key)) {
+            const index = buttons.indexOf(hot || document.activeElement);
+            const offset = key === 'ArrowDown' ? 1 : -1;
+            const next = buttons[(index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : index + offset + buttons.length) % buttons.length];
+            if (mode === 'search' || mode === 'slash') {
+                hot?.classList.remove('hot');
+                next.classList.add('hot');
+                next.scrollIntoView({ block: 'nearest' });
+            } else next.focus();
+        } else if (key === 'Enter' && hot && !event.target.closest('button')) {
+            handlers.get(hot)?.();
+        } else {
+            if (mode === 'search' && key !== 'Tab') return;
+            if (mode === 'slash' && !event.ctrlKey && !event.metaKey &&
+                (key.length === 1 || key === 'Backspace' || key === 'Delete')) return;
+            if ((key === 'Enter' || key === ' ') && panel.contains(event.target)) return;
+            close();
+            return;
+        }
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const preserve = event => { if (!event.target.closest('input')) event.preventDefault(); };
+    const outside = event => {
+        if (!panel.hidden && !panel.contains(event.target) && !trigger.contains(event.target) && !search.contains(event.target)) close();
+    };
+    const options = { preventDefault: true };
+    const cleanup = [
+        addClickHandler(sidebar, toggleSidebar, options),
+        addClickHandler(title, () => execute(CMD.FEATURE_TOC_TOGGLE), options),
+        addClickHandler(search, () => mode === 'search' ? close(true) : open('search'), options),
+        addClickHandler(trigger, event => {
+            if (mode === 'more') return close();
+            const { right, bottom } = trigger.getBoundingClientRect();
+            open('more', right, bottom + 4, event.type === 'click' && event.detail === 0);
+        }, options),
+    ];
+    const welcome = document.getElementById('paperWelcome');
+    for (const [key, id] of [['menu.newFile', CMD.DOCUMENT_NEW_UNTITLED], ['menu.openFile', CMD.APP_OPEN_FILE]]) {
+        const button = element('button', '', t(key));
+        button.type = 'button';
+        welcome.append(button);
+        cleanup.push(addClickHandler(button, () => Promise.resolve(execute(id)).catch(onError), options));
+    }
+    const listeners = [
+        [panel, 'pointerdown', event => {
+            if (event.button === 0 && event.target.closest('button')) event.preventDefault();
+        }],
+        [trigger, 'mousedown', preserve], [panel, 'mousedown', preserve], [search, 'mousedown', preserve], [title, 'mousedown', preserve],
+        [document, 'pointerdown', outside, true], [document, 'keydown', keydown, true],
+        [document, 'contextmenu', contextMenu], [document, 'input', input],
+        [document, 'scroll', event => { if (!panel.hidden && !panel.contains(event.target)) close(); }, true],
+        [window, 'resize', () => close()], [window, 'blur', () => close()],
+    ];
+    listeners.forEach(([target, ...args]) => target.addEventListener(...args));
+    return () => {
+        close();
+        cancelAnimationFrame(frame);
+        listeners.forEach(([target, ...args]) => target.removeEventListener(...args));
+        cleanup.forEach(dispose => dispose());
+        welcome.replaceChildren();
+        panel.remove();
+    };
+}

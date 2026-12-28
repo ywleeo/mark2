@@ -1,4 +1,5 @@
 /** 状态栏控制器：按当前界面语言展示路径、统计和处理状态。 */
+import { bindReadingStatus } from './readingStatus.js';
 import { t, getLocale } from '../i18n/index.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 
@@ -35,6 +36,59 @@ export function createStatusBarController({
     let progressHideTimer = null;
     let zoomControlsCleanup = null;
 
+    const reading = statusBarElement.querySelector?.('#readingStatus');
+    const task = statusBarElement.querySelector?.('#statusBarTask');
+    const dismiss = statusBarElement.querySelector?.('#dismissProgress');
+    let readingContext;
+    let cancelTask;
+    let errorPath;
+    const stopTaskListener = addClickHandler(task, () => cancelTask?.(), { preventDefault: true });
+    const stopDismissListener = addClickHandler(dismiss, () => hideProgress(), { preventDefault: true });
+    if (dismiss) dismiss.setAttribute('aria-label', t('common.close'));
+
+    function setReadingContext(path, editor) {
+        if (!reading || (readingContext?.path === path && readingContext?.editor === editor)) return;
+        readingContext?.cleanup?.();
+        const active = Boolean(editor && !editor.isDestroyed && editor.view?.dom);
+        statusBarElement.classList.toggle('is-reading', active);
+        readingContext = { path, editor };
+        syncReadingStatus();
+    }
+
+    function syncReadingStatus() {
+        if (!readingContext) return;
+        const { editor, cleanup } = readingContext;
+        const visible = !isStatusBarHidden && statusBarElement.classList.contains('reading-pinned')
+            && statusBarElement.classList.contains('is-reading') && !editor.isDestroyed;
+        if (visible && !cleanup) {
+            readingContext.cleanup = bindReadingStatus(reading, editor, { pinned: true });
+        } else if (!visible && cleanup) {
+            cleanup();
+            readingContext.cleanup = null;
+        }
+    }
+
+    function syncFeedback() {
+        const feedback = Boolean(cancelTask) || statusBarProgressElement.classList.contains('is-active');
+        statusBarElement.classList.toggle('has-feedback', feedback);
+        if (isStatusBarHidden && !feedback) statusBarElement.setAttribute('aria-hidden', 'true');
+        else statusBarElement.removeAttribute('aria-hidden');
+    }
+
+    // 任务独立于保存错误，后台任务结束不应清空错误提示。
+    function setTask(message, cancel) {
+        cancelTask = cancel;
+        if (task) {
+            task.textContent = cancel ? message + ' · ' + t('aiFileTask.stop') : '';
+            task.hidden = !cancel;
+        }
+        syncFeedback();
+    }
+
+    function clearSaveError(path) {
+        if (path && errorPath === path) hideProgress();
+    }
+
     function setStatusBarVisibility(hidden) {
         const body = document.body;
         if (!body) {
@@ -45,21 +99,21 @@ export function createStatusBarController({
 
         if (nextHidden) {
             body.classList.add('is-status-bar-hidden');
-            statusBarElement.setAttribute('aria-hidden', 'true');
         } else {
             body.classList.remove('is-status-bar-hidden');
-            statusBarElement.removeAttribute('aria-hidden');
         }
 
         const visibilityChanged = nextHidden !== isStatusBarHidden;
         isStatusBarHidden = nextHidden;
+        syncReadingStatus();
+        syncFeedback();
 
         if (visibilityChanged && typeof onVisibilityChange === 'function') {
             onVisibilityChange({ hidden: nextHidden });
         }
     }
 
-    function showProgress(message = t('statusBar.processing'), { state } = {}) {
+    function showProgress(message = t('statusBar.processing'), { state, path } = {}) {
         if (!statusBarProgressElement) {
             return;
         }
@@ -76,12 +130,17 @@ export function createStatusBarController({
             statusBarProgressElement.classList.add('is-error');
         }
         statusBarProgressElement.removeAttribute('aria-hidden');
+        errorPath = state === 'error' ? path : null;
+        if (dismiss) dismiss.hidden = !['warning', 'error'].includes(state);
+        statusBarProgressElement.title = message;
+        syncFeedback();
 
         if (statusBarProgressTextElement) {
             statusBarProgressTextElement.textContent = message;
         } else {
             statusBarProgressElement.textContent = message;
         }
+        if (state === 'success') hideProgress({ delay: 2200 });
     }
 
     function hideProgress({ delay = 0 } = {}) {
@@ -92,6 +151,8 @@ export function createStatusBarController({
         const clearState = () => {
             statusBarProgressElement.classList.remove('is-active', 'is-success', 'is-error');
             statusBarProgressElement.setAttribute('aria-hidden', 'true');
+            errorPath = null;
+            syncFeedback();
             if (statusBarProgressTextElement) {
                 statusBarProgressTextElement.textContent = '';
             } else {
@@ -113,6 +174,12 @@ export function createStatusBarController({
     }
 
     function toggleStatusBarVisibility() {
+        if (statusBarElement.classList.contains('is-reading')
+            && !statusBarElement.classList.contains('reading-pinned')) {
+            statusBarElement.classList.add('reading-pinned');
+            setStatusBarVisibility(false);
+            return;
+        }
         setStatusBarVisibility(!isStatusBarHidden);
     }
 
@@ -387,6 +454,9 @@ export function createStatusBarController({
     }
 
     function teardown() {
+        readingContext?.cleanup?.();
+        stopTaskListener?.();
+        stopDismissListener?.();
         if (statusBarPathCleanup) {
             statusBarPathCleanup();
             statusBarPathCleanup = null;
@@ -399,6 +469,9 @@ export function createStatusBarController({
     }
 
     return {
+        setReadingContext,
+        setTask,
+        clearSaveError,
         setStatusBarVisibility,
         toggleStatusBarVisibility,
         updateStatusBar,

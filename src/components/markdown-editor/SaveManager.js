@@ -5,6 +5,7 @@ import { isFileAccessPermissionError } from '../../utils/fileAccessErrors.js';
 import {
     createExternalModificationConflict,
     isExternalModificationConflict,
+    recheckDiskConflict,
 } from '../../core/documents/DocumentConflict.js';
 import { DEFAULT_AUTO_SAVE_DELAY, MIN_AUTO_SAVE_DELAY } from './constants.js';
 
@@ -137,6 +138,12 @@ export class SaveManager {
 
         if (targetSessionId && !this.isSessionActive(targetSessionId)) return false;
 
+        if (targetDocument && this.documentSessions?.hasExternalConflict?.(targetFile)) {
+            const current = () => this.getCurrentFile() === targetFile && this.getDocument() === targetDocument
+                && (!targetSessionId || this.isSessionActive(targetSessionId)) && !this.isLoadingFile();
+            await recheckDiskConflict(this.documentSessions, getAppServices().file, targetFile, targetDocument, current);
+            if (!current()) return false;
+        }
         if (this.documentSessions?.hasExternalConflict?.(targetFile)) {
             this.lastSaveError = createExternalModificationConflict(targetFile);
             if (reason === 'auto') {

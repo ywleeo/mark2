@@ -25,7 +25,8 @@ export class TocPanel {
         this.currentWarning = null;
         this.warningTimeout = null;
         this.isDirty = true;
-        this.editorUpdateHandler = null;
+        this.editorUpdateHandler = () => this.markDirty();
+        this.documentReadyHandler = () => this.refreshDocument();
         this.resizeCleanup = null;
         // 'left' | 'right'，默认 right（DOM 默认顺序就是 toc 在 content-main 之后）
         this.position = store.get('position', 'right') === 'left' ? 'left' : 'right';
@@ -36,19 +37,14 @@ export class TocPanel {
      * @param {Object} editor - Tiptap 编辑器实例
      */
     setEditor(editor) {
-        if (this.editor && this.editorUpdateHandler && typeof this.editor.off === 'function') {
-            this.editor.off('update', this.editorUpdateHandler);
-        }
+        this.editor?.off?.('update', this.editorUpdateHandler);
+        this.editor?.off?.('mark2:document-ready', this.documentReadyHandler);
         this.editor = editor;
-        if (this.editor && typeof this.editor.on === 'function') {
-            this.editorUpdateHandler = () => {
-                this.markDirty();
-            };
-            this.editor.on('update', this.editorUpdateHandler);
-        }
+        this.editor?.on?.('update', this.editorUpdateHandler);
+        this.editor?.on?.('mark2:document-ready', this.documentReadyHandler);
         // 大纲面板是应用级单例，编辑器换栏后滚动容器必须跟着换到那一栏。
         this.bindScrollEvent();
-        this.markDirty();
+        this.refreshDocument();
     }
 
     /**
@@ -77,12 +73,8 @@ export class TocPanel {
         `;
         const toggleBtn = header.querySelector('.toc-panel__toggle-position');
         if (toggleBtn) {
-            // 不 push 到 this.clickCleanups：render() 刷新时会清空该数组并调所有 cleanup，
-            // 会把这里的 click listener 误删。toggle button 跟 container 同生命周期。
-            toggleBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.togglePosition();
-            });
+            // 换边按钮随容器销毁，不能随目录项刷新解绑。
+            this.disposeToggle = addClickHandler(toggleBtn, () => this.togglePosition(), { preventDefault: true });
         }
 
         // 目录内容容器
@@ -304,33 +296,38 @@ export class TocPanel {
         return `heading-${index}`;
     }
 
-    /**
-     * 渲染目录列表
-     */
+    /** 换稿、恢复或首次展开时同步更新。200ms 合并只用于正文输入。 */
+    refreshDocument() {
+        this.cancelScheduledRender();
+        this.activeHeadingId = null;
+        this.ignoreScrollUpdate = false;
+        this.isDirty = true;
+        if (!this.isVisible) return;
+        this.render();
+        this.updateActiveHeading();
+    }
+
+    cancelScheduledRender() {
+        clearTimeout(this.updateDebounceTimer);
+        this.updateDebounceTimer = null;
+    }
+
+    /** 渲染目录列表。加载期间不展示旧标题或错误的空状态。 */
     render() {
         if (!this.container || !this.isVisible) return;
 
-        this.headings = this.extractHeadings();
-
         const content = this.container.querySelector('.toc-panel__content');
         const empty = this.container.querySelector('.toc-panel__empty');
-
-        if (this.headings.length === 0) {
-            content.innerHTML = '';
-            empty.style.display = 'flex';
-            this.isDirty = false;
+        const pending = this.editor?.documentReady === false;
+        this.headings = pending ? [] : this.extractHeadings();
+        this.container.setAttribute('aria-busy', String(pending));
+        for (const cleanup of this.clickCleanups.splice(0)) cleanup();
+        empty.style.display = !pending && !this.headings.length ? 'flex' : 'none';
+        if (!this.headings.length) {
+            content.replaceChildren();
+            this.isDirty = pending;
             return;
         }
-
-        empty.style.display = 'none';
-
-        // 清理之前的点击事件
-        this.clickCleanups.forEach(cleanup => {
-            if (typeof cleanup === 'function') {
-                cleanup();
-            }
-        });
-        this.clickCleanups = [];
 
         // 创建目录列表
         const list = document.createElement('div');
@@ -376,8 +373,7 @@ export class TocPanel {
             list.appendChild(item);
         });
 
-        content.innerHTML = '';
-        content.appendChild(list);
+        content.replaceChildren(list);
         this.isDirty = false;
     }
 
@@ -537,7 +533,7 @@ export class TocPanel {
     /**
      * 显示目录面板
      */
-    show() {
+    show(userInitiated = false) {
         if (!this.container) return;
 
         // 检查是否在 Markdown 编辑模式（Tiptap）
@@ -550,9 +546,9 @@ export class TocPanel {
         }
 
         this.isVisible = true;
+        this.refreshDocument();
         this.container.style.display = 'flex';
-        this.markDirty();
-        this.scheduleRender();
+        document.dispatchEvent(new CustomEvent('toc-visibility-changed', { detail: { isVisible: true, userInitiated } }));
 
         // 更新状态栏按钮状态
         document.getElementById('statusBarToc')?.classList.add('is-active');
@@ -621,7 +617,9 @@ export class TocPanel {
         if (!this.container) return;
 
         this.isVisible = false;
+        this.cancelScheduledRender();
         this.container.style.display = 'none';
+        document.dispatchEvent(new CustomEvent('toc-visibility-changed', { detail: { isVisible: false } }));
 
         // 更新状态栏按钮状态
         document.getElementById('statusBarToc')?.classList.remove('is-active');
@@ -637,7 +635,7 @@ export class TocPanel {
         if (this.isVisible) {
             this.hide();
         } else {
-            this.show();
+            this.show(true);
         }
     }
 
@@ -714,14 +712,12 @@ export class TocPanel {
         this.clickCleanups = [];
 
         // 清理定时器
-        if (this.updateDebounceTimer) {
-            clearTimeout(this.updateDebounceTimer);
-        }
-        if (this.editor && this.editorUpdateHandler && typeof this.editor.off === 'function') {
-            this.editor.off('update', this.editorUpdateHandler);
-        }
-        this.editorUpdateHandler = null;
+        this.cancelScheduledRender();
+        this.editor?.off?.('update', this.editorUpdateHandler);
+        this.editor?.off?.('mark2:document-ready', this.documentReadyHandler);
 
+        this.disposeToggle?.();
+        this.disposeToggle = null;
         // 移除 DOM
         if (this.container && this.container.parentNode) {
             this.container.parentNode.removeChild(this.container);

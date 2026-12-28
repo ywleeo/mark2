@@ -321,6 +321,12 @@ export function createFileMenuActions(options = {}) {
             return;
         }
 
+        const tabs = getTabManager();
+        if (tabs?.vertical && !currentFile.startsWith('untitled://')) {
+            const target = tabs.getAllTabs().find(tab => tab.path === currentFile);
+            if (target && tabs.startRenamingTab(target.id)) return;
+        }
+
         // 在文件树中触发重命名
         fileTree.startRenaming(currentFile);
         
@@ -349,7 +355,7 @@ export function createFileMenuActions(options = {}) {
         }
 
         const trimmedLabel = typeof nextLabel === 'string' ? nextLabel.trim() : '';
-        if (trimmedLabel.length === 0) {
+        if (!trimmedLabel || /[\\/]/.test(trimmedLabel) || ['.', '..'].includes(trimmedLabel)) {
             return false;
         }
 
@@ -366,6 +372,10 @@ export function createFileMenuActions(options = {}) {
                 return true;
             }
 
+            if (await fileService.exists(normalizedDestination)) {
+                alert(t('documentLibrary.duplicateFilename'));
+                return false;
+            }
             await fileService.move(normalizedCurrent, normalizedDestination);
             await applyPathChange(normalizedCurrent, normalizedDestination, { tabLabel: trimmedLabel });
             return true;

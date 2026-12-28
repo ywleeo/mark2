@@ -1,4 +1,6 @@
 /** 应用设置对话框，负责偏好展示与表单提交。 */
+import { pageWidthKey, readPageWidth, savePageWidth } from './markdown-toolbar/pageWidth.js';
+import { defaultEditorSettings } from '../utils/editorSettings.js';
 import { Dropdown } from './Dropdown.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t, getLocale, setLocale } from '../i18n/index.js';
@@ -192,48 +194,58 @@ export class SettingsDialog {
                     <!-- 编辑器设置 -->
                     <section class="settings-body hidden" data-tab-content="editor">
                         <div class="settings-rows">
-                            <label class="settings-row" data-ref="markdownThemeRow">
-                                <span class="settings-row__label">${t('settings.theme')}</span>
-                                <select name="theme" class="settings-row__control">
-                                    <option value="default">GitHub</option>
-                                    <option value="emerald">Emerald</option>
-                                    <option value="notion">Notion</option>
-                                </select>
-                            </label>
-                            <label class="settings-row">
-                                <span class="settings-row__label">${t('settings.font')}</span>
-                                <select name="fontFamily" class="settings-row__control"></select>
-                            </label>
                             <label class="settings-row">
                                 <span class="settings-row__label">${t('settings.fontSize')}</span>
                                 <input type="number" name="fontSize" min="10" max="48" step="1" class="settings-row__control" />
                             </label>
                             <label class="settings-row">
-                                <span class="settings-row__label">${t('settings.lineHeight')}</span>
-                                <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.1" class="settings-row__control" />
-                            </label>
-                            <label class="settings-row">
-                                <span class="settings-row__label">${t('settings.letterSpacing')}</span>
-                                <input type="number" name="letterSpacing" min="-2" max="10" step="0.1" class="settings-row__control" />
-                            </label>
-                            <label class="settings-row">
-                                <span class="settings-row__label">${t('settings.fontWeight')}</span>
-                                <select name="fontWeight" class="settings-row__control">
-                                    <option value="100">${t('settings.weightThin')}</option>
-                                    <option value="200">${t('settings.weightExtraLight')}</option>
-                                    <option value="300">${t('settings.weightLight')}</option>
-                                    <option value="400">${t('settings.weightRegular')}</option>
-                                    <option value="500">${t('settings.weightMedium')}</option>
-                                    <option value="600">${t('settings.weightSemibold')}</option>
-                                    <option value="700">${t('settings.weightBold')}</option>
-                                    <option value="800">${t('settings.weightExtraBold')}</option>
-                                    <option value="900">${t('settings.weightBlack')}</option>
-                                </select>
+                                <span class="settings-row__label">${t('settings.readingWidth')}</span>
+                                <input type="number" name="readingWidth" min="360" step="1" placeholder="${t('settings.autoWidth')}" class="settings-row__control" />
                             </label>
                             <label class="settings-row">
                                 <span class="settings-row__label">${t('settings.showTocOnOpen')}</span>
                                 <input type="checkbox" name="showTocOnOpen" class="settings-row__control settings-row__control--toggle" />
                             </label>
+                            <details class="settings-typography">
+                                <summary class="settings-row__label">${t('settings.advancedTypography')}</summary>
+                                <label class="settings-row" data-ref="markdownThemeRow">
+                                    <span class="settings-row__label">${t('settings.theme')}</span>
+                                    <select name="theme" class="settings-row__control">
+                                        <option value="default">GitHub</option>
+                                        <option value="emerald">Emerald</option>
+                                        <option value="notion">Notion</option>
+                                    </select>
+                                </label>
+                                <label class="settings-row">
+                                    <span class="settings-row__label">${t('settings.font')}</span>
+                                    <select name="fontFamily" class="settings-row__control"></select>
+                                </label>
+                                <label class="settings-row">
+                                    <span class="settings-row__label">${t('settings.lineHeight')}</span>
+                                    <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.1" class="settings-row__control" />
+                                </label>
+                                <label class="settings-row">
+                                    <span class="settings-row__label">${t('settings.letterSpacing')}</span>
+                                    <input type="number" name="letterSpacing" min="-2" max="10" step="0.1" class="settings-row__control" />
+                                </label>
+                                <label class="settings-row">
+                                    <span class="settings-row__label">${t('settings.fontWeight')}</span>
+                                    <select name="fontWeight" class="settings-row__control">
+                                        <option value="100">${t('settings.weightThin')}</option>
+                                        <option value="200">${t('settings.weightExtraLight')}</option>
+                                        <option value="300">${t('settings.weightLight')}</option>
+                                        <option value="400">${t('settings.weightRegular')}</option>
+                                        <option value="500">${t('settings.weightMedium')}</option>
+                                        <option value="600">${t('settings.weightSemibold')}</option>
+                                        <option value="700">${t('settings.weightBold')}</option>
+                                        <option value="800">${t('settings.weightExtraBold')}</option>
+                                        <option value="900">${t('settings.weightBlack')}</option>
+                                    </select>
+                                </label>
+                            </details>
+                            <div class="settings-row">
+                                <button type="button" class="settings-default-app-btn" data-action="reset-typography">${t('settings.resetTypography')}</button>
+                            </div>
                         </div>
                     </section>
 
@@ -312,6 +324,11 @@ export class SettingsDialog {
         this.colorSchemePreferences = normalizeAppColorSchemes(null);
         this.appearanceSelect = this.form.querySelector('select[name="appearance"]');
         this.fontFamilySelect = this.form.querySelector('select[name="fontFamily"]');
+        this.widthInput = this.form.elements.readingWidth;
+        this.cleanupFunctions.push(addClickHandler(this.form.querySelector('[data-action="reset-typography"]'), () => {
+            this._setTypography(defaultEditorSettings);
+            this.widthInput.value = '';
+        }, { preventDefault: true }));
         this.fontSizeInput = this.form.querySelector('input[name="fontSize"]');
         this.lineHeightInput = this.form.querySelector('input[name="lineHeight"]');
         this.letterSpacingInput = this.form.querySelector('input[name="letterSpacing"]');
@@ -404,6 +421,8 @@ export class SettingsDialog {
         // 皮肤自带正文样式；经典皮肤下才显示原有 Markdown 主题选择。
         this.skinRadios.forEach(radio => {
             const onChange = () => {
+                this.widthDrafts.set(this.widthKey, this.widthInput.value);
+                this._loadPageWidth(radio.value);
                 this._syncMarkdownThemeRow();
                 this._renderColorSchemePicker();
             };
@@ -605,6 +624,22 @@ export class SettingsDialog {
         });
     }
 
+    _loadPageWidth(skin) {
+        this.widthKey = pageWidthKey(skin, document.body.classList.contains('is-dual-pane'));
+        this.widthInput.value = this.widthDrafts.get(this.widthKey) ?? readPageWidth(this.widthKey) ?? '';
+    }
+
+    _setTypography(editorPrefs) {
+        this._setSelectValue(this.themeSelect, editorPrefs.theme || 'default');
+        this.syncFontSelection(editorPrefs.fontFamily || '');
+        this.fontSizeInput.value = Number(editorPrefs.fontSize) || 16;
+        this.lineHeightInput.value = Number(editorPrefs.lineHeight) || 1.6;
+        this.letterSpacingInput.value = Number.isFinite(Number(editorPrefs.letterSpacing))
+            ? Number(editorPrefs.letterSpacing)
+            : 0;
+        this.syncFontWeight(editorPrefs.fontWeight);
+    }
+
     async open(settings) {
         this.fileExclusionsSection.setSettings();
         const editorPrefs = settings || {};
@@ -617,7 +652,6 @@ export class SettingsDialog {
         if (skinRadio) skinRadio.checked = true;
         this._syncMarkdownThemeRow();
         this._renderColorSchemePicker();
-        this._setSelectValue(this.themeSelect, editorPrefs.theme || 'default');
         if (this.appearanceSelect) {
             this._setSelectValue(this.appearanceSelect, editorPrefs.appearance || 'system');
         }
@@ -643,13 +677,10 @@ export class SettingsDialog {
         if (this.allowAutoUpdateCheckbox) {
             this.allowAutoUpdateCheckbox.checked = editorPrefs.allowAutoUpdate !== false;
         }
-        this.syncFontSelection(editorPrefs.fontFamily || '');
-        this.fontSizeInput.value = Number(editorPrefs.fontSize) || 16;
-        this.lineHeightInput.value = Number(editorPrefs.lineHeight) || 1.6;
-        this.letterSpacingInput.value = Number.isFinite(Number(editorPrefs.letterSpacing))
-            ? Number(editorPrefs.letterSpacing)
-            : 0;
-        this.syncFontWeight(editorPrefs.fontWeight);
+        this._setTypography(editorPrefs);
+        this.form.querySelector('.settings-typography').open = false;
+        this.widthDrafts = new Map();
+        this._loadPageWidth(skin);
 
         const gistSettings = loadGistShareSettings();
         if (this.gistApiKeyInput) {
@@ -913,6 +944,9 @@ export class SettingsDialog {
         if (this.keybindingsSettings) {
             await saveCustomKeybindings(this.keybindingsSettings.getCustomBindings());
         }
+
+        const width = Number(this.widthInput.value) || null;
+        if (width !== readPageWidth(this.widthKey)) savePageWidth(this.widthKey, width);
 
         if (this.onSubmit) {
             this.onSubmit(sanitized);

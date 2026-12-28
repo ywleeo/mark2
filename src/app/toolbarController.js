@@ -7,6 +7,7 @@ import { navigationHistory } from '../modules/navigationHistory.js';
 /** 根据焦点栏的文档和编辑器同步工具栏及大纲。 */
 export function createToolbarController({
     tocSidebarState,
+    onViewChange,
     getMarkdownEditor,
     getCodeEditor,
     getCurrentFile,
@@ -131,6 +132,11 @@ export function createToolbarController({
         const hasMarkdownFile = currentFile && isMarkdownFilePath(currentFile);
         const isMarkdownView = effectiveMode === 'markdown' || effectiveMode === 'split';
         const isCodeView = effectiveMode === 'code';
+        onViewChange?.({
+            path: currentFile,
+            markdown: Boolean(hasMarkdownFile && (isMarkdownView || isCodeView)),
+            editor: hasMarkdownFile && isMarkdownView ? getToolbarEditorInstance() : null,
+        });
 
         // 文档状态先于标签栏投影更新，启动和切换时都用当前文档所属的导航位置。
         navigationHistory.setActiveLane(getNavLaneId?.() ?? null);

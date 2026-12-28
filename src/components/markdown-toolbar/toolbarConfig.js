@@ -3,6 +3,7 @@
  * 包含所有按钮的图标与标题；快捷键统一由 Markdown 快捷键贡献模块维护。
  */
 import { t } from '../../i18n/index.js';
+import { lineIcon } from '../../icons/uiIcons.js';
 
 /**
  * 生成 Flaticon Uicons 图标。
@@ -90,7 +91,8 @@ export const BUTTON_CONFIG = {
         title: t('toolbar.table')
     },
     horizontalRule: {
-        icon: uicon('hr'),
+        icon: lineIcon('<path d="M6 5h12M6 19h12" opacity=".55"/><path d="M2 12h20" stroke-width="2.5"/>',
+            { className: 'toolbar-icon', strokeWidth: 2 }),
         title: t('toolbar.horizontalRule')
     },
     codeBlock: {

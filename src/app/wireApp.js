@@ -23,6 +23,7 @@ import { createDocumentRegistry } from '../core/documents/DocumentRegistry.js';
 import { createDefaultWorkspaceState, loadWorkspaceState, saveWorkspaceState } from '../utils/workspaceState.js';
 import { createWorkspaceController } from '../modules/workspaceController.js';
 import { createNavigationController } from '../modules/navigationController.js';
+import { CLASSIC_HISTORY, navigationHistory } from '../modules/navigationHistory.js';
 import { isDocumentWorkspace } from '../modules/document-library/documentNavigation.js';
 import { createFileOperations } from '../modules/fileOperations.js';
 import { createFileMenuActions } from '../modules/fileMenuActions.js';
@@ -46,6 +47,7 @@ import { createRecoveryController } from '../modules/recoveryController.js';
 import { untitledFileManager } from '../modules/untitledFileManager.js';
 import { createViewController, ZOOM_DEFAULT, ZOOM_STEP } from './viewController.js';
 import { createEditorActions } from './editorActions.js';
+import { initializeReadingDefaults } from './readingLayout.js';
 import { createLayoutControls } from './layoutControls.js';
 import { createWorkspaceSyncController, createDocumentSnapshotSyncController } from './syncControllers.js';
 import { AppState } from '../state/AppState.js';
@@ -75,6 +77,7 @@ import { createPptxRenderer } from '../fileRenderers/handlers/pptx.js';
  * @returns {ReturnType<typeof createAppBootstrap>}
  */
 export function wireApp() {
+initializeReadingDefaults();
 // ========== 状态管理实例 ==========
 const appState = new AppState();
 const editorRegistry = new EditorRegistry();
@@ -163,6 +166,7 @@ const unsubscribeDocumentPaneSync = documentManager.subscribe((event) => {
         return;
     }
     if (event?.type === 'rename') {
+        navigationHistory.renameClassicPath(event.oldPath, event.newPath);
         tocSidebarState.rename(event.oldPath, event.newPath);
         paneManager.renameDocumentPath(event.oldPath, event.newPath);
     }
@@ -438,28 +442,34 @@ const layoutControls = createLayoutControls({
     getCodeEditor: () => editorRegistry.getCodeEditor(),
 });
 const {
-    setSidebarVisibility,
     toggleSidebarVisibility,
     toggleStatusBarVisibility,
+    syncSidebarLayout,
 } = layoutControls;
 
 // ========== 工具栏控制器 ==========
 const toolbarController = createToolbarController({
+    onViewChange: ({ path, markdown, editor }) => {
+        appState.getStatusBarController()?.setReadingContext(path, editor);
+        document.getElementById('documentActions').hidden = !markdown;
+        document.getElementById('documentSearch').hidden = !editor;
+        document.body.classList.toggle('is-paper-view', Boolean(editor));
+        document.getElementById('statusBarAiTask').hidden = markdown;
+    },
     tocSidebarState,
     getFocusedPaneId: () => paneManager.getFocusedPane().id,
     getMarkdownEditor: () => getActivePaneContext().editorRegistry.getMarkdownEditor(),
     getCodeEditor: () => getActivePaneContext().editorRegistry.getCodeEditor(),
     getCurrentFile: () => getActivePaneContext().documentPath,
     getPreviewReturnPath: (path) => documentManager.getDocumentByPath(path)?.previewReturnPath,
-    // Classic 固定标签各有历史，Editorial 主栏始终复用同一个文档位置。
+    // Classic 前进后退跨文稿，Editorial 继续使用原来的预览历史。
     getNavLaneId: () => {
         const currentFile = getActivePaneContext().documentPath;
         if (!currentFile) return null;
         if (getActivePaneContext().paneId === PANE_IDS.SECONDARY) return null;
-        const pinned = documentManager?.getDocumentByPath?.(currentFile)?.pinned === true;
-        return pinned && !isDocumentWorkspace()
-            ? currentFile
-            : (appState.getTabManager()?.sharedTabId ?? 'shared-preview');
+        return isDocumentWorkspace()
+            ? (appState.getTabManager()?.sharedTabId ?? 'shared-preview')
+            : CLASSIC_HISTORY;
     },
     getActiveViewMode: () => getActivePaneContext().viewMode,
     executeCommand: (commandId, payload, context) => commandManager.executeCommand(commandId, payload, context),
@@ -708,6 +718,7 @@ const recentFilesActions = createRecentFilesActions({
 const {
     updateRecentMenu,
     handleRecentItemClick,
+    openRecentPath,
     clearRecent,
 } = recentFilesActions;
 
@@ -767,7 +778,7 @@ bootstrap = createAppBootstrap({
     toggleSvgCodeMode,
     toggleEmbedCodeMode,
     toggleCsvTableMode,
-    setSidebarVisibility,
+    syncSidebarLayout,
     toggleSidebarVisibility,
     toggleStatusBarVisibility,
     handleFileSelect,
@@ -788,6 +799,7 @@ bootstrap = createAppBootstrap({
     applyPathChange,
     updateRecentMenu,
     handleRecentItemClick,
+    openRecentPath,
     clearRecent,
     handleSettingsSubmit,
     openPathsFromSelection,

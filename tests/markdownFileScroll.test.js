@@ -13,6 +13,7 @@ test('打开新 Markdown 文件时滚动到顶部，切回原标签页时恢复�
     const schema = createMarkdownTestSchema();
     const scrollContainer = { scrollTop: 0 };
     const frames = [];
+    const ready = [];
     const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
     globalThis.requestAnimationFrame = callback => frames.push(callback);
     t.after(() => {
@@ -23,6 +24,11 @@ test('打开新 Markdown 文件时滚动到顶部，切回原标签页时恢复�
         state: EditorState.create({ schema }),
         /** 无 DOM 的编辑器无需切换 contenteditable。 */
         setEditable() {},
+        emit(name) {
+            if (name !== 'mark2:document-ready') return;
+            assert.equal(loader.isLoadingFile, false);
+            ready.push(editor.state.doc.firstChild.textContent);
+        },
         view: {
             /** 应用内容替换事务，模拟复用独立于编辑器 DOM 的滚动容器。 */
             dispatch(tr) { editor.state = editor.state.apply(tr); },
@@ -71,6 +77,7 @@ test('打开新 Markdown 文件时滚动到顶部，切回原标签页时恢复�
 
     // 快速切换时，上一页排队的恢复操作不能覆盖当前页面的位置。
     await openFile('/third.md', '# 第三篇\n\n正文。\n\n');
+    assert.deepEqual(ready, ['第一篇', '第二篇', '第一篇', '第三篇']);
     assert.equal(frames.length, 1);
     frames.shift()();
     assert.equal(scrollContainer.scrollTop, 0);

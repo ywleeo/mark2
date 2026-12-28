@@ -1,6 +1,7 @@
 import { isTranslationEditLocked } from '../features/aiWriting/TranslationEditLock.js';
 import { EditorRegistry } from '../state/EditorRegistry.js';
 import { createDocumentSessionManager } from '../modules/documentSessionManager.js';
+import { recheckDiskConflict } from '../core/documents/DocumentConflict.js';
 import { PANE_IDS } from '../core/layout/PaneManager.js';
 
 const SECONDARY_DOCUMENT_OWNER = 'pane:secondary';
@@ -720,6 +721,11 @@ export class SecondaryPaneRuntime {
         }
         const path = this.currentPath;
         const model = this.currentDocument;
+        if (this.documentSessions.hasExternalConflict(path)) {
+            const current = () => this.currentPath === path && this.currentDocument === model && !this.loadingPath;
+            await recheckDiskConflict(this.documentSessions, this.fileService, path, model, current);
+            if (!current()) return false;
+        }
         if (path.startsWith('untitled://') || model?.uri !== path || model.getSaveState() === 'saving'
             || this.documentSessions.hasExternalConflict(path)) {
             return false;

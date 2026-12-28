@@ -6,6 +6,7 @@
  * 通过构造函数接收 toolbar 引用,从中读取 editor 并在需要时回调 toolbar(如 emoji)。
  */
 import { liftTarget } from '@tiptap/pm/transform';
+import { beginBlockEdit } from '../markdown-editor/blockEditing.js';
 
 export class ToolbarTipTapHandlers {
     constructor(toolbar) {
@@ -92,7 +93,7 @@ export class ToolbarTipTapHandlers {
             case 'table':
                 return this.handleTable();
             case 'horizontalRule':
-                return this.runCommand(chain => chain.setHorizontalRule(), { blockedNodes: ['mermaidBlock'] });
+                return this.runCommand(chain => chain.command(beginBlockEdit).setHorizontalRule(), { blockedNodes: ['mermaidBlock'] });
             case 'codeBlock':
                 return this.handleCodeAsBlock();
             case 'mathBlock':
@@ -195,22 +196,23 @@ export class ToolbarTipTapHandlers {
         const $from = state.doc.resolve(from);
         for (let depth = $from.depth; depth >= 0; depth--) {
             if ($from.node(depth).type.name === 'codeBlock') {
-                return this.runCommand(chain => chain.toggleCodeBlock());
+                return this.runCommand(chain => chain.command(beginBlockEdit).toggleCodeBlock());
             }
         }
 
         if (from === to) {
-            return this.runCommand(chain => chain.toggleCodeBlock());
+            return this.runCommand(chain => chain.command(beginBlockEdit).toggleCodeBlock());
         }
 
         const selectedText = state.doc.textBetween(from, to, '\n\n', '\n');
         if (!selectedText || selectedText.trim() === '') {
-            return this.runCommand(chain => chain.toggleCodeBlock());
+            return this.runCommand(chain => chain.command(beginBlockEdit).toggleCodeBlock());
         }
 
         this.editor
             .chain()
             .focus()
+            .command(beginBlockEdit)
             .command(({ tr, state: cmdState }) => {
                 const { schema } = cmdState;
                 const codeBlockNode = schema.nodes.codeBlock.create(
@@ -241,7 +243,7 @@ export class ToolbarTipTapHandlers {
         const { showMathBlockDialog } = await import('./InsertDialogs.js');
         const result = await showMathBlockDialog();
         if (!result?.latex) return;
-        this.editor.chain().focus().insertContent({
+        this.editor.chain().focus().command(beginBlockEdit).insertContent({
             type: 'mathBlock',
             attrs: { latex: result.latex },
         }).run();
@@ -313,6 +315,11 @@ export class ToolbarTipTapHandlers {
     }
 
     async _runImageDialog() {
+        const image = await this.chooseImage();
+        if (image) this.editor.chain().focus().insertContent(image).run();
+    }
+
+    async chooseImage(initial = {}) {
         const [{ showImageDialog }, imageResolver] = await Promise.all([
             import('./InsertDialogs.js'),
             import('../../utils/imageResolver.js'),
@@ -324,7 +331,7 @@ export class ToolbarTipTapHandlers {
         const currentFile = this.toolbar?.options?.getCurrentFilePath?.() || null;
         const currentDir = currentFile ? getCurrentDirectory(currentFile) : null;
 
-        const result = await showImageDialog({ currentDir });
+        const result = await showImageDialog({ ...initial, currentDir });
         if (!result || !result.url) {
             return;
         }
@@ -349,7 +356,7 @@ export class ToolbarTipTapHandlers {
             }
         }
 
-        this.editor.chain().focus().insertContent({
+        return {
             type: 'image',
             attrs: {
                 src: displaySrc,
@@ -357,7 +364,7 @@ export class ToolbarTipTapHandlers {
                 title: alt || null,
                 dataOriginalSrc: url,
             },
-        }).run();
+        };
     }
 
     handleVideo() {
@@ -381,7 +388,7 @@ export class ToolbarTipTapHandlers {
             return;
         }
         // videoBlock 是块级节点，src 由 NodeView 自行解析（相对路径 / URL 均可）
-        this.editor.chain().focus().insertContent({
+        this.editor.chain().focus().command(beginBlockEdit).insertContent({
             type: 'videoBlock',
             attrs: { src: result.url },
         }).run();
@@ -395,45 +402,9 @@ export class ToolbarTipTapHandlers {
             return 'blocked';
         }
 
-        if (typeof this.editor.commands?.insertContent === 'function') {
-            const createCellNode = (type, text) => ({
-                type,
-                content: [
-                    {
-                        type: 'paragraph',
-                        content: text
-                            ? [{ type: 'text', text }]
-                            : [],
-                    },
-                ],
-            });
-            const sampleContent = [
-                ['', '', ''],
-                ['', '', ''],
-                ['', '', ''],
-            ];
-            const tableNode = {
-                type: 'table',
-                content: sampleContent.map((row, rowIndex) => ({
-                    type: 'tableRow',
-                    content: row.map(cellText => createCellNode(
-                        rowIndex === 0 ? 'tableHeader' : 'tableCell',
-                        cellText
-                    )),
-                })),
-            };
-
-            const inserted = this.editor
-                .chain()
-                .focus()
-                .insertContent(tableNode)
-                .run();
-
-            if (inserted) return true;
-        }
-
+        // 使用表格命令将光标放在首格，普通 insertContent 会落到末格或表后。
         if (typeof this.editor.commands?.insertTable === 'function') {
-            const inserted = this.editor.chain().focus().insertTable({
+            const inserted = this.editor.chain().focus().command(beginBlockEdit).insertTable({
                 rows: 3,
                 cols: 3,
                 withHeaderRow: true,

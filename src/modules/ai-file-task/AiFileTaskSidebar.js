@@ -1008,9 +1008,9 @@ export class AiFileTaskSidebar {
         this.syncPreviewOptions();
         if (busy) {
             this.setStatus('');
-            this.getStatusBarController()?.showProgress?.(t('aiFileTask.running'));
+            this.getStatusBarController()?.setTask?.(t('aiFileTask.running'), () => this.stopTask());
         } else {
-            this.getStatusBarController()?.hideProgress?.({ delay: 300 });
+            this.getStatusBarController()?.setTask?.(null, null);
         }
     }
 

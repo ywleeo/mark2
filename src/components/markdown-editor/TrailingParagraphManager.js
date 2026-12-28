@@ -23,13 +23,11 @@ export class TrailingParagraphManager {
     }
 
     /** 立即执行，确保文档末尾有段落节点 */
-    ensure(options = {}) {
+    ensure() {
         const editor = this.getEditor();
         if (!editor?.state?.doc) return false;
 
-        const { preserveSelection = true } = options;
         const doc = editor.state.doc;
-        const wasDocEmpty = doc.childCount === 0;
         const lastTypeName = doc.lastChild?.type?.name ?? null;
 
         if (lastTypeName === 'paragraph') return false;
@@ -40,25 +38,14 @@ export class TrailingParagraphManager {
         const paragraphType = editor.state.schema.nodes.paragraph;
         if (!paragraphType) return false;
 
-        const previousSelection = preserveSelection ? editor.state.selection : null;
         const previousSuppress = this.isUpdateSuppressed();
         this.setUpdateSuppressed(true);
         try {
+            // 由 transaction 映射原选区。只用 from/to 重建文字选区会丢失
+            // 节点、单元格选区及反向选区，并可能把光标放到段落之外。
             const tr = editor.state.tr.insert(doc.content.size, paragraphType.create());
             tr.setMeta('addToHistory', false);
             editor.view.dispatch(tr);
-            if (!editor.state?.doc) return true;
-
-            if (wasDocEmpty) {
-                editor.commands.setTextSelection({ from: 1, to: 1 });
-            } else if (previousSelection) {
-                const docSize = editor.state.doc.content.size;
-                const clamp = (v) => Math.max(0, Math.min(v, docSize));
-                editor.commands.setTextSelection({
-                    from: clamp(previousSelection.from),
-                    to: clamp(previousSelection.to),
-                });
-            }
         } catch (error) {
             console.warn('[TrailingParagraphManager] 追加结尾段落失败', error);
         } finally {

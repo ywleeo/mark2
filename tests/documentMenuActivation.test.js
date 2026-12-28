@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { join } from 'node:path';
+import test from 'node:test';
+import { COMMAND_IDS as CMD } from '../src/core/commands/commandIds.js';
+
+const hook = registerHooks({
+    resolve(id, context, next) {
+        if (id.endsWith('i18n/index.js')) {
+            return { url: 'data:text/javascript,export const t=k=>k;export const getLocale=()=>"en"', shortCircuit: true };
+        }
+        return next(id, context);
+    },
+});
+const { setupDocumentActions } = await import('../src/components/DocumentActions.js');
+hook.deregister();
+
+function element(tag) {
+    return Object.assign(new EventTarget(), {
+        tag, value: '', remove() {}, children: [], style: {}, classList: { toggle() {}, add() {} },
+        setAttribute(key, value) { this[key] = value; },
+        append(...children) { this.children.push(...children); },
+        prepend(child) { this.children.unshift(child); },
+        replaceChildren() { this.children = []; },
+        contains(target) { return this === target || this.children.some(child => child.contains(target)); },
+        getBoundingClientRect: () => ({ right: 800, bottom: 32 }),
+        getClientRects: () => [],
+        querySelector(selector) { return this.children.find(el => el.tag === selector); },
+        focus() {},
+    });
+}
+
+function menu(t) {
+    const buttons = {};
+    const body = element('body');
+    const actions = [];
+    const editor = {
+        state: {
+            doc: { content: { size: 1 }, textBetween: () => '文' },
+            selection: { empty: true, $from: { parent: { type: { name: 'paragraph' } } }, eq: () => true },
+        },
+        isActive: () => false, isEditable: true, view: { focus() {} },
+    };
+    const manager = { editorType: 'tiptap', isInitialized: true, editorInstance: editor, getAiWritingState: () => ({}) };
+    Object.assign(globalThis, {
+        window: new EventTarget(), innerWidth: 900, innerHeight: 600, cancelAnimationFrame() {},
+        document: Object.assign(new EventTarget(), {
+            body, createElement: element, getElementById: id => buttons[id] ??= element('button'),
+        }),
+    });
+    const dispose = setupDocumentActions({
+        getManager: () => manager, getContext: () => ({}),
+        toggleSidebar: () => actions.push('sidebar'), execute: id => actions.push(id),
+        onError: assert.fail,
+    });
+    t.after(() => {
+        dispose();
+        for (const key of ['window', 'document', 'innerWidth', 'innerHeight', 'cancelAnimationFrame']) delete globalThis[key];
+    });
+    return { buttons, panel: body.children[0], actions, dispose, editor };
+}
+
+function send(target, type = 'pointerup', props = {}) {
+    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
+        pointerType: 'mouse', button: 0, detail: 1, ...props,
+    }));
+}
+
+test('顶栏与欢迎页直接接受一次 pointerup，补发 click 不重复执行，键盘仍可激活', t => {
+    const { buttons, actions, dispose } = menu(t);
+    send(buttons.sidebarToggle);
+    send(buttons.sidebarToggle, 'click');
+    send(buttons.paperTitle);
+    send(buttons.paperTitle, 'click');
+    const [create, open] = buttons.paperWelcome.children;
+    send(create);
+    send(open, 'click', { detail: 0 });
+    send(buttons.paperTitle, 'pointerup', { button: 2 });
+    dispose();
+    send(buttons.sidebarToggle);
+    assert.deepEqual(actions, ['sidebar', CMD.FEATURE_TOC_TOGGLE, CMD.DOCUMENT_NEW_UNTITLED, CMD.APP_OPEN_FILE]);
+});
+
+test('更多、换样式、返回和搜索都只需一次轻点，换页后旧按钮不会重复响应', t => {
+    const { buttons, panel } = menu(t);
+    send(buttons.documentActions);
+    assert.equal(panel.hidden, false);
+    send(buttons.documentActions, 'click');
+    const styles = panel.children.find(el => el.children.some(child => child.textContent === 'document.styles'));
+    send(styles);
+    const back = panel.children[0];
+    assert.equal(back.className, 'back');
+    send(styles, 'click');
+    assert.equal(panel.children[0], back);
+    send(back);
+    assert.notEqual(panel.children[0].className, 'back');
+    send(buttons.documentSearch);
+    assert.ok(panel.querySelector('input'));
+    send(buttons.documentSearch);
+    assert.equal(panel.hidden, true);
+});
+
+test('正文菜单保留按钮接住同一次抬起后的 click，只有 pointerup 时也会执行一次', t => {
+    const { panel, editor, actions } = menu(t);
+    document.closest = () => null;
+    editor.view.dom = document;
+    editor.view.dom.contains = target => target === document;
+    editor.view.coordsAtPos = () => ({ left: 200, bottom: 100 });
+    editor.state.selection.$from.parent.content = { size: 1 };
+    editor.state.selection.$cursor = editor.state.selection.$from;
+    const frames = [];
+    globalThis.requestAnimationFrame = fn => frames.push(fn);
+    t.after(() => { delete globalThis.requestAnimationFrame; });
+    for (const click of [true, false]) {
+        send(document, 'keydown', { shiftKey: true, key: 'F10' });
+        const paste = panel.children.find(el => el.children.some(child => child.textContent === 'menu.paste'));
+        assert.ok(paste);
+        send(paste);
+        assert.ok(panel.contains(paste));
+        if (click) send(paste, 'click');
+        assert.equal(frames.length, 1);
+        frames.shift()();
+        assert.equal(panel.hidden, true);
+        assert.deepEqual(actions.splice(0), [CMD.EDITOR_PASTE]);
+    }
+});
+
+test('应用单击统一通过 PointerHelper，禁止直接绑定或只放行 click', () => {
+    const root = new URL('../src/', import.meta.url);
+    for (const file of readdirSync(root, { recursive: true })) {
+        if (!file.endsWith('.js') || file === join('utils', 'PointerHelper.js')) continue;
+        const source = readFileSync(new URL(file, root), 'utf8');
+        assert.doesNotMatch(source, /addEventListener\s*\(\s*['"]click['"]|\.onclick\s*=/, file);
+        assert.doesNotMatch(source, /shouldHandle:\s*\w+\s*=>\s*\w+\.type\s*===?\s*['"]click['"]/, file);
+    }
+});

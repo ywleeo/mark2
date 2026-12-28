@@ -4,6 +4,8 @@
  */
 
 import { MarkdownToolbarManager } from '../components/markdown-toolbar/MarkdownToolbarManager.js';
+import { setupDocumentActions } from '../components/DocumentActions.js';
+import { setupClassicNavigation } from '../components/ClassicNavigation.js';
 import { setupDocumentHistoryControls } from '../components/DocumentHistoryControls.js';
 import { createMarkdownCodeMode } from '../modules/markdownCodeMode.js';
 import { createSvgCodeMode } from '../modules/svgCodeMode.js';
@@ -112,7 +114,7 @@ export function createAppBootstrap({
     toggleEmbedCodeMode,
     toggleCsvTableMode,
     // layoutControls 导出
-    setSidebarVisibility,
+    syncSidebarLayout,
     toggleSidebarVisibility,
     toggleStatusBarVisibility,
     // navigationController 导出
@@ -136,6 +138,7 @@ export function createAppBootstrap({
     // recentFilesActions 导出
     updateRecentMenu,
     handleRecentItemClick,
+    openRecentPath,
     clearRecent,
     // editorHistoryController 导出
     handleSettingsSubmit,
@@ -222,14 +225,15 @@ export function createAppBootstrap({
                 void updateWindowTitle();
                 scheduleDocumentSnapshotSync();
             },
-            onAutoSaveSuccess: async () => {
+            onAutoSaveSuccess: async payload => {
+                appState.getStatusBarController?.()?.clearSaveError?.(payload?.filePath);
                 persistWorkspaceState();
             },
             onAutoSaveError: error => {
                 console.error('[SecondaryPane] 保存失败', error);
                 appState.getStatusBarController?.()?.showProgress?.(
                     `副栏保存失败: ${error?.message || error}`,
-                    { state: 'error' },
+                    { state: 'error', path: secondaryRuntime.getDocumentPath() },
                 );
             },
             onLoaded: async ({ path }) => {
@@ -266,16 +270,16 @@ export function createAppBootstrap({
             const editor = activeRegistry?.getMarkdownEditor?.();
             const codeEditor = activeRegistry?.getCodeEditor?.();
             const viewMode = context.viewMode;
-            const wordCount = viewMode === 'markdown'
-                ? statusBar?.calculateWordCount?.({ activeViewMode: viewMode, editor, codeEditor })
-                : null;
+            if (viewMode === 'markdown') return;
             const lineCount = viewMode === 'code'
                 ? statusBar?.calculateLineCount?.({ activeViewMode: viewMode, editor, codeEditor })
                 : null;
             const lastModified = await statusBar?.getLastModifiedTime?.(context.documentPath);
+            const current = getActivePaneContext();
+            if (current.paneId !== context.paneId || current.documentPath !== context.documentPath
+                || current.viewMode !== viewMode) return;
             statusBar?.updateStatusBar?.({
                 filePath: context.documentPath,
-                wordCount,
                 lineCount,
                 lastModified,
                 isDirty: Boolean(context.documentPath && documentRegistry.isDirty(context.documentPath)),
@@ -642,6 +646,19 @@ export function createAppBootstrap({
         });
         appState.setCsvTableMode(csvTableMode);
 
+        // 文档与标签投影完成后再决定是否收栏，避免过渡状态覆盖用户的选择。
+        let classicNavigation;
+        function syncNavigation() {
+            syncSidebarLayout({
+                classic: !isDocumentWorkspace(),
+                emptyClassic: !isDocumentWorkspace() && !appState.getCurrentFile(),
+                markdown: isMarkdownFilePath(appState.getCurrentFile()),
+                tabs: appState.getTabManager()?.getAllTabs().length ?? 0,
+                folders: appState.getFileTree()?.getRootPaths().length ?? 0,
+                secondary: Boolean(paneManager.getSecondaryPane().documentPath),
+                searching: Boolean(document.querySelector('#sidebar #workspaceSearchHost:not([hidden])')),
+            });
+        }
         const fileTree = setupFileTree({
             FileTreeCtor: coreModules.FileTree,
             appState,
@@ -649,7 +666,13 @@ export function createAppBootstrap({
             executeCommand: (commandId, payload, context) => commandManager.executeCommand(commandId, payload, context),
             handleFileSelect,
             handleOpenFilesChange,
-            handleSidebarStateChange,
+            handleSidebarStateChange: state => {
+                handleSidebarStateChange(state);
+                queueMicrotask(() => {
+                    syncNavigation();
+                    classicNavigation?.syncRoots();
+                });
+            },
             applyPathChange,
             handleTabClose,
             normalizeFsPath,
@@ -680,7 +703,7 @@ export function createAppBootstrap({
             appState,
             editorRegistry,
             handleFileSelect,
-            setSidebarVisibility,
+            onVisibilityChange: syncNavigation,
             getDocumentPaths: () => documentLibraryController.getSavedPaths(),
         });
         appState.setCleanupFunction('workspaceSearch', () => workspaceSearchController.destroy());
@@ -721,6 +744,7 @@ export function createAppBootstrap({
 
         const fileWatcherController = createFileWatcherController({
             fileTree,
+            fileService: appServices.file,
             normalizeFsPath,
             getCurrentFile: () => appState.getCurrentFile(),
             getActiveViewMode: () => appState.getActiveViewMode(),
@@ -805,7 +829,9 @@ export function createAppBootstrap({
                 toggleCsvTableMode,
                 toggleMarkdownToolbar,
                 toggleAppTheme,
-                showWorkspaceSearch: () => workspaceSearchController.show(),
+                showWorkspaceSearch: () => classicNavigation?.active
+                    ? classicNavigation.searchText()
+                    : workspaceSearchController.show(),
                 getActivePaneContext,
                 openInSecondary: path => openInSecondary(path),
                 closeSecondary: () => requestCloseSecondary(),
@@ -882,6 +908,39 @@ export function createAppBootstrap({
         }
 
         setupLinkNavigationListener();
+        classicNavigation = setupClassicNavigation({
+            tabManager, fileTree, recentFilesService, openFolderOnly, openFileOnly,
+            openRecentPath, toggleSidebarVisibility,
+            getManager: () => appState.getMarkdownToolbarManager(),
+            workspaceSearch: workspaceSearchController,
+        });
+        appState.setCleanupFunction('classicNavigation', classicNavigation.dispose);
+        const refreshNavigation = () => queueMicrotask(syncNavigation);
+        document.addEventListener('workspace-profile-changed', refreshNavigation);
+        const stopNavigation = [
+            () => document.removeEventListener('workspace-profile-changed', refreshNavigation),
+            appState.onCurrentFileChange(refreshNavigation),
+            paneManager.subscribe(refreshNavigation),
+            documentManager.subscribe(({ type }) => {
+                if (['open', 'close', 'rename'].includes(type)) refreshNavigation();
+            }),
+        ];
+        appState.setCleanupFunction('readingNavigation', () => stopNavigation.forEach(stop => stop()));
+        syncNavigation();
+        appState.setCleanupFunction('documentActions', setupDocumentActions({
+            classicNavigation,
+            onError: error => {
+                appState.getStatusBarController()?.showProgress(t('document.commandFailed'), { state: 'error' });
+                console.error('[DocumentActions]', error);
+            },
+            getManager: () => appState.getMarkdownToolbarManager(),
+            getContext: getActivePaneContext,
+            toggleSidebar: toggleSidebarVisibility,
+            getModified: path => appState.getStatusBarController().getLastModifiedTime(path),
+            isUntitled: path => untitledFileManager.isUntitledPath(path),
+            showDocumentTask: path => aiFileTaskSidebar.toggle({ path }),
+            execute: (id, payload = {}) => commandManager.executeCommand(id, payload, { source: 'document-menu' }),
+        }));
         appState.setCleanupFunction('documentHistoryControls', setupDocumentHistoryControls(
             document.getElementById('documentHistoryControls'),
         ));

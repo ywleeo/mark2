@@ -1,9 +1,6 @@
 /**
- * 文档导航历史（浏览器式后退 / 前进）—— 按 tab 分车道。
- *
- * 每个 tab 各有独立的访问栈（车道）：shared 预览位用稳定 id `shared-preview`，
- * file tab 用文件路径做 id。后退 / 前进只在「当前 active tab」的车道里走，
- * tab 之间互不串扰。
+ * 文档导航历史（浏览器式后退 / 前进）。Classic 主栏共用访问栈，
+ * Editorial 使用独立的 shared-preview 栈，另保留按路径分组的接口。
  *
  * - toolbarController 在文档切换时调用 setActiveLane + record
  * - file tab 因跟链接跳转 / 重命名导致路径变化时，由 navigationController /
@@ -11,6 +8,8 @@
  * - 实际跳转交给 navigationController 注入的 navigator 执行，本模块不直接碰 fileTree
  */
 
+// Classic 主栏包括未落盘文稿，独立于 Editorial 预览与旧版按文件分组的历史。
+export const CLASSIC_HISTORY = Symbol('classic');
 const MAX_ENTRIES = 100;
 
 function createNavigationHistory() {
@@ -86,7 +85,7 @@ function createNavigationHistory() {
          * 从车道中段发起新导航时，会截断 forward 部分。
          */
         record(path, { previewReturnPath = null } = {}) {
-            if (!path || path.startsWith('untitled://')) return;
+            if (!path || (activeLaneId !== CLASSIC_HISTORY && path.startsWith('untitled://'))) return;
             if (!activeLaneId) return;
             const lane = getLane(activeLaneId, { create: true });
             if (lane.pendingPath === path) return;
@@ -109,6 +108,22 @@ function createNavigationHistory() {
             notify();
         },
 
+        /** 快速切换优先展示最近实际访问过的文稿，不计入前进分支。 */
+        classicVisits() {
+            const lane = lanes.get(CLASSIC_HISTORY);
+            return lane ? [...new Set(lane.stack.slice(0, lane.index + 1).reverse().map(entry => entry.path))] : [];
+        },
+
+        /** 真正改名（含另存草稿）时保留访问位置，跟随链接更换预览时保留原路径。 */
+        renameClassicPath(oldPath, newPath) {
+            const lane = lanes.get(CLASSIC_HISTORY);
+            if (!lane) return;
+            for (const entry of lane.stack) {
+                if (entry.path === oldPath) entry.path = newPath;
+                if (entry.previewReturnPath === oldPath) entry.previewReturnPath = newPath;
+            }
+        },
+
         /**
          * 把一条车道改键。用于 file tab 路径变化（跟链接跳转 / 重命名），
          * 栈与指针原样保留，使导航历史随 tab 迁移。
@@ -126,6 +141,20 @@ function createNavigationHistory() {
          * 丢弃一条车道（tab 关闭时调用）。
          */
         dropLane(laneId) {
+            const classic = lanes.get(CLASSIC_HISTORY);
+            if (classic && classic.stack.some(entry => entry.path === laneId)) {
+                // 删除已关闭文稿并合并相邻重复项，防止后退重新打开已丢弃的草稿。
+                const kept = [];
+                let cursor = -1;
+                classic.stack.forEach((entry, i) => {
+                    if (entry.path !== laneId && kept.at(-1)?.path !== entry.path) kept.push(entry);
+                    if (i === classic.index) cursor = kept.length - 1;
+                });
+                classic.stack = kept;
+                classic.index = Math.max(0, cursor);
+                if (!kept.length) lanes.delete(CLASSIC_HISTORY);
+                notify();
+            }
             if (!laneId || !lanes.has(laneId)) return;
             lanes.delete(laneId);
             if (activeLaneId === laneId) activeLaneId = null;

@@ -12,7 +12,7 @@
     font-display: block;
 }
 
-/* 导航箭头固定显示。无历史时保留按钮位置，由 disabled 表达不可用状态。 */
+/* 格式工具栏隐藏时不占行，导航与文档操作放在窗口标题栏。 */
 .document-toolbar {
     display: flex;
     flex: 0 0 auto;
@@ -23,21 +23,26 @@
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    min-height: 34px;
+    height: 100%;
     gap: 2px;
-    padding: 0 4px 0 8px;
     box-sizing: border-box;
-    background: var(--classic-toolbar-bg, var(--content-bg));
-    border-bottom: 1px solid var(--classic-toolbar-border, var(--border-color));
     --button-color: var(--classic-toolbar-button, var(--text-secondary));
     --button-hover-color: var(--classic-toolbar-button-hover, var(--body-text-color));
     --button-hover-bg: var(--classic-toolbar-button-hover-bg, var(--sidebar-bg));
     --button-active-bg: var(--classic-toolbar-button-active-bg, var(--sidebar-bg));
 }
 
-.document-toolbar:not(:has(> .md-toolbar.is-visible)) .document-history-controls {
-    flex: 1 1 auto;
+.titlebar-navigation {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    -webkit-app-region: no-drag;
 }
+:root:not(.platform-windows) .titlebar-navigation { margin-left: 76px; }
+#titlebar .document-history-controls .toolbar-button { height: 100%; width: 25px; }
+#titlebar .document-history-controls:not(:has(button:enabled)),
+#titlebar [hidden] { display: none; }
+#titlebar button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* 编辑工具只在 Markdown 编辑上下文中显示。 */
 .md-toolbar {
@@ -1224,3 +1229,103 @@ body.is-resizing-markdown-page * {
     outline: 1px solid var(--accent-color, #4775d1);
     outline-offset: -1px;
 }
+
+/* 标题栏和正文右键共用的按需菜单 */
+#titlebar .document-history-controls {
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.document-actions {
+    position: fixed;
+    z-index: 10050;
+    width: min(244px, calc(100vw - 12px));
+    max-height: calc(100vh - 12px);
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 5px;
+    background: var(--content-bg, white);
+    color: var(--body-text-color);
+    font-size: 13px;
+    border: 1px solid var(--border-color, #8883);
+    border-radius: 12px;
+    box-shadow: 0 10px 34px #0002, 0 2px 6px #0001;
+}
+.document-actions button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: start;
+    font: inherit;
+    color: inherit;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+}
+.document-actions button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    outline: none;
+}
+.document-actions .has-more::after { content: '›'; opacity: .55; }
+.document-actions .back { color: var(--text-secondary); margin-bottom: 4px; }
+.document-actions > div {
+    padding: 6px 10px;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.document-actions { width: min(274px, calc(100vw - 12px)); padding: 6px; }
+.document-actions[hidden] { display: none; }
+.document-actions button { justify-content: flex-start; min-height: 32px; gap: 9px; line-height: 1.35; }
+.document-actions button.hot,
+.document-actions button[aria-pressed=true] {
+    background: color-mix(in srgb, var(--editorial-accent, var(--classic-palette-accent, #35927c)) 15%, transparent);
+}
+.document-actions :is(.has-more, [aria-pressed=true])::after, .document-actions kbd { margin-left: auto; }
+.document-actions [aria-pressed=true]::after { content: '✓'; }
+.document-actions kbd { color: var(--text-secondary); font: inherit; font-size: 12px; }
+.document-actions .danger { color: #cf5250; }
+.document-actions hr { border: 0; border-top: 1px solid color-mix(in srgb, currentColor 11%, transparent); margin: 5px 6px; }
+.document-glyph {
+    width: 18px;
+    flex: none;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+.document-glyph :is(svg, i) { width: 16px; height: 16px; font-size: 15px; }
+.document-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 4px; }
+.document-grid button { gap: 7px; padding: 7px 8px; min-height: 34px; }
+.document-grid.levels button { font-weight: 500; }
+.document-actions.is-search { width: min(460px, calc(100vw - 24px)); padding: 8px; border-radius: 16px; }
+.document-actions input {
+    background: transparent;
+    border: 0;
+    outline: none;
+    padding: 10px 12px 14px;
+    margin-bottom: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.document-results { max-height: min(310px, 60vh); overflow: auto; overscroll-behavior: contain; }
+.document-results > div { padding: 12px; color: var(--text-secondary); }
+.document-marks { display: flex; justify-content: space-between; }
+.document-marks button { width: 38px; gap: 0; justify-content: center; }
+.document-marks button > span:empty { display: none; }
+.document-marks .document-glyph { color: inherit; }
+.document-marks .toolbar-icon--bold { font-weight: 700; }
+.document-marks .toolbar-icon--italic { font-style: italic; }
+.document-marks .toolbar-icon--strike { text-decoration: line-through; }

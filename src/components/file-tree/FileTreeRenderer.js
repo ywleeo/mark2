@@ -226,7 +226,10 @@ export class FileTreeRenderer {
             clickCount++;
 
             if (clickCount === 1) {
-                // 第一次点击：立即打开文件（不自动聚焦编辑器）
+                // Classic 的文稿列表保留从文件夹打开的每一篇，避免下一次选择替换它。
+                if (document.documentElement.dataset.appSkin === 'classic' && !/\.pptx$/i.test(path)) {
+                    this.fileTree.addToOpenFiles(path);
+                }
                 this.fileTree.selectFile(path, { autoFocus: false });
 
                 // 启动定时器，等待可能的第二次点击

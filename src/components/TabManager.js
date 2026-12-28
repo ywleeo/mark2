@@ -1,6 +1,7 @@
 import { addClickHandler, addMiddleClickHandler } from '../utils/PointerHelper.js';
 import { basename } from '../utils/pathUtils.js';
 import { t } from '../i18n/index.js';
+import { lineIcon } from '../icons/uiIcons.js';
 import { getTabWheelScrollLeft } from './tab-manager/tabWheelScroll.js';
 
 const TAB_DRAG_ACTIVATION_THRESHOLD = 4;
@@ -65,7 +66,7 @@ export class TabManager {
      */
     handleTabListWheel(event) {
         const tabList = this.container;
-        if (!tabList || !event || event.defaultPrevented) return;
+        if (this.vertical || !tabList || !event || event.defaultPrevented) return;
 
         const nextScrollLeft = getTabWheelScrollLeft(tabList, event);
         if (nextScrollLeft === null) return;
@@ -472,6 +473,10 @@ export class TabManager {
         requestAnimationFrame(() => {
             if (!activeEl.isConnected) return;
             const c = this.container;
+            if (this.vertical) {
+                activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                return;
+            }
             const left = activeEl.offsetLeft;
             const right = left + activeEl.offsetWidth;
             const viewLeft = c.scrollLeft;
@@ -508,6 +513,7 @@ export class TabManager {
         this.reconcileVisibleTabOrder();
         const tabs = this.getAllTabs();
 
+        this.callbacks.onTabsRendered?.(tabs);
         tabs.forEach(tab => {
             const tabElement = document.createElement('div');
             tabElement.className = 'tab';
@@ -594,6 +600,11 @@ export class TabManager {
                     inputElement.select();
                 }, 0);
             } else {
+                if (this.vertical) {
+                    tabElement.tabIndex = 0;
+                    tabElement.title = tab.path;
+                    tabElement.setAttribute('role', 'button');
+                }
                 const labelElement = document.createElement('span');
                 labelElement.className = 'tab-label';
                 labelElement.textContent = tab.label;
@@ -616,8 +627,8 @@ export class TabManager {
                 closeButton.className = 'tab-close';
                 closeButton.type = 'button';
                 closeButton.textContent = '×';
-                closeButton.title = t('settings.kb.closeTab');
-                closeButton.setAttribute('aria-label', t('settings.kb.closeTab'));
+                closeButton.title = t(this.vertical ? 'classic.close' : 'settings.kb.closeTab');
+                closeButton.setAttribute('aria-label', closeButton.title);
 
                 // 状态与关闭动作使用同一固定槽位，但保持为独立元素。
                 // 隐藏关闭按钮时，未保存圆点和保存中转圈仍可正常展示。
@@ -657,7 +668,7 @@ export class TabManager {
                         return;
                     }
                     this.setActiveTab(tab.id);
-                });
+                }, { shouldHandle: event => !this.vertical || !event.target.closest('.tab-close') });
                 this.cleanupFunctions.push(cleanup2);
 
                 // 中键关闭与关闭按钮共用同一事务入口，确保未保存内容和 shared tab 正确处理。
@@ -675,7 +686,7 @@ export class TabManager {
                     tabElement.removeEventListener('contextmenu', suppressContextMenu);
                 });
 
-                this.enableTabDragging(tabElement, tab);
+                if (!this.vertical) this.enableTabDragging(tabElement, tab);
             }
 
             this.container.appendChild(tabElement);
@@ -684,8 +695,13 @@ export class TabManager {
         const newTabBtn = document.createElement('button');
         newTabBtn.className = 'tab-new-btn';
         newTabBtn.type = 'button';
-        newTabBtn.title = `${t('tab.newTab')} (⌘T)`;
-        newTabBtn.textContent = '+';
+        newTabBtn.title = this.vertical ? t('classic.new') : `${t('tab.newTab')} (⌘T)`;
+        if (this.vertical) {
+            newTabBtn.setAttribute('aria-label', newTabBtn.title);
+            newTabBtn.innerHTML = lineIcon('<path d="M4 12h16M12 4v16"/>');
+        } else {
+            newTabBtn.textContent = '+';
+        }
         const cleanupNew = addClickHandler(newTabBtn, () => {
             this.callbacks.onCreateUntitled?.();
         });

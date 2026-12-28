@@ -21,7 +21,7 @@ export function createWorkspaceSearchController(dependencies) {
         appState,
         editorRegistry,
         handleFileSelect,
-        setSidebarVisibility,
+        onVisibilityChange,
         getDocumentPaths,
     } = dependencies;
     let debounceTimer = null;
@@ -130,10 +130,14 @@ export function createWorkspaceSearchController(dependencies) {
     /** 对外暴露的控制器接口。 */
     const controller = {
         /** 显示工作区搜索，并确保侧栏处于可见状态。 */
-        show() {
-            setSidebarVisibility?.(false);
+        show(query) {
+            if (typeof query === 'string') panel.input.value = query;
             panel.show();
-            if (!panel.getRequest().query) {
+            onVisibilityChange?.();
+            if (query && typeof query === 'string') {
+                clearTimeout(debounceTimer);
+                void executeSearch(panel.getRequest());
+            } else if (!panel.getRequest().query) {
                 panel.setMessage(getSearchTargets().length > 0
                     ? t('workspaceSearch.startTyping')
                     : t('workspaceSearch.noFolder'));
@@ -146,6 +150,7 @@ export function createWorkspaceSearchController(dependencies) {
             clearTimeout(debounceTimer);
             clearDocumentHighlight();
             panel.hide();
+            onVisibilityChange?.();
             void cancelWorkspaceSearch().catch(() => {});
         },
 

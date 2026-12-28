@@ -290,7 +290,7 @@ export class AppMenu {
                 this.element.classList.add('hidden');
             }
         };
-        document.addEventListener('click', this._onGlobalClose, true);
+        this.cleanupFunctions.push(addClickHandler(document, this._onGlobalClose, { capture: true }));
 
         // ESC 关闭
         this._onKeydown = (e) => {
@@ -307,7 +307,6 @@ export class AppMenu {
         }
         this.cleanupFunctions.length = 0;
 
-        document.removeEventListener('click', this._onGlobalClose, true);
         document.removeEventListener('keydown', this._onKeydown, true);
         window.removeEventListener(KEYBINDINGS_UPDATED_EVENT, this._onKeybindingsUpdated);
         window.removeEventListener('storage', this._onStorage);

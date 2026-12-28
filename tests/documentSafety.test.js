@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createDocumentRegistry } from '../src/core/documents/DocumentRegistry.js';
 import { createDocumentManager } from '../src/core/documents/DocumentManager.js';
 import { createDocumentSessionManager } from '../src/modules/documentSessionManager.js';
@@ -22,6 +25,7 @@ const { createFileOperations } = await import('../src/modules/fileOperations.js'
 const { createNavigationController } = await import('../src/modules/navigationController.js');
 const { CodeEditor } = await import('../src/components/code-editor/CodeEditor.js');
 const { SaveManager } = await import('../src/components/markdown-editor/SaveManager.js');
+const { createAppServices } = await import('../src/services/appServices.js');
 imports.deregister();
 
 const noop = () => {};
@@ -125,14 +129,142 @@ test('后台写盘只确认当次快照，保留分栏新输入和文档绑定',
     assert.equal(f.model.dirty, true);
 });
 
+test('插入保存后撤销，迟到的磁盘事件不重载也不触发覆盖，外部写入仍拦截', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'mark2-save-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const file = join(dir, 'sample.md');
+    const f = fixture({
+        readText: () => readFile(file, 'utf8'),
+        writeText: (_, text) => writeFile(file, text),
+    });
+    const reloads = [];
+    const watcher = createFileWatcherController({ ...f, fileTree: f.tree, scheduleLoadFile: path => reloads.push(path) });
+    t.after(() => watcher.cleanup());
+    const prompts = [];
+    const ops = createFileOperations({ ...f, confirm: async message => { prompts.push(message); return false; } });
+    const original = f.model.getContent();
+    const inserted = original + '\n\n---\n';
+    f.model.applyEditorChange(inserted);
+    assert.equal(await ops.saveFile(a), true);
+    f.documentSessions.clearLocalWriteSuppression(a);
+    await watcher.handleFileWatcherEvent(a);
+    f.model.applyEditorChange(original);
+    const checking = watcher.handleFileWatcherEvent(a);
+    assert.equal(await ops.saveFile(a), true);
+    await checking;
+    assert.equal(await readFile(file, 'utf8'), original);
+    assert.deepEqual(prompts, []);
+    assert.deepEqual(reloads, []);
+    assert.equal(f.documentSessions.hasExternalConflict(a), false);
+    f.model.applyEditorChange('本地输入');
+    await writeFile(file, '外部修改');
+    await watcher.handleFileWatcherEvent(a);
+    assert.equal(await ops.saveFile(a), false);
+    assert.deepEqual(prompts, ['fileConflict.message']);
+    assert.equal(await readFile(file, 'utf8'), '外部修改');
+});
+
+test('旧读取晚于保存和新输入返回时，不把上次内容当成外部修改', async t => {
+    const read = Promise.withResolvers();
+    const f = fixture({ readText: () => read.promise });
+    const watcher = createFileWatcherController({ ...f, fileTree: f.tree, scheduleLoadFile: assert.fail });
+    t.after(() => watcher.cleanup());
+    const pending = watcher.handleFileWatcherEvent(a);
+    f.model.applyEditorChange('第一版');
+    assert.ok(await f.saveFile(a));
+    f.model.applyEditorChange('继续输入');
+    read.resolve('原文');
+    await pending;
+    assert.equal(f.documentSessions.hasExternalConflict(a), false);
+    assert.ok(await f.saveFile(a));
+    assert.deepEqual(f.writes, [[a, '第一版'], [a, '继续输入']]);
+});
+
+test('文件与目录重复通知时，迟到的一致结果不能清除更新的外部修改', async t => {
+    const first = Promise.withResolvers();
+    const f = fixture({ readText: () => first.promise });
+    const watcher = createFileWatcherController({ ...f, fileTree: f.tree, scheduleLoadFile: assert.fail });
+    t.after(() => watcher.cleanup());
+    f.model.applyEditorChange('未保存');
+    const pending = watcher.handleFileWatcherEvent(a);
+    f.fileService.readText = async () => '外部版本';
+    watcher.handleFolderWatcherEvent('/', { paths: [a] });
+    first.resolve('原文');
+    await pending;
+    assert.ok(f.documentSessions.hasExternalConflict(a));
+    assert.equal(await f.saveFile(a), false);
+    assert.deepEqual(f.writes, []);
+});
+
+test('同一文稿先读盘失败，再核对一致，消除残留的监听冲突', async t => {
+    let fail = true;
+    const f = fixture({ readText: async () => {
+        if (fail) throw new Error('temporary read error');
+        return '原文';
+    } });
+    const watcher = createFileWatcherController({ ...f, fileTree: f.tree, scheduleLoadFile: assert.fail });
+    t.after(() => watcher.cleanup());
+    f.model.applyEditorChange('编辑');
+    await watcher.handleFileWatcherEvent(a);
+    assert.ok(f.documentSessions.hasExternalConflict(a));
+    fail = false;
+    await watcher.handleFileWatcherEvent(a);
+    assert.equal(f.documentSessions.hasExternalConflict(a), false);
+    assert.equal(f.model.getContent(), '编辑');
+    assert.ok(f.model.dirty);
+});
+
+test('保存前复核监听冲突。核对失败或恢复草稿仍须确认，磁盘与基线一致才正常写盘', async () => {
+    let readable = false;
+    const f = fixture({ readText: async () => {
+        if (!readable) throw new Error('permission denied');
+        return f.model.getOriginalContent();
+    } });
+    let prompts = 0;
+    const ops = createFileOperations({ ...f, confirm: async () => { prompts++; return false; } });
+    f.model.applyEditorChange('编辑');
+    f.documentSessions.markExternalConflict(a, { source: 'file-watcher' });
+    assert.equal(await ops.saveFile(a), false);
+    readable = true;
+    assert.equal(await ops.saveFile(a), true);
+    assert.equal(prompts, 1);
+    f.model.applyEditorChange('恢复的内容');
+    f.documentSessions.markExternalConflict(a, { source: 'recovery' });
+    assert.equal(await ops.saveFile(a), false);
+    assert.equal(prompts, 2);
+    assert.deepEqual(f.writes, [[a, '编辑']]);
+});
+
+test('Markdown 自动保存会复核残留标记，同时保留真正发生的外部写入', async () => {
+    let disk = '原文';
+    const f = fixture({ readText: async () => disk, writeText: async (_, value) => { disk = value; } });
+    createAppServices({ fileService: f.fileService, documentApi: {} });
+    const save = new SaveManager({
+        getCurrentFile: () => a, getCurrentSessionId: () => f.session.id, isLoadingFile: () => false,
+        getDocument: () => f.model, getMarkdown: () => f.model.getContent(), isContentChanged: () => f.model.dirty,
+        getOriginalMarkdown: () => f.model.getOriginalContent(), setContentChanged: noop, setOriginalMarkdown: noop,
+        documentSessions: f.documentSessions, isSessionActive: f.documentSessions.isSessionActive,
+    });
+    f.model.applyEditorChange('自动保存');
+    f.documentSessions.markExternalConflict(a, { source: 'file-watcher' });
+    assert.equal(await save.save({ reason: 'auto' }), true);
+    assert.equal(disk, '自动保存');
+    disk = '真实外部版本';
+    f.model.applyEditorChange('继续输入');
+    f.documentSessions.markExternalConflict(a, { source: 'file-watcher' });
+    assert.equal(await save.save({ reason: 'auto' }), false);
+    assert.equal(disk, '真实外部版本');
+    assert.ok(f.model.dirty);
+});
+
 test('刷新定时器排队后才有输入，文件和文件夹事件都只标记冲突', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const f = fixture();
     const second = f.documentRegistry.registerInMemoryDocument(b, { viewMode: 'markdown', content: '旧' });
     const reloads = [];
     const watcher = createFileWatcherController({ ...f, fileTree: f.tree, scheduleLoadFile: path => reloads.push(path) });
-    watcher.handleFileWatcherEvent(a);
     watcher.handleFolderWatcherEvent('/', { paths: [b] });
+    await watcher.handleFileWatcherEvent(a);
     f.model.applyEditorChange('输入');
     second.applyEditorChange('后台输入');
     t.mock.timers.tick(51);

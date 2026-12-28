@@ -32,13 +32,13 @@ export function setupTitlebarControls() {
     const appWindow = getCurrentWindow();
 
     if (closeBtn) {
-        closeBtn.addEventListener('click', () => appWindow.close());
+        addClickHandler(closeBtn, () => appWindow.close());
     }
     if (minimizeBtn) {
-        minimizeBtn.addEventListener('click', () => appWindow.minimize());
+        addClickHandler(minimizeBtn, () => appWindow.minimize());
     }
     if (maximizeBtn) {
-        maximizeBtn.addEventListener('click', async () => {
+        addClickHandler(maximizeBtn, async () => {
             const isMaximized = await appWindow.isMaximized();
             if (isMaximized) {
                 await appWindow.unmaximize();

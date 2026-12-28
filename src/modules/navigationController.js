@@ -122,6 +122,12 @@ export function createNavigationController({
             return null;
         }
 
+        if (tabManager.vertical) {
+            const byPath = new Map(remainingTabs.map(candidate => [candidate.path, candidate]));
+            for (const path of navigationHistory.classicVisits()) {
+                if (byPath.has(path)) return byPath.get(path);
+            }
+        }
         const fallbackIndex = Math.min(currentIndex, remainingTabs.length - 1);
         return remainingTabs[fallbackIndex] || null;
     }
@@ -538,6 +544,7 @@ export function createNavigationController({
 
             // shared tab 的移除与后续激活拆开，统一交给事务层提交。
             tabManager?.removeSharedTab?.({ nextActiveTabId: fallbackTab?.id || null });
+            if (!isDocumentWorkspace() && tab.path) navigationHistory.dropLane(tab.path);
             navigationHistory.dropLane(tabManager?.sharedTabId);
 
             if (wasActive) {
@@ -720,6 +727,14 @@ export function createNavigationController({
         const existingFileTab = tabs.find(tab =>
             tab.type === 'file' && getPathIdentityKey(tab.path) === targetIdentity);
         const writing = isDocumentWorkspace();
+        if (historyEntry && !writing) {
+            const open = tabs.find(tab => getPathIdentityKey(tab.path) === targetIdentity);
+            if (open) {
+                await activateTabTransition(open);
+                return getPathIdentityKey(getCurrentFile()) === targetIdentity;
+            }
+            if (untitledFileManager?.isUntitledPath?.(target)) return false;
+        }
         const replaceTabPath = !writing && !existingFileTab && activeTab?.type === 'file'
             ? activeTab.path
             : null;

@@ -213,6 +213,7 @@ export class ContentLoader {
             && sessionId === this.currentSessionId
             && this._isSessionActive(sessionId);
 
+        let installed = false;
         try {
             const normalizedContent = ensureMarkdownTrailingEmptyLine(
                 typeof content === 'string' ? content : ''
@@ -248,12 +249,14 @@ export class ContentLoader {
                 } else if (isNewFile && this._isSessionActive(sessionId)) {
                     this.getSearchBoxManager()?.refreshSearchOnDocumentChange();
                 }
+                installed = true;
                 return;
             }
 
             // 没有缓存状态或内容已变更，正常加载，始终重置 undo 历史（避免跨 tab 污染）
             const applied = await this.setContent(content, autoFocus, { resetHistory: true });
             if (!applied || !isCurrentLoad()) return;
+            installed = true;
 
             // Markdown 编辑器复用外层滚动容器，新内容加载后从顶部开始。
             const scrollContainer = this.getScrollContainer?.();
@@ -267,6 +270,8 @@ export class ContentLoader {
             if (this.loadingSessionId === sessionId && filePath === this.loadedFilePath) {
                 this.loadingSessionId = null;
                 this.isLoadingFile = false;
+                // 恢复缓存直接更换 EditorState，不一定有 update 事件。
+                if (installed && isCurrentLoad()) this.getEditor()?.emit?.('mark2:document-ready');
             }
             if (typeof onReady === 'function') {
                 requestAnimationFrame(() => {

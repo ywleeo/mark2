@@ -1,5 +1,6 @@
 import { Node } from '@tiptap/core';
 import { parseCsvToSpreadsheetData, stringifyCSV } from '../utils/csvParser.js';
+import { addClickHandler } from '../utils/PointerHelper.js';
 import { t } from '../i18n/index.js';
 
 function parseCsv(text) {
@@ -59,9 +60,11 @@ class CsvContextMenu {
             btn.addEventListener('mousedown', e => {
                 e.preventDefault();
                 e.stopPropagation();
+            });
+            addClickHandler(btn, () => {
                 this.hide();
                 this._onAction(item.action);
-            });
+            }, { preventDefault: true });
             menu.appendChild(btn);
         });
 
@@ -133,7 +136,7 @@ class CsvTableView {
                 el.dataset.row = ri;
                 el.dataset.col = ci;
                 el.addEventListener('mousedown', e => e.stopPropagation());
-                el.addEventListener('click', () => el.focus());
+                addClickHandler(el, () => el.focus());
                 el.addEventListener('focus', () => {
                     this._focusedCell = { row: ri, col: ci };
                 });

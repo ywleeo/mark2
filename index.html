@@ -72,6 +72,7 @@
     <!-- 仅在 Windows 的编辑部皮肤下协调标题栏与应用菜单。 -->
     <link rel="stylesheet" href="/styles/skins/editorial-windows.css">
     <!-- 写作模式最后加载，确保打字机留白不被皮肤排版规则覆盖。 -->
+    <link rel="stylesheet" href="/styles/classic-navigation.css">
     <link rel="stylesheet" href="/styles/writing-modes.css">
 </head>
 <body>
@@ -88,10 +89,31 @@
                 </svg>
             </button>
         </div>
+        <div class="titlebar-navigation">
+            <button id="sidebarToggle" type="button" class="titlebar-btn" aria-controls="sidebar" aria-expanded="true">
+                <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M7 3v12"/>
+                </svg>
+            </button>
+            <div id="documentHistoryControls" class="document-history-controls"></div>
+        </div>
         <!-- 拖拽区域 -->
         <div class="titlebar-title" data-tauri-drag-region></div>
-        <!-- 右侧：主题切换 + Windows 窗口控制 -->
+        <button id="paperTitle" class="titlebar-btn" type="button" hidden>
+            <span></span>
+        </button>
         <div class="titlebar-right">
+            <button id="documentSearch" type="button" class="titlebar-btn" hidden aria-expanded="false">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/>
+                </svg>
+            </button>
+            <button id="documentActions" type="button" class="titlebar-btn" hidden aria-expanded="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8" fill="none"/>
+                    <circle cx="7.6" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="16.4" cy="12" r="1.25"/>
+                </svg>
+            </button>
             <button id="theme-toggle" class="titlebar-btn titlebar-theme-toggle" aria-label="切换主题">
                 <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="5"/>
@@ -143,6 +165,7 @@
 
     <!-- 主内容区 -->
     <div class="content-wrapper">
+        <div id="paperWelcome"></div>
         <!-- 文档栏头部：标签只属于主栏，副栏使用紧凑文档头。 -->
         <div id="paneHeaderRow" class="pane-header-row">
             <div id="primaryPaneHeader" class="pane-header pane-header--primary" data-pane-id="primary">
@@ -171,9 +194,8 @@
             </div>
         </div>
 
-        <!-- 文档导航与 Markdown 编辑控件共享一行，各自控制显隐。 -->
+        <!-- 可选的 Markdown 格式工具栏。 -->
         <div class="document-toolbar">
-            <div id="documentHistoryControls" class="document-history-controls"></div>
             <div id="markdownToolbar" class="md-toolbar"></div>
         </div>
 
@@ -192,10 +214,13 @@
 
         <!-- 状态栏 -->
         <div id="statusBar" class="status-bar" role="status" aria-live="polite">
+            <span id="readingStatus" aria-live="off" hidden></span>
+            <button id="statusBarTask" type="button" hidden></button>
             <div id="statusBarPath" class="status-item status-item-path"></div>
             <div id="statusBarProgress" class="status-item status-item-progress" aria-hidden="true">
                 <span class="status-progress-indicator" aria-hidden="true"></span>
                 <span id="statusBarProgressText" class="status-progress-text"></span>
+                <button id="dismissProgress" type="button" hidden>×</button>
             </div>
             <div id="statusBarZoom" class="status-item status-item-zoom">
                 <button type="button" class="status-zoom-btn" data-zoom="out" aria-label="缩小">−</button>

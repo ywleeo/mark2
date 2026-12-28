@@ -215,17 +215,10 @@ export class AiWritingEntryManager {
 
         const hint = document.createElement('div');
         hint.className = 'ai-writing-cursor-hint ai-writing-cursor-hint--compact';
-        const openActions = event => {
-            event.preventDefault();
-            event.stopPropagation();
-            this.showActionHint();
-        };
-        hint.addEventListener('pointerdown', openActions);
-        hint.addEventListener('mousedown', openActions);
-        this.hintCleanups.push(() => {
-            hint.removeEventListener('pointerdown', openActions);
-            hint.removeEventListener('mousedown', openActions);
-        });
+        const preserveSelection = event => event.preventDefault();
+        hint.addEventListener('mousedown', preserveSelection);
+        this.hintCleanups.push(() => hint.removeEventListener('mousedown', preserveSelection));
+        this.hintCleanups.push(addClickHandler(hint, () => this.showActionHint(), { preventDefault: true }));
 
         const trigger = createAiWritingBadge({
             tagName: 'button',
@@ -341,11 +334,10 @@ export class AiWritingEntryManager {
         };
         hint.addEventListener('mousedown', guard);
         hint.addEventListener('pointerdown', guard);
-        hint.addEventListener('click', guard);
+        this.hintCleanups.push(addClickHandler(hint, guard, { preventDefault: true }));
         this.hintCleanups.push(() => {
             hint.removeEventListener('mousedown', guard);
             hint.removeEventListener('pointerdown', guard);
-            hint.removeEventListener('click', guard);
         });
     }
 

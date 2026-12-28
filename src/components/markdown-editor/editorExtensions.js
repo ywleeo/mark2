@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { closeHistory } from '@tiptap/pm/history';
+import { blockEditMeta, createBlockEditingPlugin } from './blockEditing.js';
 import StarterKit from '@tiptap/starter-kit';
 import { UndoRedo } from '@tiptap/extensions';
 import TaskList from '@tiptap/extension-task-list';
@@ -243,6 +244,7 @@ export function createEditorExtensions(lowlight) {
                                 if (reset) return reset;
                                 if (!tr.docChanged) return value;
                                 if (tr.getMeta('addToHistory') === false) return value;
+                                if (tr.getMeta(blockEditMeta)) return { pendingClose: true };
                                 for (const step of tr.steps) {
                                     const slice = step.slice;
                                     if (!slice || slice.size === 0) continue;
@@ -279,33 +281,10 @@ export function createEditorExtensions(lowlight) {
                 ];
             },
         }),
-        // 空 code block 的 IME 拼音双插 bug 修复
-        // 用 appendTransaction 拦截每个事务：一旦 selection 落在空 codeBlock（含 input rule 刚创建的那一瞬），
-        // 立即追加一个 \u200B 占位，让 ProseMirror 在 composition 开始前就有文本节点可替换。
-        // \u200B 在序列化时由 MarkdownPreprocessor.serializeMarkdown 统一清除，不会写入 .md。
-        // 只处理 codeBlock：paragraph/heading 会破坏 markdown input rules。
         Extension.create({
-            name: 'imeEmptyCodeBlockFix',
+            name: 'blockEditing',
             addProseMirrorPlugins() {
-                return [
-                    new Plugin({
-                        appendTransaction(transactions, oldState, newState) {
-                            const docChanged = transactions.some(tr => tr.docChanged);
-                            const selChanged = !oldState.selection.eq(newState.selection);
-                            if (!docChanged && !selChanged) return null;
-                            // \u7528\u6237\u5728\u5220\u9664\u65F6\u4E0D\u8981\u56DE\u586B \u200B\uFF0C\u5426\u5219\u7A7A codeBlock \u6C38\u8FDC\u5220\u4E0D\u6389\uFF1A
-                            // Backspace \u5220\u6389 \u200B \u2192 \u6B64\u5904\u53C8\u8865\u4E00\u4E2A \u2192 \u6B7B\u5FAA\u73AF
-                            if (newState.doc.content.size < oldState.doc.content.size) return null;
-                            const { $from, empty } = newState.selection;
-                            if (!empty) return null;
-                            if ($from.parent.type.name !== 'codeBlock') return null;
-                            if ($from.parent.content.size !== 0) return null;
-                            return newState.tr
-                                .insert($from.pos, newState.schema.text('\u200B'))
-                                .setMeta('addToHistory', false);
-                        },
-                    }),
-                ];
+                return [createBlockEditingPlugin()];
             },
         }),
         // Tab → 缩进列表项，或插入 4 个空格
@@ -315,6 +294,8 @@ export function createEditorExtensions(lowlight) {
                 return {
                     Tab: () => {
                         if (isEditorComposing(this.editor)) return false;
+                        // 表格扩展负责移到下一格，末格按 Tab 时追加一行。
+                        if (this.editor.isActive('table')) return false;
                         if (this.editor.commands.sinkListItem('listItem')) return true;
                         if (this.editor.commands.sinkListItem('taskItem')) return true;
                         return this.editor.commands.insertContent('    ');

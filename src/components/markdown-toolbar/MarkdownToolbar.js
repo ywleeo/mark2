@@ -12,18 +12,9 @@ import { dismissToolbarNotice, showToolbarNotice } from './ToolbarNotice.js';
 import { ToolbarOverflowMenu } from './ToolbarOverflowMenu.js';
 import { setupPageWidthDrag } from './PageWidthDrag.js';
 import { t } from '../../i18n/index.js';
-import { createStore } from '../../services/storage.js';
+import { applyPageWidths, CENTERED_WIDTH_KEY, pageWidthKey, savePageWidth } from './pageWidth.js';
 
-const store = createStore('toolbar');
 const CENTERED_WIDTH_MIN = 360;
-const CENTERED_WIDTH_KEY = 'contentCenteredWidth';
-const EDITORIAL_SINGLE_WIDTH_KEY = 'editorialSingleCenteredWidth';
-const EDITORIAL_DUAL_WIDTH_KEY = 'editorialDualCenteredWidth';
-const CENTERED_WIDTH_PROPERTIES = [
-    [CENTERED_WIDTH_KEY, '--markdown-centered-width'],
-    [EDITORIAL_SINGLE_WIDTH_KEY, '--markdown-editorial-single-width'],
-    [EDITORIAL_DUAL_WIDTH_KEY, '--markdown-editorial-dual-width'],
-];
 const CENTERED_WIDTH_EDGE_HIT_RADIUS = 18;
 const CENTERED_WIDTH_HANDLE_HALF_HEIGHT = 36;
 
@@ -521,7 +512,8 @@ export class MarkdownToolbar {
      */
     handleEmojiPicker() {
         // emoji 已收进「插入」下拉，没有独立按钮时锚定到下拉 trigger
-        const anchor = this.container?.querySelector('[data-action="emoji"]')
+        const anchor = !this.isVisible ? document.getElementById('documentActions')
+            : this.container?.querySelector('[data-action="emoji"]')
             || this.container?.querySelector('[data-action="insert"]');
         if (!anchor) return false;
         this.emojiPicker?.toggle(anchor);
@@ -587,31 +579,8 @@ export class MarkdownToolbar {
      * 居中布局由面板创建时固定启用，不再依赖工具栏按钮或历史开关值。
      */
     syncPageWidthLayout() {
-        this.applyCenteredContentWidthToPanes();
+        applyPageWidths();
         this.enablePageWidthHandle(this.getActiveMarkdownPane());
-    }
-
-    /**
-     * 投影 Classic 和 Editorial 单、双栏的页宽偏好，由 CSS 按当前布局选择。
-     * 没有保存值时走 CSS 自适应宽度。
-     */
-    applyCenteredContentWidth(markdownPane) {
-        for (const [key, property] of CENTERED_WIDTH_PROPERTIES) {
-            const width = Number(store.get(key, 0));
-            if (Number.isFinite(width) && width > 0) {
-                markdownPane.style.setProperty(property, `${width}px`);
-            } else {
-                markdownPane.style.removeProperty(property);
-            }
-        }
-    }
-
-    /**
-     * 把保存的页宽同时应用到主栏和副栏。
-     */
-    applyCenteredContentWidthToPanes() {
-        document.querySelectorAll('.view-pane.markdown-pane')
-            .forEach((pane) => this.applyCenteredContentWidth(pane));
     }
 
     /** 开启原有的短页宽手柄，靠近正文左右边沿时跟随鼠标显示。 */
@@ -678,9 +647,6 @@ export class MarkdownToolbar {
             if (!(maxWidth > 0)) return false;
 
             const editorRect = editorEl.getBoundingClientRect();
-            const isEditorial = document.documentElement.dataset.appSkin === 'editorial';
-            const editorialKey = document.body.classList.contains('is-dual-pane')
-                ? EDITORIAL_DUAL_WIDTH_KEY : EDITORIAL_SINGLE_WIDTH_KEY;
             this.pageWidthDragState = {
                 pointerId: event.pointerId,
                 edge,
@@ -688,7 +654,7 @@ export class MarkdownToolbar {
                 startWidth: editorRect.width,
                 lastWidth: editorRect.width,
                 maxWidth,
-                preferenceKey: isEditorial ? editorialKey : CENTERED_WIDTH_KEY,
+                preferenceKey: pageWidthKey(document.documentElement.dataset.appSkin, document.body.classList.contains('is-dual-pane')),
             };
         };
 
@@ -710,12 +676,8 @@ export class MarkdownToolbar {
             if (Math.abs(width - state.lastWidth) >= 0.5) {
                 state.lastWidth = width;
                 // Editorial 拖到最宽时恢复自适应，调整栏宽后正文随可用空间展开。
-                if (state.preferenceKey !== CENTERED_WIDTH_KEY && width === state.maxWidth) {
-                    store.remove(state.preferenceKey);
-                } else {
-                    store.set(state.preferenceKey, width);
-                }
-                this.applyCenteredContentWidthToPanes();
+                const auto = state.preferenceKey !== CENTERED_WIDTH_KEY && width === state.maxWidth;
+                savePageWidth(state.preferenceKey, auto ? null : width);
             }
             this.pageWidthHoverState = { edge: state.edge, clientY: event.clientY };
             this.updatePageWidthHandlePosition();

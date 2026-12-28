@@ -75,6 +75,10 @@ export function createRecentFilesActions(options = {}) {
             return;
         }
 
+        return openRecentPath(path);
+    }
+
+    async function openRecentPath(path) {
         logger.debug('准备打开最近项', { path });
 
         try {
@@ -166,6 +170,7 @@ export function createRecentFilesActions(options = {}) {
     return {
         updateRecentMenu,
         handleRecentItemClick,
+        openRecentPath,
         clearRecent,
     };
 }
