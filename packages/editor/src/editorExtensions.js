@@ -1,0 +1,295 @@
+import { Extension } from '@tiptap/core';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { closeHistory } from '@tiptap/pm/history';
+import { blockEditMeta, createBlockEditingPlugin } from './blockEditing.js';
+import StarterKit from '@tiptap/starter-kit';
+import { UndoRedo } from '@tiptap/extensions';
+import TaskList from '@tiptap/extension-task-list';
+import { TableRow } from '@tiptap/extension-table-row';
+import { TableCell } from '@tiptap/extension-table-cell';
+import { TableHeader } from '@tiptap/extension-table-header';
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { codeBlockView } from './CodeBlockView.js';
+import { tableHighlightPlugin } from './objectEditing.js';
+import Link from '@tiptap/extension-link';
+import { CustomTaskItem } from './CustomTaskItem.js';
+import { ImageRowLayout } from './ImageRowLayout.js';
+import { MathBlock, MathInline } from './MathBlock.js';
+import { DetailsBlock, DetailsSummary } from './DetailsBlock.js';
+import { DisableInlineCodeShortcut } from './DisableInlineCodeShortcut.js';
+import { SourcePos } from './SourcePos.js';
+import { TableSelectionGuard } from './TableSelectionGuard.js';
+import { AdaptiveTable } from './AdaptiveTable.js';
+
+/**
+ * 为 code block 内的 Markdown strong 标记提供显示层渲染。
+ * 只创建 decoration，不改 ProseMirror 文档，避免保存时污染用户原文。
+ */
+const CodeBlockMarkdownStrong = Extension.create({
+    name: 'codeBlockMarkdownStrong',
+
+    addProseMirrorPlugins() {
+        return [
+            new Plugin({
+                key: new PluginKey('codeBlockMarkdownStrong'),
+                props: {
+                    decorations(state) {
+                        const decorations = [];
+                        state.doc.descendants((node, pos) => {
+                            if (node.type.name !== 'codeBlock') {
+                                return;
+                            }
+
+                            const text = node.textContent || '';
+                            const contentStart = pos + 1;
+                            const strongPattern = /\*\*([^\n*](?:[^\n]*?[^\n*])?)\*\*/g;
+                            let match;
+                            while ((match = strongPattern.exec(text)) !== null) {
+                                const markerStart = contentStart + match.index;
+                                const contentFrom = markerStart + 2;
+                                const contentTo = markerStart + match[0].length - 2;
+                                const markerEnd = markerStart + match[0].length;
+
+                                if (contentFrom >= contentTo) {
+                                    continue;
+                                }
+
+                                decorations.push(
+                                    Decoration.inline(markerStart, contentFrom, { class: 'code-markdown-strong-marker' }),
+                                    Decoration.inline(contentFrom, contentTo, { class: 'code-markdown-strong' }),
+                                    Decoration.inline(contentTo, markerEnd, { class: 'code-markdown-strong-marker' })
+                                );
+                            }
+                        });
+                        return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
+                    },
+                },
+            }),
+        ];
+    },
+});
+
+/**
+ * 返回 MarkdownEditor 所需的 TipTap 扩展列表。
+ * 桌面由宿主接管全局快捷键，独立实例保留 TipTap 键位。
+ * @param {object} options - 编辑器扩展和宿主提供的操作。
+ */
+export function createEditorExtensions({
+    lowlight, copyCode, ui, image, extraBlocks = [], extensions = [],
+    globalShortcuts = false, linkOptions = {},
+}) {
+    /**
+     * 判断编辑器当前是否处于输入法组合输入中。
+     * 组合态下应尽量让原生 IME 处理按键，避免自定义快捷键污染候选确认流程。
+     * @param {import('@tiptap/core').Editor} editor - TipTap 编辑器实例
+     * @returns {boolean}
+     */
+    function isEditorComposing(editor) {
+        return Boolean(editor?.view?.composing);
+    }
+
+    return [
+        StarterKit.configure({
+            heading: { levels: [1, 2, 3, 4, 5, 6] },
+            codeBlock: false,
+            link: false,
+            trailingNode: false,
+            hardBreak: { keepMarks: true },
+            // 关掉 StarterKit 自带的 UndoRedo：它的 addKeyboardShortcuts 注册了 Mod-z/Mod-y，
+            // 会和全局 KeybindingManager 的 Mod+Z 双触发，一次 cmd+z 撤销两步。
+            undoRedo: false,
+        }),
+        // 自己挂 UndoRedo，但去掉键位——undo/redo 快捷键统一交给全局 KeybindingManager。
+        // 字符切分（historyGroupSplitter）+ 时间切分（newGroupDelay）双重兜底，
+        // 避免一长串无标点输入变成单一 group。
+        (globalShortcuts ? UndoRedo.extend({
+            addKeyboardShortcuts() { return {}; },
+        }) : UndoRedo).configure({ newGroupDelay: 500 }),
+        Link.configure({
+            openOnClick: false,
+            HTMLAttributes: { class: 'markdown-link' },
+            ...linkOptions,
+        }),
+        TaskList,
+        CustomTaskItem.configure({ nested: true }),
+        ...extraBlocks,
+        MathBlock,
+        MathInline,
+        DetailsBlock,
+        DetailsSummary,
+        SourcePos,
+        CodeBlockLowlight.extend({
+            addNodeView() { return props => codeBlockView(props, copyCode, ui); },
+        }).configure({
+            lowlight,
+            HTMLAttributes: { class: 'code-block hljs' },
+        }),
+        CodeBlockMarkdownStrong,
+        DisableInlineCodeShortcut,
+        TableSelectionGuard,
+        AdaptiveTable.configure({
+            resizable: false,
+            renderWrapper: true,
+            allowTableNodeSelection: true,
+        }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        image,
+        ImageRowLayout,
+        ...extensions,
+        // StarterKit 内各格式扩展自带固定键位。统一命令层在 document 捕获阶段先处理
+        // 当前有效绑定；若用户已改键，这里吞掉旧的 TipTap 默认键位，避免“改键后旧键仍生效”。
+        ...(globalShortcuts ? [Extension.create({
+            name: 'suppressBuiltInFormattingShortcuts',
+            priority: 1000,
+            addKeyboardShortcuts() {
+                const consume = () => !isEditorComposing(this.editor);
+                const shortcuts = {
+                    'Mod-b': consume,
+                    'Mod-B': consume,
+                    'Mod-i': consume,
+                    'Mod-I': consume,
+                    'Mod-e': consume,
+                    'Mod-Shift-s': consume,
+                    'Mod-Shift-S': consume,
+                    'Mod-Shift-b': consume,
+                    'Mod-Shift-7': consume,
+                    'Mod-Shift-8': consume,
+                };
+                for (let level = 1; level <= 6; level += 1) {
+                    shortcuts[`Mod-Alt-${level}`] = consume;
+                }
+                return shortcuts;
+            },
+        })] : []),
+        // Ctrl-a/e → code block 内行首/行尾（macOS emacs 风格）
+        Extension.create({
+            name: 'codeBlockLineNavigation',
+            addKeyboardShortcuts() {
+                return {
+                    'Ctrl-a': ({ editor }) => {
+                        const { state, view } = editor;
+                        const { $from } = state.selection;
+                        if ($from.parent.type.name !== 'codeBlock') return false;
+                        const text = $from.parent.textContent;
+                        const lineStart = text.lastIndexOf('\n', $from.parentOffset - 1) + 1;
+                        view.dispatch(state.tr.setSelection(
+                            TextSelection.create(state.doc, $from.start() + lineStart)
+                        ));
+                        return true;
+                    },
+                    'Ctrl-e': ({ editor }) => {
+                        const { state, view } = editor;
+                        const { $from } = state.selection;
+                        if ($from.parent.type.name !== 'codeBlock') return false;
+                        const text = $from.parent.textContent;
+                        const next = text.indexOf('\n', $from.parentOffset);
+                        const lineEnd = next === -1 ? text.length : next;
+                        view.dispatch(state.tr.setSelection(
+                            TextSelection.create(state.doc, $from.start() + lineEnd)
+                        ));
+                        return true;
+                    },
+                };
+            },
+        }),
+        // Shift+Enter → 段落内硬换行；Enter 走 TipTap 默认（分段 / 列表项拆分）
+        Extension.create({
+            name: 'customEnterBehavior',
+            addKeyboardShortcuts() {
+                return {
+                    'Shift-Enter': () => {
+                        if (isEditorComposing(this.editor)) return false;
+                        const { $from } = this.editor.state.selection;
+                        if ($from.parent.type.name !== 'paragraph') return false;
+                        for (let d = $from.depth; d > 0; d--) {
+                            const node = $from.node(d);
+                            if (node.type.name === 'listItem' || node.type.name === 'taskItem') return false;
+                        }
+                        return this.editor.commands.setHardBreak();
+                    },
+                };
+            },
+        }),
+        // Sublime 风格 undo 切分：插入了换行/空格/标点的 transaction 之后关闭当前 history group。
+        // 注意：prosemirror-history 会忽略带 appendedTransaction meta 的 tr（plugin appendTransaction 返回的 tr 自带此 meta），
+        // 所以 closeHistory 必须从 view 层手动 dispatch（不走 appendTransaction 钩子）。
+        Extension.create({
+            name: 'historyGroupSplitter',
+            addProseMirrorPlugins() {
+                const SPLIT_CHAR = /[\s\p{P}]/u;
+                const splitterKey = new PluginKey('historyGroupSplitter');
+                return [
+                    new Plugin({
+                        key: splitterKey,
+                        state: {
+                            init: () => ({ pendingClose: false }),
+                            apply(tr, value) {
+                                // 我们手动 dispatch 的 close tr 上携带这个 meta，借此重置 pendingClose
+                                const reset = tr.getMeta(splitterKey);
+                                if (reset) return reset;
+                                if (!tr.docChanged) return value;
+                                if (tr.getMeta('addToHistory') === false) return value;
+                                if (tr.getMeta(blockEditMeta)) return { pendingClose: true };
+                                for (const step of tr.steps) {
+                                    const slice = step.slice;
+                                    if (!slice || slice.size === 0) continue;
+                                    const text = slice.content.textBetween(0, slice.content.size, '\n', '');
+                                    if (text && SPLIT_CHAR.test(text)) return { pendingClose: true };
+                                    if (slice.openStart > 0 || slice.openEnd > 0) return { pendingClose: true };
+                                }
+                                return value;
+                            },
+                        },
+                        view(editorView) {
+                            let imeGuardUntil = 0;
+                            const onCompEnd = () => { imeGuardUntil = Date.now() + 50; };
+                            editorView.dom.addEventListener('compositionend', onCompEnd);
+                            return {
+                                update(view) {
+                                    const { pendingClose } = splitterKey.getState(view.state);
+                                    if (!pendingClose) return;
+                                    if (view.composing || Date.now() < imeGuardUntil) return;
+                                    queueMicrotask(() => {
+                                        if (view.isDestroyed) return;
+                                        const cur = splitterKey.getState(view.state);
+                                        if (!cur.pendingClose) return;
+                                        const tr = closeHistory(view.state.tr).setMeta(splitterKey, { pendingClose: false });
+                                        view.dispatch(tr);
+                                    });
+                                },
+                                destroy() {
+                                    editorView.dom.removeEventListener('compositionend', onCompEnd);
+                                },
+                            };
+                        },
+                    }),
+                ];
+            },
+        }),
+        Extension.create({
+            name: 'blockEditing',
+            addProseMirrorPlugins() {
+                return [createBlockEditingPlugin(), tableHighlightPlugin()];
+            },
+        }),
+        // Tab → 缩进列表项，或插入 4 个空格
+        Extension.create({
+            name: 'tabIndent',
+            addKeyboardShortcuts() {
+                return {
+                    Tab: () => {
+                        if (isEditorComposing(this.editor)) return false;
+                        // 表格扩展负责移到下一格，末格按 Tab 时追加一行。
+                        if (this.editor.isActive('table')) return false;
+                        if (this.editor.commands.sinkListItem('listItem')) return true;
+                        if (this.editor.commands.sinkListItem('taskItem')) return true;
+                        return this.editor.commands.insertContent('    ');
+                    },
+                };
+            },
+        }),
+    ];
+}

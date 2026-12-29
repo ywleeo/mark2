@@ -1,4 +1,4 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { MarkdownImage as BaseImage } from '@mark2/editor/MarkdownImage';
 import { createMarkdownTokenizer } from '@mark2/renderer/model';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
@@ -10,62 +10,13 @@ import { proxifyImageUrl, shouldProxy } from './imageProxy.js';
 // 任务列表类型常量
 export const TASK_ITEM_TYPE = 'taskItem';
 
-// Tiptap 自定义图片节点
-export const MarkdownImage = Node.create({
-    name: 'image',
-    inline: true,
-    group: 'inline',
-    draggable: true,
-    selectable: true,
-    addAttributes() {
-        return {
-            src: {
-                default: null,
-            },
-            alt: {
-                default: null,
-            },
-            title: {
-                default: null,
-            },
-            displayWidth: {
-                default: null,
-                parseHTML: el => Number(el.getAttribute('data-mark2-width')) || null,
-                renderHTML: ({ displayWidth: width }) => Number.isInteger(width) && width >= 30 && width <= 100
-                    ? { 'data-mark2-width': width, style: 'width:' + width + '%;height:auto' } : {},
-            },
-            dataOriginalSrc: {
-                default: null,
-                parseHTML: element => element.getAttribute('data-original-src'),
-                renderHTML: attributes => {
-                    if (!attributes.dataOriginalSrc) {
-                        return {};
-                    }
-                    return { 'data-original-src': attributes.dataOriginalSrc };
-                },
-            },
-        };
-    },
-    parseHTML() {
-        return [
-            {
-                tag: 'img[src]',
-            },
-        ];
-    },
-    renderHTML({ HTMLAttributes }) {
-        const attrs = { ...HTMLAttributes };
-        // 外链 http(s) 图片走 Rust 代理，绕开 CDN 的 CORS/Referer 防盗链；
-        // 仅在没预先改写过（如 markdown-it 渲染时已改写）时才处理新粘贴/插入的图片。
-        const src = attrs.src;
-        if (shouldProxy(src)) {
-            attrs.src = proxifyImageUrl(src);
-            if (!attrs['data-original-src']) {
-                attrs['data-original-src'] = src;
-            }
+export const MarkdownImage = BaseImage.configure({
+    mapAttributes(attrs) {
+        if (shouldProxy(attrs.src)) {
+            attrs['data-original-src'] ||= attrs.src;
+            attrs.src = proxifyImageUrl(attrs.src);
         }
-        // referrerpolicy=no-referrer 绕开图床的 referer 防盗链（常见于微信图床等）
-        return ['img', mergeAttributes(attrs, { referrerpolicy: 'no-referrer' })];
+        return attrs;
     },
 });
 

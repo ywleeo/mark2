@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>Mark2 · Editor</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin: 0; background: #faf8f4; color: #272a28; }
+main { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,28rem),1fr)); gap: 1px; background: #dedbd6; }
+article { padding: 3vw; background: white; min-width: 0; }
+article + article { background: #faf8f4; }
+header { font: 13px system-ui; color: #676967; letter-spacing: .04em; }
+details { padding: 1em; font: 14px system-ui; }
+pre { white-space: pre-wrap; }
+</style>
+<main>
+<article><header>Classic</header><section id="classic"></section></article>
+<article><header>Editorial</header><section id="editorial"></section></article>
+</main>
+<details><summary>查看两份 Markdown</summary><pre></pre></details>
+<script type="module" src="./main.js"></script></html>

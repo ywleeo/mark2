@@ -1,0 +1,52 @@
+@import '@mark2/renderer/style.css';
+
+.mark2-editor .ProseMirror { outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 4em; }
+.mark2-editor .ProseMirror pre { white-space: pre; }
+.mark2-editor .ProseMirror-selectednode { outline: 2px solid var(--m2-accent); }
+.mark2-editor .ProseMirror-separator { display: inline !important; width: 0; height: 0; margin: 0; }
+.mark2-editor .ProseMirror li { position: relative; }
+.mark2-editor [data-type="taskItem"] { display: flex; align-items: baseline; gap: .45em; }
+.mark2-editor [data-type="taskItem"] p { margin: 0; }
+.mark2-editor :is(.object-target, .object-range, .selectedCell) { background: var(--m2-fill); outline: 1px solid var(--m2-accent); }
+.mark2-editor :is(button, input, textarea) { font: inherit; color: inherit; }
+.mark2-editor button { border: 0; background: none; cursor: pointer; padding: 5px 9px; border-radius: 5px; }
+.mark2-editor button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.mark2-editor button[aria-pressed=true] { color: var(--mark2-accent, #447ec3); }
+.mark2-editor .code-block-actions { display: flex; justify-content: space-between; user-select: none; font: 12px system-ui; }
+.mark2-editor .code-block-actions button::after { content: attr(data-label); }
+.mark2-editor .mark2-menu, .mark2-editor dialog {
+    color: CanvasText; background: Canvas; font: 14px/1.45 system-ui;
+    padding: 7px; border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    box-shadow: 0 8px 30px #0002; border-radius: 12px; max-height: min(70vh, 560px); overflow: auto;
+}
+.mark2-editor .mark2-menu { position: fixed; z-index: 1000; min-width: 205px; }
+.mark2-editor .mark2-menu button { display: flex; width: 100%; align-items: center; gap: .65em; }
+.mark2-editor .mark2-menu small { margin-left: auto; }
+.mark2-editor .mark2-menu > div { opacity: .6; font-size: 12px; padding: 6px 10px; }
+.mark2-editor .mark2-menu hr { opacity: .25; }
+.mark2-editor .mark2-menu .object-widths { display: flex; }
+.mark2-editor .mark2-menu .danger { color: #c94839; }
+.mark2-editor dialog { width: min(28rem, 80vw); padding: 1.4em; }
+.mark2-editor dialog label, .mark2-editor dialog output { display: block; margin: 1em 0; overflow: auto; }
+.mark2-editor dialog :is(input,textarea,img) { box-sizing: border-box; width: 100%; margin-top: .5em; }
+.mark2-editor dialog textarea { min-height: 6em; }
+.mark2-editor dialog footer { display: flex; justify-content: flex-end; gap: .5em; }
+.mark2-editor dialog footer button:last-child { background: var(--mark2-accent, #3871b8); color: white; }
+.mark2-editor.resizing-image img.ProseMirror-selectednode { width: var(--preview-image-width) !important; }
+@media print { .mark2-editor .code-block-actions, .mark2-editor .mark2-menu { display: none !important; } }
+.mark2-image-frame { position: fixed; pointer-events: none; z-index: 900; }
+.mark2-image-frame [data-corner] {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--content-bg, white);
+    border: 1.5px solid var(--editorial-accent, var(--classic-palette-accent, var(--accent-color, #4285d4)));
+    pointer-events: auto;
+    touch-action: none;
+}
+.mark2-image-frame span::before { content: ''; position: absolute; inset: -5px; }
+.mark2-image-frame [data-corner=nw] { left: -6px; top: -6px; cursor: nwse-resize; }
+.mark2-image-frame [data-corner=ne] { right: -6px; top: -6px; cursor: nesw-resize; }
+.mark2-image-frame [data-corner=sw] { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.mark2-image-frame [data-corner=se] { right: -6px; bottom: -6px; cursor: nwse-resize; }

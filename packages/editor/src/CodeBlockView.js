@@ -1,17 +1,15 @@
-import { addClickHandler } from '../../utils/PointerHelper.js';
-import { t } from '../../i18n/index.js';
-import { copyButtonIcon } from '../../icons/uiIcons.js';
+import { addClickHandler } from '@mark2/renderer/pointer';
 
 export const languages = {
     python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', sql: 'SQL', bash: 'Shell',
     json: 'JSON', html: 'HTML', css: 'CSS', java: 'Java', go: 'Go', rust: 'Rust', cpp: 'C++', swift: 'Swift',
 };
 
-export function languageLabel(id) {
+export function languageLabel(id, t) {
     return id && id !== 'plaintext' ? (Object.hasOwn(languages, id) ? languages[id] : id) : t('object.plain');
 }
 
-export function codeBlockView({ node, getPos, editor }, copy) {
+export function codeBlockView({ node, getPos, editor }, copy, { t, copyButtonIcon }) {
     const dom = document.createElement('pre');
     dom.className = 'code-block hljs object-code';
     const contentDOM = document.createElement('code');
@@ -37,7 +35,7 @@ export function codeBlockView({ node, getPos, editor }, copy) {
         if (next.type !== node.type) return false;
         const id = next.attrs.language;
         if (node.attrs.language !== id || !lang.dataset.label) {
-            lang.dataset.label = languageLabel(id);
+            lang.dataset.label = languageLabel(id, t);
             lang.setAttribute('aria-label', t('object.language') + ' · ' + lang.dataset.label);
             contentDOM.className = id ? 'language-' + id.split(/\s/)[0] : '';
         }
