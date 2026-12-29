@@ -48,7 +48,7 @@ import { createWorkspaceSearchController } from '../modules/workspaceSearchContr
 import { createTabSidebarStateController } from './tabSidebarStateController.js';
 import { createDocumentLibraryController } from '../modules/document-library/documentLibraryController.js';
 import { extractDocumentTitle } from '../modules/document-library/documentTitle.js';
-import { isDocumentWorkspace } from '../modules/document-library/documentNavigation.js';
+import { isDocumentWorkspace, isEditorial } from '../modules/document-library/documentNavigation.js';
 import { askDocumentClose, confirmDiscardAfterSaveFailure } from '../modules/navigation/documentCloseDialog.js';
 import { createTabContextController } from '../modules/tab-context-menu/tabContextController.js';
 import { t } from '../i18n/index.js';
@@ -201,7 +201,7 @@ export function createAppBootstrap({
 
         const paneLayout = new PaneLayout({
             paneManager,
-            getDocumentTitle: path => isDocumentWorkspace()
+            getDocumentTitle: path => isEditorial()
                 ? extractDocumentTitle(documentRegistry.getDocument(path)?.getContent?.() || '') || basename(path)
                 : basename(path),
             onCloseSecondary: () => { void requestCloseSecondary(); },
@@ -658,7 +658,7 @@ export function createAppBootstrap({
                 emptyClassic: !isDocumentWorkspace() && !appState.getCurrentFile(),
                 markdown: isMarkdownFilePath(appState.getCurrentFile()),
                 tabs: appState.getTabManager()?.getAllTabs().length ?? 0,
-                folders: appState.getFileTree()?.getRootPaths().length ?? 0,
+                folders: isEditorial() ? 0 : appState.getFileTree()?.getRootPaths().length ?? 0,
                 secondary: Boolean(paneManager.getSecondaryPane().documentPath),
                 searching: Boolean(document.querySelector('#sidebar #workspaceSearchHost:not([hidden])')),
             });
@@ -919,11 +919,19 @@ export function createAppBootstrap({
             getManager: () => appState.getMarkdownToolbarManager(),
             workspaceSearch: workspaceSearchController,
         });
+        documentLibraryController.bindNavigation(classicNavigation);
         appState.setCleanupFunction('classicNavigation', classicNavigation.dispose);
         const refreshNavigation = () => queueMicrotask(syncNavigation);
-        document.addEventListener('workspace-profile-changed', refreshNavigation);
+        let editorialMenu = isEditorial();
+        const refreshProfile = () => {
+            refreshNavigation();
+            if (editorialMenu === isEditorial()) return;
+            editorialMenu = isEditorial();
+            void updateRecentMenu();
+        };
+        document.addEventListener('workspace-profile-changed', refreshProfile);
         const stopNavigation = [
-            () => document.removeEventListener('workspace-profile-changed', refreshNavigation),
+            () => document.removeEventListener('workspace-profile-changed', refreshProfile),
             appState.onCurrentFileChange(refreshNavigation),
             paneManager.subscribe(refreshNavigation),
             documentManager.subscribe(({ type }) => {

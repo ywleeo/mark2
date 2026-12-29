@@ -1,51 +1,37 @@
 /** Editorial 的文档列表视图，只呈现文档操作，导航与存储由控制器注入。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
-import { lineIcon } from '../../icons/uiIcons.js';
 import { t } from '../../i18n/index.js';
 import { DocumentLibraryDrag } from './DocumentLibraryDrag.js';
 
 /** 文档目录的 DOM 与交互，列表刷新仅替换文档条目。 */
 export class DocumentLibraryView {
-    /** @param {HTMLElement} host - 侧栏宿主。 @param {object} actions - 新建、打开、搜索、移除和关闭回调。 */
+    /** @param {HTMLElement} host - 侧栏宿主。 @param {object} actions - 打开、排序和移除回调。 */
     constructor(host, actions) {
         this.host = host;
         this.actions = actions;
-        this.activePath = null;
         host.innerHTML = `
             <section class="document-library">
-                <div class="skin-masthead">
-                    <span class="skin-masthead__name" role="img" aria-label="Mark2"><span class="skin-masthead__word" aria-hidden="true">Mark</span><span class="skin-masthead__edition" aria-hidden="true">2</span></span>
-                    <button type="button" class="skin-masthead__action document-library__workspace-search" data-action="full-search" aria-label="${t('workspaceSearch.title')}" title="${t('workspaceSearch.title')}">
-                        ${lineIcon('<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/>', { size: 12, strokeWidth: 2 })}
-                    </button>
-                </div>
-                <header class="document-library__header">
-                    <h2>${t('documentLibrary.title')}</h2>
-                    <div class="document-library__actions">
-                        <button type="button" data-action="new" title="${t('documentLibrary.new')}" aria-label="${t('documentLibrary.new')}">＋</button>
-                        <button type="button" data-action="open">${t('documentLibrary.open')}</button>
-                    </div>
-                </header>
+                <div class="classic-caption">${t('documentLibrary.title')}</div>
                 <div class="document-library__status" role="status" aria-live="polite" hidden></div>
                 <nav class="document-library__list" aria-label="${t('documentLibrary.title')}"></nav>
             </section>`;
         this.list = host.querySelector('.document-library__list');
-        this.drag = new DocumentLibraryDrag(this.list, drop => {
-            this.keepScrollOnRender ||= Boolean(drop);
-            actions.finishDrag(drop);
-        });
+        this.previews = new IntersectionObserver(entries => {
+            for (const { target, isIntersecting } of entries) {
+                if (!isIntersecting || !this.list.contains(target)) continue;
+                this.previews.unobserve(target);
+                actions.readPreview(target.dataset.path);
+            }
+        }, { rootMargin: '160px 0px' });
+        this.drag = new DocumentLibraryDrag(this.list, actions.finishDrag);
         this.status = host.querySelector('[role="status"]');
         this.clickCleanup = addClickHandler(host, event => {
             const button = event.target.closest('button[data-action]');
             if (!button || button.disabled) return;
             const action = button.dataset.action;
             const entry = button.closest('[data-path]');
-            if (action === 'new') void actions.new();
-            if (action === 'open') void actions.open();
-            if (action === 'full-search') void actions.fullSearch();
             if (action === 'select') void actions.select(entry.dataset.path);
             if (action === 'remove') void actions.remove(entry.dataset.path);
-            if (action === 'close') void actions.close(entry.dataset.path);
         }, {
             shouldHandle: event => {
                 const button = event.target.closest('button[data-action]');
@@ -57,59 +43,39 @@ export class DocumentLibraryView {
 
     /** 使用 textContent 渲染正文标题，避免文档内容被当作 HTML。 */
     render(entries) {
+        this.previews.disconnect();
         const fragment = document.createDocumentFragment();
         for (const entry of entries) {
             const row = document.createElement('div');
             row.className = 'document-library__row';
-            row.classList.toggle('is-active', entry.active);
             row.dataset.path = entry.path;
-            row.toggleAttribute('data-reorderable', !entry.temporary);
+            row.toggleAttribute('data-reorderable', true);
             const select = document.createElement('button');
             select.type = 'button';
             select.className = 'document-library__entry';
             select.dataset.action = 'select';
-            select.title = entry.label;
-            if (entry.active) select.setAttribute('aria-current', 'page');
+            select.title = entry.label + '\n' + entry.path;
             const name = document.createElement('span');
             name.className = 'document-library__name';
             name.textContent = entry.label;
             select.append(name);
-            if (entry.dirty) {
-                const dirty = document.createElement('span');
-                dirty.className = 'document-library__dirty';
-                dirty.textContent = '●';
-                dirty.title = t('documentLibrary.unsaved');
-                dirty.setAttribute('aria-label', dirty.title);
-                select.append(dirty);
-            }
+            if (entry.excerpt) {
+                const excerpt = document.createElement('span');
+                excerpt.className = 'manuscript-excerpt';
+                excerpt.textContent = entry.excerpt;
+                select.append(excerpt);
+            } else this.previews.observe(row);
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'document-library__remove';
-            remove.dataset.action = entry.temporary ? 'close' : 'remove';
-            remove.textContent = entry.temporary ? '×' : '−';
-            remove.title = entry.temporary ? t('documentLibrary.close') : t('documentLibrary.remove');
+            remove.dataset.action = 'remove';
+            remove.textContent = '−';
+            remove.title = t('documentLibrary.remove');
             remove.setAttribute('aria-label', remove.title);
             row.append(select, remove);
             fragment.append(row);
         }
-        if (!entries.length) {
-            const empty = document.createElement('p');
-            empty.className = 'document-library__empty';
-            empty.textContent = t('documentLibrary.empty');
-            fragment.append(empty);
-        }
         this.list.replaceChildren(fragment);
-        // 跟随切换或保存置顶的文稿，拖拽完成后保留用户所见的落点。
-        const activePath = entries.find(entry => entry.active)?.path || null;
-        const activeIndex = entries.findIndex(entry => entry.active);
-        if (activePath && (activePath !== this.activePath ||
-            (activeIndex !== this.activeIndex && !this.keepScrollOnRender))) {
-            Array.from(this.list.children).find(row => row.dataset.path === activePath)
-                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
-        this.activePath = activePath;
-        this.activeIndex = activeIndex;
-        this.keepScrollOnRender = false;
     }
 
     /** 指针手势期间延迟替换列表，保留正在操作的行。 */
@@ -189,6 +155,7 @@ export class DocumentLibraryView {
     /** 卸载全部监听与视图。 */
     destroy() {
         this.cancelRename?.();
+        this.previews.disconnect();
         this.drag.destroy();
         this.clickCleanup?.();
         this.host.replaceChildren();

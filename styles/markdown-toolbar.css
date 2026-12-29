@@ -111,7 +111,7 @@
 
 /* 当前作用目标是状态提示，不能获得焦点或改变工具栏命令目标。 */
 .markdown-toolbar__context { display: none; }
-:root[data-workspace-profile='writing'] body.is-dual-pane .markdown-toolbar__context {
+:root[data-app-skin='editorial'] body.is-dual-pane .markdown-toolbar__context {
     display: block;
     flex: 0 0 auto;
     margin-left: auto;

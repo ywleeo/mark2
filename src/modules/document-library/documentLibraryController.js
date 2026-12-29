@@ -2,14 +2,13 @@
 import { DocumentHistory } from './DocumentHistory.js';
 import { DocumentLibraryView } from './DocumentLibraryView.js';
 import { buildDocumentLibraryEntries } from './documentLibraryModel.js';
-import { COMMAND_IDS } from '../../core/commands/commandIds.js';
 import { t } from '../../i18n/index.js';
 import { DocumentTitleReader } from './documentTitle.js';
 import { getViewModeForPath } from '../../utils/fileTypeUtils.js';
 import { DocumentLibraryContextMenu } from './DocumentLibraryContextMenu.js';
 import { createDocumentContextActions } from './documentLibraryActions.js';
 import { getPathIdentityKey } from '../../utils/pathUtils.js';
-import { getDocumentCloseTarget, isDocumentWorkspace } from './documentNavigation.js';
+import { getDocumentCloseTarget, isEditorial, openLibraryDocument } from './documentNavigation.js';
 import { isMissingDocumentError, pruneMissingDocuments } from './documentAvailability.js';
 import { createDocumentRemovalAction } from './documentRemoval.js';
 /** 创建 Editorial 文档导航，皮肤切换时保留文档历史。 */
@@ -17,12 +16,12 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
     documentRegistry, untitledFileManager, handleFileSelect, handleTabClose, getCurrentPath, saveDocument,
     executeCommand, history = new DocumentHistory() }) {
     let disposed = false;
+    let navigation;
     let frame = null;
     let titleTimer = null;
     let availabilityCheck = null;
     let refreshAfterDrag = false;
     const pendingEdits = new Set();
-    const isWriting = isDocumentWorkspace;
 
     /** 优先使用编辑器模型中的最新正文，后台磁盘读取不创建编辑器或文档会话。 */
     const memoryContent = path => {
@@ -38,7 +37,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
             if (content !== null) return content;
             if (!['markdown', 'code'].includes(getViewModeForPath(path))) return '';
             const metadata = await fileService.metadata(path);
-            if (metadata.file_size > 2 * 1024 * 1024) return '';
+            if (metadata.file_size > 2 * 1024 * 1024) return null;
             return fileService.readText(path);
         },
         onTitle: (path, title) => { history.setTitle(path, title); refresh(); },
@@ -50,23 +49,29 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         const active = documentManager.getActiveDocument();
         if (active && !documents.some(doc => doc.path === active.path)) documents.push(active);
         return buildDocumentLibraryEntries({ records, openDocuments: documents, activePath: active?.path,
-            titles: titleReader.titles });
+            titles: titleReader.titles, excerpts: titleReader.excerpts });
     };
 
     /** 合并生命周期事件导致的重复重绘。 */
     const refresh = () => {
-        if (disposed || frame !== null) return;
+        if (disposed || !navigation || frame !== null || !isEditorial()) return;
         frame = requestAnimationFrame(() => {
             frame = null;
-            if (isWriting()) {
+            if (isEditorial()) {
                 if (view.isDragging()) {
                     refreshAfterDrag = true;
                     return;
                 }
                 refreshAfterDrag = false;
                 const records = history.list();
-                view.render(entries(records));
-                for (const record of records) titleReader.ensure(record.path, record.title);
+                const all = entries(records);
+                // 已打开的文稿交给共享的文稿列表，原目录只显示其余磁盘文稿。
+                view.render(all.filter(entry => !entry.open));
+                navigation.syncLibrary(all);
+                // 已有标题的历史文稿在靠近可见区域时再读摘录。
+                for (const entry of all) {
+                    if (!entry.temporary && (entry.open || !entry.title)) titleReader.ensure(entry.path);
+                }
                 for (const doc of documentManager.getOpenDocuments()) {
                     if (doc.path.startsWith('untitled://') && !titleReader.titles.has(doc.path)) {
                         titleReader.update(doc.path, memoryContent(doc.path) || '');
@@ -82,7 +87,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
 
     /** 恢复、返回窗口及切换模式时清理失效历史，重复触发共享同一次校验。 */
     const checkAvailability = () => {
-        if (disposed || !isWriting() || availabilityCheck) return availabilityCheck;
+        if (disposed || !isEditorial() || availabilityCheck) return availabilityCheck;
         availabilityCheck = pruneMissingDocuments({ history,
             readMetadata: path => fileService.metadata(path), shouldKeep: hasUnsavedContent,
             isCurrent: () => !disposed,
@@ -90,14 +95,12 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         return availabilityCheck;
     };
 
-    /** 点击直接替换主栏内容；点击期间确认文件缺失时立即清理其历史入口。 */
+    /** 点击沿用文件夹的打开策略；点击期间确认文件缺失时立即清理其历史入口。 */
     const select = async path => {
         view.setStatus();
         try {
             if (!path.startsWith('untitled://')) await fileService.metadata(path);
-            await handleFileSelect(path);
-            // 导航可能被旧文档保存失败阻止；检查最终路径，不能误保存当前另一篇文档。
-            return getPathIdentityKey(getCurrentPath()) === getPathIdentityKey(path);
+            return await openLibraryDocument(path, { fileTree, handleFileSelect, getCurrentPath });
         } catch (error) {
             if (isMissingDocumentError(error)) {
                 if (!hasUnsavedContent(path)) history.remove(path);
@@ -118,16 +121,13 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         getCurrentPath, isOpen, close, select,
         removeRecord: path => history.remove(path) });
     const view = new DocumentLibraryView(host, {
-        new: () => executeCommand(COMMAND_IDS.DOCUMENT_NEW_UNTITLED),
-        open: () => executeCommand(COMMAND_IDS.APP_OPEN_FILE),
-        fullSearch: () => executeCommand(COMMAND_IDS.WORKSPACE_SEARCH),
+        readPreview: path => titleReader.ensure(path),
         finishDrag: drop => {
             if (drop) history.reorder(drop.source, drop.target, drop.position);
             if (refreshAfterDrag) refresh();
         },
         select,
         remove: path => remove(path).catch(error => { view.setStatus(error?.message || t('documentLibrary.openFailed')); }),
-        close,
     });
     const contextMenu = new DocumentLibraryContextMenu({
         container: host,
@@ -150,7 +150,11 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
 
     /** 文档打开、编辑、重命名与关闭都由既有管理器提供，临时路径不会持久化。 */
     const unsubscribeDocuments = documentManager.subscribe(event => {
-        if (event.type === 'rename') history.rename(event.oldPath, event.newPath);
+        if (event.type === 'rename') {
+            history.rename(event.oldPath, event.newPath);
+            const content = memoryContent(event.newPath);
+            if (content !== null) titleReader.update(event.newPath, content);
+        }
         if (event.path && (['open', 'activate'].includes(event.type) || (event.type === 'dirty' && event.dirty))) {
             history.touch(event.path, {
                 preserveExisting: event.type === 'open' && !event.document?.active,
@@ -159,7 +163,12 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
             const content = memoryContent(event.path);
             if (content !== null) titleReader.update(event.path, content);
         }
-        if (event.type === 'close' && event.path.startsWith('untitled://')) titleReader.titles.delete(event.path);
+        if (event.type === 'close' || event.type === 'rename') {
+            const path = event.type === 'rename' ? event.oldPath : event.path;
+            pendingEdits.delete(path);
+            titleReader.titles.delete(path);
+            titleReader.excerpts.delete(path);
+        }
         refresh();
     });
 
@@ -179,14 +188,14 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
         }, 240);
     });
 
-    /** 文档模式切换与文件夹模式使用独立视图，隐藏的文件树仍负责已有文件导航。 */
+    /** 文稿库只在 Editorial 的文件页中显示，皮肤切换不清空历史。 */
     const syncProfile = () => {
         contextMenu.hideMenu();
-        if (!isWriting()) {
+        if (!isEditorial()) {
             view.cancelRename?.();
             view.cancelDrag();
         }
-        host.hidden = !isWriting();
+        host.hidden = !isEditorial();
         refresh();
         void checkAvailability();
     };
@@ -194,6 +203,11 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
     window.addEventListener('focus', checkAvailability);
     syncProfile();
     return {
+        /** 导航在工作区恢复后才挂载，首次同步必须包含已经读入的标题。 */
+        bindNavigation(controller) {
+            navigation = controller;
+            refresh();
+        },
         /** 关闭临时预览时恢复来源，关闭正式文档时继续走侧栏移除事务。 */
         async closeActiveDocument() {
             const active = documentManager.getActiveDocument();
@@ -202,7 +216,7 @@ export function createDocumentLibraryController({ host, documentManager, fileSer
             if (!getCurrentPath()) return select(active.previewReturnPath);
             return false;
         },
-        /** 提供文档模式全文搜索范围，不再遍历旧工作区目录。 */
+        /** 提供 Editorial 额外的历史文稿全文搜索范围。 */
         getSavedPaths: () => history.list().map(record => record.path),
         /** 释放生命周期订阅和延迟刷新。 */
         destroy() {

@@ -10,6 +10,7 @@ import { checkDistributionUpdate } from '../modules/distributionUpdates.js';
 import { shareCurrentDocument } from '../modules/share/shareDocument.js';
 import { isMarkdownFilePath } from '../utils/fileTypeUtils.js';
 import { EXPORT_IDS } from './exportSetup.js';
+import { isDocumentWorkspace, isEditorial } from '../modules/document-library/documentNavigation.js';
 import { isAuxiliaryInput } from '../core/commands/KeybindingManager.js';
 
 /**
@@ -182,7 +183,7 @@ export function createCommandHandlers(deps) {
         },
         onMarkdownAction: executeMarkdownAction,
         // 文档工作区的打开入口只选择文件；保存位置仍由原有保存流程负责。
-        onOpen: () => document.documentElement.dataset.workspaceProfile === 'writing'
+        onOpen: () => isEditorial() || isDocumentWorkspace()
             ? openFileOnly() : openFileOrFolder(),
         onOpenFile: openFileOnly,
         onOpenFolder: openFolderOnly,

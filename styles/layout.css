@@ -1324,7 +1324,6 @@ body:is(.is-paper-view, .is-paper-empty) #titlebar {
 body:is(.is-paper-view, .is-paper-empty) .titlebar-title { min-width: 0; padding: 0; }
 #paperWelcome,
 body.is-paper-empty :is(#paneHeaderRow, #contentArea, .status-bar:not(.has-feedback)),
-body.is-paper-view #theme-toggle,
 #paperTitle,
 body.is-paper-view.is-single-article.is-sidebar-hidden #sidebarToggle,
 body.is-paper-view:not(.is-dual-pane):has(#paperTitle:not([hidden])) #paneHeaderRow:not(:has(.is-renaming)),
@@ -1369,7 +1368,6 @@ body.is-paper-view #titlebar :is(#documentActions, #documentSearch)[aria-expande
     opacity: 1;
     background: var(--tab-hover-bg);
 }
-:root:not(.platform-windows) body.is-paper-view .titlebar-right { margin-right: 8px; }
 :root.platform-windows body.is-paper-view #paperTitle { max-width: calc(100% - 440px); }
 @media (max-width: 540px) {
     :root.platform-windows body.is-paper-view #paperTitle:not([hidden]) { position: static; transform: none; max-width: 21vw; }

@@ -3,7 +3,7 @@ import { rememberSecurityScopes } from '../services/securityScopeService.js';
 import { getPathIdentityKey, basename } from '../utils/pathUtils.js';
 import { isSpreadsheetFilePath, isCsvFilePath } from '../utils/fileTypeUtils.js';
 import { t } from '../i18n/index.js';
-import { prepareDocumentOpen } from './document-library/documentNavigation.js';
+import { isEditorial, prepareDocumentOpen } from './document-library/documentNavigation.js';
 import { isFileAccessPermissionError } from '../utils/fileAccessErrors.js';
 import { recheckDiskConflict } from '../core/documents/DocumentConflict.js';
 
@@ -251,6 +251,7 @@ export function createFileOperations({
                 const isDir = await fileService.isDirectory(resolvedPath);
 
                 if (isDir) {
+                    if (isEditorial()) continue;
                     await fileTree.loadFolder(resolvedPath);
                     // 记录文件夹打开历史
                     if (recentFilesService && typeof recentFilesService.recordOpen === 'function') {

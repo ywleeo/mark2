@@ -1,5 +1,5 @@
 /**
- * 应用皮肤注册表：皮肤负责布局与交互，配色方案负责颜色。
+ * 应用皮肤注册表：两套皮肤共用文稿工作区，配色方案负责颜色。
  * 经典皮肤保留用户既有的 Markdown 主题设置，避免升级后改变原有外观。
  */
 export const APP_SKINS = Object.freeze({
@@ -30,7 +30,7 @@ export const APP_SKINS = Object.freeze({
     }),
     editorial: Object.freeze({
         markdownTheme: 'editorial',
-        workspaceProfile: 'writing',
+        workspaceProfile: 'general',
         defaultColorScheme: 'terracotta',
         colorSchemes: Object.freeze([
             Object.freeze({

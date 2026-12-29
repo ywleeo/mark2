@@ -1,6 +1,5 @@
 /**
- * 文档导航历史（浏览器式后退 / 前进）。Classic 主栏共用访问栈，
- * Editorial 使用独立的 shared-preview 栈，另保留按路径分组的接口。
+ * 文档导航历史（浏览器式后退 / 前进）。两套皮肤的主栏共用访问栈，另保留按路径分组的接口。
  *
  * - toolbarController 在文档切换时调用 setActiveLane + record
  * - file tab 因跟链接跳转 / 重命名导致路径变化时，由 navigationController /
@@ -8,7 +7,7 @@
  * - 实际跳转交给 navigationController 注入的 navigator 执行，本模块不直接碰 fileTree
  */
 
-// Classic 主栏包括未落盘文稿，独立于 Editorial 预览与旧版按文件分组的历史。
+// 主栏包括未落盘文稿，独立于旧版预览与旧版按文件分组的历史。
 export const CLASSIC_HISTORY = Symbol('classic');
 const MAX_ENTRIES = 100;
 

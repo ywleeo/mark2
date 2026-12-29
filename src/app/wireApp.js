@@ -462,7 +462,7 @@ const toolbarController = createToolbarController({
     getCodeEditor: () => getActivePaneContext().editorRegistry.getCodeEditor(),
     getCurrentFile: () => getActivePaneContext().documentPath,
     getPreviewReturnPath: (path) => documentManager.getDocumentByPath(path)?.previewReturnPath,
-    // Classic 前进后退跨文稿，Editorial 继续使用原来的预览历史。
+    // 两套皮肤共用跨文稿历史，旧版预览模式仍使用独立的访问栈。
     getNavLaneId: () => {
         const currentFile = getActivePaneContext().documentPath;
         if (!currentFile) return null;

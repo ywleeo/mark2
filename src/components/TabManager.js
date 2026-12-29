@@ -710,7 +710,9 @@ export class TabManager {
             e.preventDefault();
             this.callbacks.onCreateUntitled?.({ ext: 'txt' });
         });
-        this.root.appendChild(newTabBtn);
+        // Editorial 的新建入口和文稿切换同排，沿用相同的轻点与右键行为。
+        if (this.newTabHost) this.newTabHost.replaceChildren(newTabBtn);
+        else this.root.appendChild(newTabBtn);
 
         this.updateActiveState();
     }

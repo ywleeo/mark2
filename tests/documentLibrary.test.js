@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { DocumentHistory } from '../src/modules/document-library/DocumentHistory.js';
 import { buildDocumentLibraryEntries } from '../src/modules/document-library/documentLibraryModel.js';
 import { DocumentLibraryDrag } from '../src/modules/document-library/DocumentLibraryDrag.js';
-import { extractDocumentTitle, DocumentTitleReader } from '../src/modules/document-library/documentTitle.js';
+import { extractDocumentTitle, manuscriptPreview, DocumentTitleReader } from '../src/modules/document-library/documentTitle.js';
 import { createDocumentContextActions, getDocumentContextActions, documentRenameDestination }
     from '../src/modules/document-library/documentLibraryActions.js';
 import { COMMAND_IDS } from '../src/core/commands/commandIds.js';
 import { DocumentModel } from '../src/core/documents/DocumentModel.js';
 import { createDocumentManager } from '../src/core/documents/DocumentManager.js';
-import { prepareDocumentOpen, getDocumentCloseTarget, isDocumentWorkspace, resolveLinkPreviewReturnPath }
+import { prepareDocumentOpen, openLibraryDocument, getDocumentCloseTarget, isDocumentWorkspace, resolveLinkPreviewReturnPath }
     from '../src/modules/document-library/documentNavigation.js';
 import { getUntitledCloseContent } from '../src/modules/navigation/untitledClose.js';
 
@@ -441,4 +441,58 @@ test('临时文档保存先激活精确目标，打开失败时不会保存另�
     const unavailable = contextFixture({ select: async () => false });
     await unavailable.run('save', 'untitled://draft.md');
     assert.deepEqual(unavailable.calls, []);
+});
+
+
+test('文稿库重开成功后静默同步文件树，切换被阻止时不改选中项', async () => {
+    const selected = [];
+    let current = '/docs/b.md';
+    const deps = {
+        fileTree: {
+            addToOpenFiles() {},
+            selectFile: (path, opts) => selected.push({ path, opts }),
+        },
+        handleFileSelect: async () => {},
+        getCurrentPath: () => current,
+    };
+    assert.equal(await openLibraryDocument('/docs/a.md', deps), false);
+    assert.deepEqual(selected, []);
+    deps.handleFileSelect = async path => { current = path; };
+    assert.equal(await openLibraryDocument('/docs/a.md', deps), true);
+    assert.deepEqual(selected, [{ path: '/docs/a.md', opts: { silent: true, preserveFocus: true } }]);
+});
+
+test('Editorial 只在文稿库列出未打开的磁盘文件，关闭后恢复原排序和标题', () => {
+    const records = [{ path: '/work/1.md', title: '风' }, { path: '/work/2.md', title: '雨' }];
+    const openDocuments = [{ path: '/work/1.md' }, { path: 'untitled://3.md' }];
+    const closed = docs => buildDocumentLibraryEntries({ records, openDocuments: docs })
+        .filter(entry => !entry.open).map(entry => entry.label);
+    assert.deepEqual(closed(openDocuments), ['雨']);
+    assert.deepEqual(closed([]), ['风', '雨']);
+});
+
+test('手稿摘录清理元数据、标题、代码、图片和链接，不重复首句', () => {
+    const source = '---\nauthor: 示例\n---\n# 春天\n## 花园\n~~~js\ntext\n~~~\n![花](a.png)\n[院子](a.md)里开了**一朵花**。';
+    assert.deepEqual(manuscriptPreview(source), { title: '春天', excerpt: '院子里开了一朵花。' });
+    assert.deepEqual(manuscriptPreview('春天\n===\n> 午后的雨。'), { title: '春天', excerpt: '午后的雨。' });
+    assert.deepEqual(manuscriptPreview('第一句。第二句。'), { title: '第一句。', excerpt: '第二句。' });
+    assert.equal(manuscriptPreview('\n\n海边散步。今天有风。').excerpt, '今天有风。');
+    assert.equal(manuscriptPreview('海边\n散步。\n\n今天有风。').excerpt, '今天有风。');
+    assert.equal(manuscriptPreview('# 只有标题').excerpt, '');
+    assert.equal(manuscriptPreview('第一句。').excerpt, '');
+});
+
+test('标题不变时更新正文摘录，草稿与已关闭的文稿都可以显示摘录', () => {
+    const updates = [];
+    const reader = new DocumentTitleReader({ onTitle: path => updates.push(path) });
+    const path = '/work/note.md';
+    const draft = 'untitled://1.md';
+    reader.update(path, '# 日记\n今天下雨。');
+    reader.update(path, '# 日记\n今天晴了。');
+    reader.update(path, '# 日记\n今天晴了。');
+    reader.update(draft, '# 明天\n再去海边。');
+    assert.deepEqual(updates, [path, path, draft]);
+    const entries = buildDocumentLibraryEntries({ records: [{ path }], openDocuments: [{ path: draft }],
+        titles: reader.titles, excerpts: reader.excerpts });
+    assert.deepEqual(entries.map(e => [e.label, e.excerpt, e.open]), [['日记', '今天晴了。', false], ['明天', '再去海边。', true]]);
 });

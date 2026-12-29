@@ -89,16 +89,17 @@ export class DocumentLibraryDrag {
     /** 指针停在滚动边缘时继续滚动，使长列表也能拖到远处。 */
     scheduleScroll(state) {
         if (state.scrollFrame !== null) return;
-        const { left, right, top, bottom } = this.list.getBoundingClientRect();
+        const scroller = this.list.closest?.('.classic-list') || this.list;
+        const { left, right, top, bottom } = scroller.getBoundingClientRect();
         if (state.x < left || state.x > right || state.y < top || state.y > bottom) return;
         const edge = Math.min(30, (bottom - top) / 3);
         const direction = state.y < top + edge ? -1 : state.y > bottom - edge ? 1 : 0;
         if (!direction) return;
         state.scrollFrame = requestAnimationFrame(() => {
             state.scrollFrame = null;
-            const previous = this.list.scrollTop;
-            this.list.scrollTop += direction * 9;
-            if (this.list.scrollTop !== previous) {
+            const previous = scroller.scrollTop;
+            scroller.scrollTop += direction * 9;
+            if (scroller.scrollTop !== previous) {
                 this.updateTarget(state);
                 this.scheduleScroll(state);
             }

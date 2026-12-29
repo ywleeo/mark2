@@ -9,6 +9,7 @@ import {
     normalizeAppSkin,
     resolveAppColorScheme,
     resolveMarkdownTheme,
+    resolveWorkspaceProfile,
 } from '../src/config/appSkins.js';
 
 /** 从单个配色选择器块中读取十六进制颜色变量。 */
@@ -170,7 +171,9 @@ test('编辑部标题跟随用户选择的正文字体', async () => {
     ]);
     const headingRule = css.match(/\.tiptap-editor\[data-theme-appearance\] h1\s*\{([^}]*)\}/)?.[1];
 
-    assert.match(skinCss, /--editor-font-family:\s*Optima,\s*'Heiti SC',/);
+    assert.match(skinCss, /--editorial-list-font:[^;]*'PingFang SC'/);
+    assert.match(skinCss, /--editor-font-family:\s*var\(--editorial-list-font\)/);
+    assert.match(headingRule || '', /font-size: 1\.6em/);
     assert.match(headingRule || '', /font-family:\s*var\(--editor-font-family,/);
 });
 
@@ -227,7 +230,15 @@ test('目录文件名保留完整文本并由皮肤决定排版', async () => {
     assert.match(editorialCss, /-webkit-line-clamp: 2/);
 });
 
-/** 编辑部侧栏隐藏文件打开动作，并在 Logo 旁保留全局搜索入口。 */
+test('两套皮肤冷启动和切换外观时沿用同一个工作区', async () => {
+    assert.equal(resolveWorkspaceProfile('classic'), 'general');
+    assert.equal(resolveWorkspaceProfile('editorial'), 'general');
+    const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    assert.match(html, /dataset\.workspaceProfile = 'general'/);
+    assert.ok(html.indexOf('id="documentActions"') < html.indexOf('id="theme-toggle"'));
+});
+
+/** 全局搜索放在标题栏；文件夹操作仍使用原事件和菜单命令。 */
 test('编辑部侧栏不在箭头上覆盖打开链接', async () => {
     const renderer = await readFile(new URL('../src/components/file-tree/FileTreeRenderer.js', import.meta.url), 'utf8');
     const events = await readFile(new URL('../src/components/file-tree/FileTreeEvents.js', import.meta.url), 'utf8');
@@ -243,12 +254,10 @@ test('编辑部侧栏不在箭头上覆盖打开链接', async () => {
     assert.doesNotMatch(renderer, /section-action-label/);
     assert.match(events, /onOpenFileRequest\?\.\(\)/);
     assert.match(events, /onOpenFolderRequest\?\.\(\)/);
-    assert.doesNotMatch(css, /\.skin-masthead \{ display: none; \}/);
-    assert.doesNotMatch(css, /\.skin-masthead__actions\s*\{[^}]*display:\s*none/);
-    assert.match(css, /\.skin-masthead__name\s*\{[^}]*font-family:\s*Optima,/);
-    assert.match(css, /\.sidebar \.section-action-btn \{ display: none; \}/);
-    assert.ok(renderer.indexOf('id="workspaceSearchAction"') < renderer.indexOf('open-files-section'));
-    assert.match(css, /\.sidebar \.skin-masthead__action\s*\{/);
+    const navigation = await readFile(new URL('../styles/classic-navigation.css', import.meta.url), 'utf8');
+    assert.match(navigation, /#fileTree :is\(\.skin-masthead, \.open-files-section\)/);
+    assert.doesNotMatch(css, /\.sidebar \.section-action-btn\s*\{[^}]*display:\s*none/);
+    assert.match(css, /\.classic-segments button\[aria-pressed='true'\]/);
     assert.doesNotMatch(css, /\.section-header:is\(:hover, :focus-within\) \.section-action-btn/);
     assert.match(menu, /command: COMMAND_IDS\.APP_OPEN_FILE/);
     assert.match(menu, /command: COMMAND_IDS\.APP_OPEN_FOLDER/);
@@ -296,11 +305,12 @@ test('编辑部 Markdown 正文滚动条保持透明轨道', async () => {
 });
 
 /** 顶部保留连续操作区，不把可变的正文页宽强加给 tab 和 toolbar。 */
-test('编辑部 tab 与工具栏靠近侧栏边界，正文独立居中', async () => {
+test('编辑部文稿放入侧栏，工具栏与正文独立排版', async () => {
     const css = await readFile(new URL('../styles/skins/editorial.css', import.meta.url), 'utf8');
     const toolbar = await readFile(new URL('../src/components/markdown-toolbar/MarkdownToolbar.js', import.meta.url), 'utf8');
 
-    assert.match(css, /\.tab-bar\s*\{[^}]*padding-inline: clamp\(16px, 2vw, 28px\)/);
+    assert.match(css, /#sidebar #tabBar \.tab\.active/);
+    assert.doesNotMatch(css, /\.tab-bar\s*\{[^}]*padding-inline: clamp/);
     assert.match(css, /\.markdown-toolbar--dark\s*\{[^}]*padding-inline: clamp\(16px, 2vw, 28px\)/);
     assert.doesNotMatch(css, /\.tab-bar\s*\{[^}]*--markdown-centered-width/);
     assert.doesNotMatch(toolbar, /wrapper\.style\.setProperty\('--markdown-centered-width'/);

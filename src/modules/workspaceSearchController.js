@@ -1,3 +1,4 @@
+import { isEditorial } from './document-library/documentNavigation.js';
 import { searchWorkspace, cancelWorkspaceSearch } from '../api/workspaceSearch.js';
 import { WorkspaceSearchPanel } from '../components/WorkspaceSearchPanel.js';
 import { t } from '../i18n/index.js';
@@ -27,12 +28,13 @@ export function createWorkspaceSearchController(dependencies) {
     let debounceTimer = null;
     let requestSerial = 0;
 
-    /** 文档模式搜索文档历史，普通模式合并目录与打开文件；临时文档不进入磁盘搜索。 */
+    /** 两套皮肤都搜索已打开的文件，额外范围分别为 Classic 的目录树和 Editorial 的文稿库。 */
     const getSearchTargets = () => collectWorkspaceSearchTargets(
-        document.documentElement.dataset.workspaceProfile === 'writing' ? []
-            : fileTree?.getRootPaths?.() || Array.from(fileTree?.rootPaths || []),
-        document.documentElement.dataset.workspaceProfile === 'writing' ? getDocumentPaths?.() || []
-            : fileTree?.getOpenFilePaths?.() || Array.from(fileTree?.openFiles || []),
+        isEditorial() ? [] : fileTree?.getRootPaths?.() || Array.from(fileTree?.rootPaths || []),
+        [
+            ...(fileTree?.getOpenFilePaths?.() || fileTree?.openFiles || []),
+            ...(isEditorial() ? getDocumentPaths?.() || [] : []),
+        ],
         fileTree?.normalizePath?.bind(fileTree) || (path => path),
     );
 
@@ -80,13 +82,13 @@ export function createWorkspaceSearchController(dependencies) {
         const serial = ++requestSerial;
         const trimmedQuery = query.trim();
         if (!trimmedQuery) {
-            panel.setMessage(t('workspaceSearch.startTyping'));
+            panel.setMessage(t(isEditorial() ? 'documentLibrary.searchHint' : 'workspaceSearch.startTyping'));
             void cancelWorkspaceSearch().catch(() => {});
             return;
         }
         const roots = getSearchTargets();
         if (roots.length === 0) {
-            panel.setMessage(t('workspaceSearch.noFolder'));
+            panel.setMessage(t(isEditorial() ? 'documentLibrary.empty' : 'workspaceSearch.noFolder'));
             return;
         }
 
@@ -132,6 +134,8 @@ export function createWorkspaceSearchController(dependencies) {
         /** 显示工作区搜索，并确保侧栏处于可见状态。 */
         show(query) {
             if (typeof query === 'string') panel.input.value = query;
+            panel.input.placeholder = t(isEditorial() ? 'documentLibrary.search' : 'workspaceSearch.placeholder');
+            panel.input.setAttribute('aria-label', panel.input.placeholder);
             panel.show();
             onVisibilityChange?.();
             if (query && typeof query === 'string') {
@@ -139,8 +143,8 @@ export function createWorkspaceSearchController(dependencies) {
                 void executeSearch(panel.getRequest());
             } else if (!panel.getRequest().query) {
                 panel.setMessage(getSearchTargets().length > 0
-                    ? t('workspaceSearch.startTyping')
-                    : t('workspaceSearch.noFolder'));
+                    ? t(isEditorial() ? 'documentLibrary.searchHint' : 'workspaceSearch.startTyping')
+                    : t(isEditorial() ? 'documentLibrary.empty' : 'workspaceSearch.noFolder'));
             }
         },
 

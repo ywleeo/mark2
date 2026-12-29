@@ -43,6 +43,8 @@ export const defaultEditorSettings = {
     typewriterMode: false,
 };
 
+export const editorialTypography = Object.freeze({ fontSize: 15, lineHeight: 1.85 });
+
 function clamp(value, min, max) {
     if (!Number.isFinite(value)) {
         return min;
@@ -72,6 +74,7 @@ export function normalizeEditorSettings(candidate) {
 
     if (candidate && typeof candidate === 'object') {
         prefs.skin = normalizeAppSkin(candidate.skin);
+        if (prefs.skin === 'editorial') Object.assign(prefs, editorialTypography);
         prefs.colorSchemes = normalizeAppColorSchemes(candidate.colorSchemes);
 
         if (typeof candidate.theme === 'string') {

@@ -20,12 +20,12 @@
 [data-theme-appearance] .tiptap-editor h1,
 .tiptap-editor[data-theme-appearance] h1 {
     margin-top: 0.3em;
-    margin-bottom: 0.65em;
+    margin-bottom: 0.88em;
     color: var(--editorial-md-ink);
-    font-family: var(--editor-font-family, 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif);
-    font-size: 1.875em;
+    font-family: var(--editor-font-family, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif);
+    font-size: 1.6em;
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     line-height: 1.25;
 }
 
@@ -35,9 +35,9 @@
     padding-bottom: 0;
     border-bottom: 0;
     color: var(--editorial-md-ink);
-    font-size: 1.3125em;
-    font-weight: 650;
-    letter-spacing: -0.015em;
+    font-size: 1.15em;
+    font-weight: 600;
+    letter-spacing: 0;
     line-height: 1.4;
 }
 
@@ -51,8 +51,8 @@
 .tiptap-editor[data-theme-appearance] h3 {
     margin: 1.25em 0 0.5em;
     color: var(--editorial-md-ink);
-    font-size: 1.15em;
-    font-weight: 650;
+    font-size: 1.08em;
+    font-weight: 600;
     line-height: 1.45;
 }
 
@@ -61,7 +61,7 @@
     margin: 1.1em 0 0.45em;
     color: var(--editorial-md-ink);
     font-size: 1.05em;
-    font-weight: 650;
+    font-weight: 600;
     line-height: 1.5;
 }
 
@@ -123,7 +123,7 @@
 
 [data-theme-appearance] .tiptap-editor strong,
 .tiptap-editor[data-theme-appearance] strong {
-    font-weight: 650;
+    font-weight: 600;
 }
 
 [data-theme-appearance] .tiptap-editor a,
@@ -264,7 +264,7 @@
 .tiptap-editor[data-theme-appearance] .mermaid svg:not(.pele, [aria-roledescription='gantt'], [aria-roledescription^='stateDiagram']) text,
 [data-theme-appearance] .tiptap-editor .mermaid svg foreignObject *,
 .tiptap-editor[data-theme-appearance] .mermaid svg foreignObject * {
-    font-family: var(--editor-font-family, 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif) !important;
+    font-family: var(--editor-font-family, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif) !important;
 }
 
 [data-theme-appearance] .tiptap-editor .mermaid svg .node rect,

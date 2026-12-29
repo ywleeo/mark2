@@ -64,9 +64,10 @@
     --search-box-shadow: 0 18px 48px var(--editorial-palette-search-shadow, var(--editorial-palette-shadow, rgba(0, 0, 0, 0.2)));
 }
 
-/* 编辑器默认使用 Optima 搭配黑体 SC，自定义字体由根节点内联设置优先覆盖。 */
+/* 写作界面默认使用系统无衬线字体，自定义字体由根节点内联设置优先覆盖。 */
 :root[data-app-skin='editorial'] {
-    --editor-font-family: Optima, 'Heiti SC', 'PingFang SC', Candara, 'Microsoft YaHei', sans-serif;
+    --editorial-list-font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --editor-font-family: var(--editorial-list-font);
     --sidebar-row-height: 31px;
     --sidebar-row-x: 18px;
     --editorial-scrollbar-thumb: color-mix(
@@ -110,7 +111,7 @@
 
 :root[data-app-skin='editorial'] .titlebar-title {
     color: var(--editorial-rail-text);
-    font-family: 'Iowan Old Style', 'Songti SC', Georgia, serif;
+    font-family: var(--editorial-list-font);
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.03em;
@@ -124,103 +125,174 @@
     --text-color: var(--editorial-rail-text);
     --text-secondary: var(--editorial-rail-muted);
     --sidebar-section-title: var(--editorial-rail-muted);
-    --sidebar-row-hover-bg: color-mix(in srgb, var(--editorial-ink) 3%, transparent);
-    --sidebar-row-active-bg: transparent;
-    --file-selected-bg: transparent;
-    --file-icon-color: var(--editorial-rail-muted);
-    --folder-color: var(--editorial-rail-muted);
-    --sidebar-icon-muted: var(--editorial-rail-muted);
+    --sidebar-row-hover-bg: var(--classic-over);
+    --file-selected-bg: var(--classic-chosen);
+    --file-icon-color: var(--classic-muted);
+    --folder-color: var(--classic-muted);
+    --sidebar-icon-muted: var(--classic-muted);
     --app-text-regular: var(--editorial-rail-text);
-    --app-sidebar-divider: var(--sidebar-border);
-    --sidebar-row-radius: 0;
-    color: var(--editorial-rail-text);
-    position: relative;
-    background: linear-gradient(to bottom, var(--editorial-paper), var(--editorial-rail) 96px);
-    border-right: 0;
+    --app-sidebar-divider: var(--editorial-rule);
+    --sidebar-row-radius: 4px;
+    --sidebar-row-height: 32px;
 }
 
-/* 书脊分隔线在页眉下逐渐出现，避免窗口顶端留下突兀的直角缺口。 */
-:root[data-app-skin='editorial'] .sidebar::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: 1px;
-    background: linear-gradient(to bottom, transparent, var(--editorial-seam) 96px);
-    pointer-events: none;
-}
+:root:not([data-workspace-profile='writing']) .section-title__writing { display: none; }
 
-/* 印刷署名与全局操作共同构成高于文件栏目的侧栏页眉。 */
-:root[data-app-skin='editorial'] .skin-masthead {
-    margin: 12px 25px 4px;
-    min-height: 32px;
+/* 以同一条细线延续页眉和侧栏，沿用皮肤在明暗模式下的纸色、墨色与强调色。 */
+:root[data-app-skin='editorial'] body {
+    --classic-paper: var(--editorial-paper);
+    --classic-side: var(--editorial-rail);
+    --classic-line: var(--editorial-rule);
+    --classic-muted: color-mix(in srgb, var(--editorial-ink) 68%, var(--editorial-rail));
+    --classic-over: color-mix(in srgb, var(--editorial-ink) 5%, transparent);
+    --classic-tone: var(--editorial-accent);
+    --classic-chosen: color-mix(in srgb, var(--editorial-accent) 10%, transparent);
+    --classic-sheet: var(--editorial-paper);
 }
-
-/* 页眉署名用 Optima 大写字母和等高数字排版。 */
-:root[data-app-skin='editorial'] .skin-masthead__name {
-    align-items: baseline;
-    color: var(--editorial-muted);
-    font-family: Optima, Candara, sans-serif;
-    font-variant-numeric: lining-nums;
+:root[data-app-skin='editorial'] .app-menu__item[data-command='app.openFolder'] { display: none; }
+:root[data-app-skin='editorial'] #sidebar[data-classic-view] {
+    width: clamp(215px, 26vw, 254px);
+    font-family: var(--editorial-list-font);
+    container-type: inline-size;
 }
-
-:root[data-app-skin='editorial'] .skin-masthead__word,
-:root[data-app-skin='editorial'] .skin-masthead__edition {
-    font-size: 12px;
-    font-weight: 400;
-    letter-spacing: 0.16em;
-}
-
-:root[data-app-skin='editorial'] .sidebar .skin-masthead__action {
+:root[data-app-skin='editorial'] #sidebar .classic-segments {
+    align-items: center;
+    gap: 18px;
+    margin: 12px 20px 9px;
+    padding: 0 0 5px;
     border-radius: 0;
-    color: var(--editorial-rail-muted);
+    background: transparent;
+    border-bottom: 1px solid var(--editorial-rule);
 }
-
-:root[data-app-skin='editorial'] .sidebar .skin-masthead__action:is(:hover, :focus-visible) {
+:root[data-app-skin='editorial'] #sidebar .classic-segments button {
+    flex: none;
+    height: 33px;
+    padding: 0;
+    border-radius: 0;
+    font: 500 13px/1.4 var(--editorial-list-font);
+}
+:root[data-app-skin='editorial'] #sidebar .classic-segments button:hover {
+    background: transparent;
+    color: var(--editorial-ink);
+}
+:root[data-app-skin='editorial'] #sidebar .classic-segments button[aria-pressed='true'] {
     background: transparent;
     color: var(--editorial-accent);
-}
-
-:root:not([data-workspace-profile='writing']) .section-title__writing {
-    display: none;
-}
-
-:root[data-workspace-profile='writing'] .section-title__default {
-    display: none;
-}
-
-:root[data-app-skin='editorial'] .sidebar .section-header {
-    margin: 18px 25px 9px;
-    padding: 0 2px;
-    border-bottom: 0;
-}
-
-:root[data-app-skin='editorial'] .sidebar .section-title {
-    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+    box-shadow: none;
 }
-
-:root[data-workspace-profile='writing'] .sidebar .folders-section .section-header {
-    margin-top: 25px;
-    padding-top: 11px;
-    border-top: 1px solid var(--editorial-rule);
+:root[data-app-skin='editorial'] #sidebar .manuscript-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
 }
-
-/* 编辑部皮肤只保留折叠箭头；打开操作仍在应用的「文件」菜单中。 */
-:root[data-app-skin='editorial'] .sidebar .section-action-btn { display: none; }
-
-/* 文件名就是普通资源条目，Markdown 文稿改用正文一级标题作为目录标题。 */
-:root[data-app-skin='editorial'] .sidebar .open-file-icon,
-:root[data-app-skin='editorial'] .sidebar .tree-file-icon,
-:root[data-app-skin='editorial'] .sidebar .tree-folder-icon {
-    display: none;
+:root[data-app-skin='editorial'] #sidebar .manuscript-actions button {
+    min-width: 27px;
+    font-weight: 400;
+    color: var(--classic-muted);
 }
-
+:root[data-app-skin='editorial'] #sidebar .manuscript-new svg {
+    width: 18px;
+    height: 18px;
+}
+@container (max-width: 230px) {
+    :root[data-app-skin='editorial'] #sidebar .classic-segments {
+        gap: 10px;
+        margin-inline: 12px;
+    }
+    :root[data-app-skin='editorial'] #sidebar .manuscript-actions { gap: 2px; }
+}
+:root[data-app-skin='editorial'] #sidebar .classic-caption {
+    margin: 0 12px;
+    height: 38px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--classic-muted);
+}
+:root[data-app-skin='editorial'] #sidebar .classic-caption[hidden],
+:root[data-app-skin='editorial'] #sidebar .classic-caption :is(span, .classic-icon) { display: none; }
+:root[data-app-skin='editorial'] #sidebar #documentLibraryHost .classic-caption {
+    margin-top: 16px;
+    border: 0;
+    padding: 0;
+}
+:root[data-app-skin='editorial'] #sidebar .classic-list:not(:has(.tab)) #documentLibraryHost .classic-caption {
+    margin-top: 0;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab,
+:root[data-app-skin='editorial'] #sidebar .document-library__entry {
+    font: 500 max(13px, var(--sidebar-font-size, 13px))/1.55 var(--editorial-list-font);
+    padding: 8px 6px 8px 16px;
+    border-radius: 5px;
+    min-height: 38px;
+    margin: 0;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 3px;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar :is(.tab-label, .tab-rename-input) { grid-area: 1 / 1; }
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab-rename-input { grid-column: 1 / -1; width: 100%; }
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab-ai-indicator { grid-area: 1 / 2; }
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab-action-slot { grid-area: 1 / 3; }
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab-label,
+:root[data-app-skin='editorial'] #sidebar .document-library__name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.55;
+}
+:root[data-app-skin='editorial'] #sidebar .manuscript-excerpt {
+    display: block;
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 3px;
+    color: var(--classic-muted);
+    font-size: max(12px, calc(var(--sidebar-font-size, 13px) - 1px));
+    font-weight: 400;
+    line-height: 1.65;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab::before { display: none; }
+:root[data-app-skin='editorial'] #sidebar .toc-panel__item {
+    font: 400 max(13px, var(--toc-font-size, 13px))/1.5 var(--editorial-list-font);
+    min-height: 34px;
+    border-radius: 5px;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab.active,
+:root[data-app-skin='editorial'] #sidebar .toc-panel__item--active {
+    color: var(--editorial-accent);
+    background: transparent;
+    font-weight: 600;
+    box-shadow: none;
+}
+:root[data-app-skin='editorial'] #sidebar #tabBar .tab.active::after,
+:root[data-app-skin='editorial'] #sidebar .toc-panel__item--active::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 7px;
+    width: 2px;
+    height: 17px;
+    background: var(--editorial-accent);
+    pointer-events: none;
+}
+:root[data-app-skin='editorial'] .classic-more > button:is(:hover, :focus-visible, [aria-expanded=true]) {
+    background: var(--editorial-accent);
+    color: var(--editorial-paper);
+}
+:root[data-app-skin='editorial'] .classic-picker .classic-doc span {
+    font-family: var(--editorial-list-font);
+}
 :root[data-app-skin='editorial'] .sidebar .open-file-item,
 :root[data-app-skin='editorial'] .sidebar .tree-file,
 :root[data-app-skin='editorial'] .sidebar .tree-folder-header {
-    font-family: 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+    font-family: var(--editorial-list-font);
     font-size: max(var(--sidebar-font-size, 12px), 13px);
     letter-spacing: 0.01em;
     box-sizing: border-box;
@@ -254,197 +326,6 @@
     -webkit-line-clamp: 2;
 }
 
-:root[data-app-skin='editorial'] .sidebar .open-file-item { padding-left: 13px; }
-:root[data-app-skin='editorial'] .sidebar .tree-file {
-    position: relative;
-    padding-left: 19px;
-}
-
-/* 目录以分类标题与文章条目呈现，取消文件管理器式的层层缩进和图标。 */
-:root[data-workspace-profile='writing'] .sidebar .tree-expand-icon {
-    display: none;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-folder-children.expanded {
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-folder-header {
-    min-height: 25px;
-    margin: 15px 25px 5px;
-    padding: 0 2px;
-    color: var(--editorial-rail-muted);
-    font-family: var(--app-font-family, sans-serif);
-    font-size: 10px;
-    font-weight: 650;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-folder-header::after {
-    content: '⌄';
-    margin-left: auto;
-    color: var(--editorial-rail-muted);
-    font-family: sans-serif;
-    font-size: 12px;
-    letter-spacing: 0;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-folder-header:not(.expanded)::after {
-    content: '›';
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-folder-header.root {
-    margin-top: 8px;
-    color: var(--editorial-ink);
-    font-family: 'Iowan Old Style', 'Songti SC', Georgia, serif;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    text-transform: none;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file.editorial-article {
-    margin: 0 25px;
-    padding: 6px 12px;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file.editorial-article .tree-item-name {
-    display: none;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file.editorial-article .editorial-article-title {
-    width: auto;
-    color: var(--editorial-ink);
-    font-family: 'Iowan Old Style', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.38;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    white-space: normal;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file.editorial-article.selected .editorial-article-title {
-    color: var(--editorial-accent);
-    font-weight: 650;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .editorial-article-title {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .editorial-entry-kind {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex: 0 0 auto;
-    box-sizing: border-box;
-    width: 40px;
-    margin-left: 10px;
-    color: var(--editorial-rail-muted);
-    font-family: var(--app-font-family, sans-serif);
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    line-height: 1;
-    text-transform: uppercase;
-    text-align: right;
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file.editorial-article .editorial-entry-kind {
-    color: var(--editorial-accent);
-}
-
-:root[data-workspace-profile='writing'] .sidebar .tree-file:not(.editorial-article) {
-    margin-inline: 25px;
-    padding-left: 12px;
-    padding-right: 12px;
-    color: var(--editorial-rail-muted);
-    font-size: 13px;
-}
-
-:root[data-app-skin='editorial'] .sidebar .open-file-item.selected::before,
-:root[data-app-skin='editorial'] .sidebar .tree-file.selected::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 1px;
-    width: 3px;
-    height: 11px;
-    background: var(--editorial-accent);
-    transform: translateY(-50%);
-}
-
-:root[data-app-skin='editorial'] .sidebar .open-file-item.selected,
-:root[data-app-skin='editorial'] .sidebar .tree-file.selected {
-    color: var(--editorial-accent);
-}
-
-:root[data-app-skin='editorial'] .sidebar .open-file-item.selected .open-file-name,
-:root[data-app-skin='editorial'] .sidebar .tree-file.selected .tree-item-name {
-    color: var(--editorial-accent);
-    font-weight: 600;
-}
-
-:root[data-app-skin='editorial'] .sidebar .tree-file,
-:root[data-app-skin='editorial'] .sidebar .tree-folder-header,
-:root[data-app-skin='editorial'] .sidebar .open-file-item {
-    border-radius: 2px;
-}
-
-/* 顶部是连续的操作区，靠近侧栏书脊；只有正文使用可调的居中页宽。 */
-:root[data-app-skin='editorial'] .tab-bar {
-    gap: 0;
-    padding-bottom: 0;
-    padding-inline: clamp(16px, 2vw, 28px);
-    margin-left: 0;
-    box-shadow: none;
-}
-
-:root[data-app-skin='editorial'] .tab-list {
-    gap: 2px;
-}
-
-:root[data-app-skin='editorial'] .tab {
-    min-height: 36px;
-    padding-inline: 4px;
-    margin-right: 22px;
-    border: 0;
-    border-bottom: 1px solid transparent;
-    border-radius: 0;
-    font-family: 'Iowan Old Style', 'Songti SC', Georgia, serif;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-}
-
-:root[data-app-skin='editorial'] .tab.active {
-    border-bottom-color: var(--editorial-accent);
-}
-
-:root[data-app-skin='editorial'] .tab:hover { color: var(--editorial-ink); }
-
-:root[data-app-skin='editorial'] .tab:not(:hover):not(:focus-within) .tab-close {
-    opacity: 0;
-    pointer-events: none;
-}
-
-:root[data-app-skin='editorial'] .tab:hover .tab-close,
-:root[data-app-skin='editorial'] .tab:focus-within .tab-close {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-:root[data-app-skin='editorial'] .tab-new-btn { opacity: 0.45; }
-:root[data-app-skin='editorial'] .tab-new-btn:hover,
-:root[data-app-skin='editorial'] .tab-new-btn:focus-visible { opacity: 1; }
-
 :root[data-app-skin='editorial'] .pane-header--secondary {
     border-left-color: var(--editorial-seam);
     box-shadow: none;
@@ -453,16 +334,16 @@
 /* 共享工具栏横跨编辑区，紧凑文档头放在它下方，明确各栏身份与焦点。 */
 .editorial-pane-title { display: none; }
 
-:root[data-workspace-profile='writing'] body.is-dual-pane .document-toolbar { order: 1; }
-:root[data-workspace-profile='writing'] body.is-dual-pane .pane-header-row {
+:root[data-app-skin='editorial'] body.is-dual-pane .document-toolbar { order: 1; }
+:root[data-app-skin='editorial'] body.is-dual-pane .pane-header-row {
     order: 2;
     height: 28px;
     background: var(--content-bg);
 }
-:root[data-workspace-profile='writing'] body.is-dual-pane .content-area { order: 3; }
-:root[data-workspace-profile='writing'] body.is-dual-pane .status-bar { order: 4; }
+:root[data-app-skin='editorial'] body.is-dual-pane .content-area { order: 3; }
+:root[data-app-skin='editorial'] body.is-dual-pane .status-bar { order: 4; }
 
-:root[data-workspace-profile='writing'] body.is-dual-pane .pane-header {
+:root[data-app-skin='editorial'] body.is-dual-pane .pane-header {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -475,30 +356,30 @@
     box-shadow: none;
     font-size: 11px;
 }
-:root[data-workspace-profile='writing'] body.is-dual-pane .editorial-pane-title {
+:root[data-app-skin='editorial'] body.is-dual-pane .editorial-pane-title {
     display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-:root[data-workspace-profile='writing'] body.is-dual-pane .pane-header.is-focused {
+:root[data-app-skin='editorial'] body.is-dual-pane .pane-header.is-focused {
     color: var(--app-accent);
     font-weight: 600;
     box-shadow: inset 0 -1px var(--app-accent);
 }
-:root[data-workspace-profile='writing'] body.is-dual-pane .document-pane.is-focused::after {
+:root[data-app-skin='editorial'] body.is-dual-pane .document-pane.is-focused::after {
     border-color: color-mix(in srgb, var(--app-accent) 20%, transparent);
 }
 
 /* AI 网格中同样使用共享工具栏、文档头、正文三层，侧栏从工具栏顶部开始。 */
-:root[data-workspace-profile='writing'] body.is-dual-pane
+:root[data-app-skin='editorial'] body.is-dual-pane
     .content-wrapper:has(> .ai-file-task-sidebar.is-visible) > .document-toolbar { grid-area: 1 / 1 / 2 / 2; }
-:root[data-workspace-profile='writing'] body.is-dual-pane
+:root[data-app-skin='editorial'] body.is-dual-pane
     .content-wrapper:has(> .ai-file-task-sidebar.is-visible) > .pane-header-row { grid-area: 2 / 1 / 3 / 2; }
-:root[data-workspace-profile='writing'] body.is-dual-pane
+:root[data-app-skin='editorial'] body.is-dual-pane
     .content-wrapper:has(> .ai-file-task-sidebar.is-visible) > .ai-file-task-sidebar { grid-area: 1 / 2 / 4 / 3; }
-:root[data-workspace-profile='writing'] body.is-dual-pane
+:root[data-app-skin='editorial'] body.is-dual-pane
     .content-wrapper:has(> .ai-file-task-sidebar.is-visible)::before { content: none; }
 :root[data-app-skin='editorial'] .content-wrapper:has(> .ai-file-task-sidebar.is-visible)::before {
     background: var(--editorial-paper);
@@ -506,9 +387,8 @@
 
 /* 工具栏退居文字之后；悬停和键盘聚焦时恢复完整可见度。 */
 :root[data-app-skin='editorial'] .document-history-controls {
-    min-height: 37px;
-    padding-left: clamp(16px, 2vw, 28px);
-    background: var(--editorial-paper);
+    min-height: 0;
+    background: transparent;
     border-bottom: 0;
     --button-color: var(--editorial-muted);
     --button-hover-color: var(--editorial-ink);
@@ -625,7 +505,7 @@
 :root[data-app-skin='editorial'] .toc-panel__empty {
     justify-content: flex-start;
     color: var(--editorial-muted);
-    font-family: 'Iowan Old Style', 'Songti SC', Georgia, serif;
+    font-family: var(--editorial-list-font);
     text-align: left;
 }
 
@@ -645,7 +525,7 @@
 }
 
 :root[data-app-skin='editorial'] .ai-file-task-sidebar__heading strong {
-    font-family: 'Iowan Old Style', 'Songti SC', Georgia, serif;
+    font-family: var(--editorial-list-font);
     font-weight: 600;
 }
 
@@ -730,9 +610,6 @@
 }
 
 @media (max-width: 720px) {
-    :root[data-app-skin='editorial'] .skin-masthead { margin: 10px 18px 4px; }
-    :root[data-app-skin='editorial'] .tab-bar,
-    :root[data-app-skin='editorial'] .document-history-controls,
     :root[data-app-skin='editorial'] .markdown-toolbar--light,
     :root[data-app-skin='editorial'] .markdown-toolbar--dark {
         padding-inline: 14px;

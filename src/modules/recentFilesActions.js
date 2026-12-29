@@ -2,6 +2,7 @@
  * 处理最近打开文件菜单的操作
  */
 
+import { isEditorial } from './document-library/documentNavigation.js';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { createLogger } from '../core/diagnostics/Logger.js';
@@ -38,7 +39,7 @@ export function createRecentFilesActions(options = {}) {
      */
     async function updateRecentMenu() {
         try {
-            const recentItems = recentFilesService.getRecentItems(10);
+            const recentItems = isEditorial() ? recentFilesService.getRecentFiles(10) : recentFilesService.getRecentItems(10);
 
             // 清空映射
             recentPathsMap.clear();

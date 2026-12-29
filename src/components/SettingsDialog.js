@@ -1,6 +1,6 @@
 /** 应用设置对话框，负责偏好展示与表单提交。 */
 import { pageWidthKey, readPageWidth, savePageWidth } from './markdown-toolbar/pageWidth.js';
-import { defaultEditorSettings } from '../utils/editorSettings.js';
+import { defaultEditorSettings, editorialTypography } from '../utils/editorSettings.js';
 import { Dropdown } from './Dropdown.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t, getLocale, setLocale } from '../i18n/index.js';
@@ -223,7 +223,7 @@ export class SettingsDialog {
                                 </label>
                                 <label class="settings-row">
                                     <span class="settings-row__label">${t('settings.lineHeight')}</span>
-                                    <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.1" class="settings-row__control" />
+                                    <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.05" class="settings-row__control" />
                                 </label>
                                 <label class="settings-row">
                                     <span class="settings-row__label">${t('settings.letterSpacing')}</span>
@@ -327,7 +327,8 @@ export class SettingsDialog {
         this.fontFamilySelect = this.form.querySelector('select[name="fontFamily"]');
         this.widthInput = this.form.elements.readingWidth;
         this.cleanupFunctions.push(addClickHandler(this.form.querySelector('[data-action="reset-typography"]'), () => {
-            this._setTypography(defaultEditorSettings);
+            this._setTypography(this.typographySkin === 'editorial'
+                ? { ...defaultEditorSettings, ...editorialTypography } : defaultEditorSettings);
             this.widthInput.value = '';
         }, { preventDefault: true }));
         this.fontSizeInput = this.form.querySelector('input[name="fontSize"]');
@@ -422,6 +423,14 @@ export class SettingsDialog {
         // 皮肤自带正文样式；经典皮肤下才显示原有 Markdown 主题选择。
         this.skinRadios.forEach(radio => {
             const onChange = () => {
+                // 只有仍使用原皮肤默认值的项目随皮肤切换，保留自定义字号和行距。
+                const before = this.typographySkin === 'editorial' ? editorialTypography : defaultEditorSettings;
+                const after = radio.value === 'editorial' ? editorialTypography : defaultEditorSettings;
+                for (const key of ['fontSize', 'lineHeight']) {
+                    const input = this.form.elements[key];
+                    if (input.valueAsNumber === before[key]) input.value = after[key];
+                }
+                this.typographySkin = radio.value;
                 this.widthDrafts.set(this.widthKey, this.widthInput.value);
                 this._loadPageWidth(radio.value);
                 this._syncMarkdownThemeRow();
@@ -651,6 +660,7 @@ export class SettingsDialog {
         const skin = editorPrefs.skin === 'editorial' ? 'editorial' : 'classic';
         const skinRadio = this.form.querySelector(`input[name="skin"][value="${skin}"]`);
         if (skinRadio) skinRadio.checked = true;
+        this.typographySkin = skin;
         this._syncMarkdownThemeRow();
         this._renderColorSchemePicker();
         if (this.appearanceSelect) {

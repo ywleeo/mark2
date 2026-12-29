@@ -1,6 +1,6 @@
-/* Classic 的窗框和纸面独立于文稿数量。双栏仍保留副栏自己的操作。 */
+/* 两套皮肤共用窗框、侧栏和文稿切换器，皮肤只提供视觉变量。 */
+:root[data-workspace-profile="general"] body { --titlebar-height: 36px; }
 :root[data-app-skin="classic"] body {
-    --titlebar-height: 36px;
     --classic-paper: var(--markdown-view-bg, var(--classic-palette-md-paper, #fff));
     --classic-side: color-mix(in srgb, var(--classic-paper) 96%, #1d3559);
     --classic-line: color-mix(in srgb, var(--body-text-color) 9%, transparent);
@@ -16,24 +16,24 @@
     --classic-tone: #a8cfff;
     --classic-chosen: #489aff30;
 }
-:root[data-app-skin="classic"] body:not(.is-dual-pane) #paneHeaderRow,
-:root[data-app-skin="classic"] body #titlebar :is(#paperTitle, #documentSearch) { display: none; }
-:root[data-app-skin="classic"] body #titlebar :is(#sidebarToggle, #documentHistoryControls) { display: flex; }
-:root[data-app-skin="classic"] body #titlebar {
+:root[data-workspace-profile="general"] body:not(.is-dual-pane) #paneHeaderRow,
+:root[data-workspace-profile="general"] body #titlebar :is(#paperTitle, #documentSearch) { display: none; }
+:root[data-workspace-profile="general"] body #titlebar :is(#sidebarToggle, #documentHistoryControls) { display: flex; }
+:root[data-workspace-profile="general"] body #titlebar {
     background: var(--classic-paper);
     border: 0;
     box-shadow: none;
 }
-:root[data-app-skin="classic"] body:not(.is-sidebar-hidden) #titlebar {
+:root[data-workspace-profile="general"] body:not(.is-sidebar-hidden) #titlebar {
     background: linear-gradient(to right, var(--classic-side) calc(var(--classic-rail, 224px) - 1px),
         var(--classic-line) calc(var(--classic-rail, 224px) - 1px) var(--classic-rail, 224px),
         var(--classic-paper) var(--classic-rail, 224px));
 }
-:root[data-app-skin="classic"]:not(.platform-windows) body:not(.is-sidebar-hidden) .titlebar-navigation {
+:root[data-workspace-profile="general"]:not(.platform-windows) body:not(.is-sidebar-hidden) .titlebar-navigation {
     margin-left: calc(var(--classic-rail, 224px) - 42px);
 }
-:root[data-app-skin="classic"] #titlebar #sidebarToggle { margin-right: 22px; }
-:root[data-app-skin="classic"] #titlebar :is(#classicSwitcher, #sidebarToggle, #documentActions) {
+:root[data-workspace-profile="general"] #titlebar #sidebarToggle { margin-right: 22px; }
+:root[data-workspace-profile="general"] #titlebar :is(#classicSwitcher, #sidebarToggle, #documentActions) {
     width: 30px;
     height: 30px;
     padding: 0;
@@ -41,14 +41,14 @@
     color: var(--body-text-color);
 }
 #classicSwitcher:hover { background: var(--classic-over); }
-:root[data-app-skin="classic"] #documentHistoryControls button {
+:root[data-workspace-profile="general"] #documentHistoryControls button {
     display: grid;
     place-items: center;
     color: var(--classic-muted);
 }
-:root[data-app-skin="classic"] #documentHistoryControls button:disabled { opacity: .32; }
-:root[data-app-skin="classic"] #documentHistoryControls i { display: none; }
-:root[data-app-skin="classic"] #documentHistoryControls button::before {
+:root[data-workspace-profile="general"] #documentHistoryControls button:disabled { opacity: .32; }
+:root[data-workspace-profile="general"] #documentHistoryControls i { display: none; }
+:root[data-workspace-profile="general"] #documentHistoryControls button::before {
     content: "";
     width: 7px;
     height: 7px;
@@ -56,13 +56,13 @@
     border-width: 1.5px 1.5px 0 0;
     transform: rotate(-135deg);
 }
-:root[data-app-skin="classic"] #documentHistoryControls button:last-child::before { transform: rotate(45deg); }
+:root[data-workspace-profile="general"] #documentHistoryControls button:last-child::before { transform: rotate(45deg); }
 :root[data-app-skin="classic"] .markdown-content { padding-top: 4px; }
 :root[data-app-skin="classic"] .markdown-content .tiptap-editor { padding-top: 0; }
 :root[data-app-skin="classic"] body.is-paper-view .markdown-content .tiptap-editor > :first-child { margin-top: 0; }
 
 /* 固定和临时展开复用同一侧栏。暂看时不占正文宽度。 */
-:root[data-app-skin="classic"] #sidebar[data-classic-view] {
+:root[data-workspace-profile="general"] #sidebar[data-classic-view] {
     width: clamp(205px, 24vw, 244px);
     background: var(--classic-side);
     border-right: 1px solid var(--classic-line);
@@ -97,7 +97,7 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
 #sidebar[data-classic-view] .toc-panel__item--active { background: var(--classic-chosen); color: var(--classic-tone); }
 #sidebar[data-classic-view] .toc-panel__item--active::before { display: none; }
 
-:is(.classic-segments, .classic-list, .classic-scopes, .classic-results) button:not(.tab-close, .tab-new-btn) {
+:is(.classic-segments, .classic-list, .classic-scopes, .classic-results) button:not(.tab-close, .tab-new-btn, .document-library button) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -119,6 +119,7 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
     border-radius: 9px;
     color: var(--classic-muted);
 }
+.classic-segments button[hidden] { display: none !important; }
 .classic-segments button { flex: 1; padding: 0; height: 26px; justify-content: center; white-space: nowrap; }
 .classic-open-folder {
     align-self: center;
