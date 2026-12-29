@@ -84,10 +84,14 @@
     "prettier": "^3.8.1",
     "prosemirror-markdown": "^1.13.2",
     "turndown": "^7.2.1",
-    "turndown-plugin-gfm": "^1.0.2"
+    "turndown-plugin-gfm": "^1.0.2",
+    "@mark2/renderer": "0.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.10.1",
     "vite": "^7.1.12"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

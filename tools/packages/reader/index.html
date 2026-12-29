@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>Mark2 · Reader</title>
+<link rel="icon" href="data:,">
+<main></main>
+<script type="module">
+import { mountReader } from '@mark2/renderer'
+import '@mark2/renderer/style.css'
+import markdown from './sample.md?raw'
+
+const start = performance.now()
+const reader = mountReader(document.querySelector('main'), {
+    markdown,
+    theme: 'editorial',
+    host: {
+        resolveImage: path => path === 'cover.svg' ? './cover.svg' : null,
+    },
+})
+console.info('mountReader (ms)', performance.now() - start)
+</script></html>

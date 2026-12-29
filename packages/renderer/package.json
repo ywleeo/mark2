@@ -1,0 +1,30 @@
+{
+  "name": "@mark2/renderer",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Mark2 Markdown reader and shared document model",
+  "files": [
+    "src",
+    "style.css",
+    "index.d.ts"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./model": "./src/model.js",
+    "./style.css": "./style.css",
+    "./pointer": "./src/PointerHelper.js",
+    "./resources": "./src/resources.js"
+  },
+  "dependencies": {
+    "markdown-it": "^14.1.0",
+    "markdown-it-task-lists": "^2.1.1",
+    "markdown-it-multimd-table": "^4.2.3",
+    "markdown-it-texmath": "^1.0.0",
+    "katex": "^0.16.35",
+    "highlight.js": "^11.11.1"
+  }
+}

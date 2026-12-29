@@ -1,9 +1,5 @@
 import { Node, mergeAttributes } from '@tiptap/core';
-import MarkdownIt from 'markdown-it';
-import markdownItTaskLists from 'markdown-it-task-lists';
-import markdownItMultimdTable from 'markdown-it-multimd-table';
-import texmath from 'markdown-it-texmath';
-import katex from 'katex';
+import { createMarkdownTokenizer } from '@mark2/renderer/model';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import { addTranslationMarkdownRule } from '../features/aiWriting/TranslationMarkdown.js';
@@ -75,29 +71,7 @@ export const MarkdownImage = Node.create({
 
 // 创建并配置 MarkdownIt 实例
 export function createConfiguredMarkdownIt() {
-    const md = new MarkdownIt({
-        html: true,
-        breaks: true,
-        linkify: false, // 禁用自动链接识别，保持纯文本 URL 原样
-    });
-
-    addTranslationMarkdownRule(md);
-
-    // 使用 markdown-it-multimd-table 插件支持表格
-    md.use(markdownItMultimdTable, {
-        multiline: true,
-        rowspan: true,
-        headerless: true,
-        multibody: true,
-        autolabel: true,
-    });
-
-    // 使用官方的 markdown-it-task-lists 插件
-    md.use(markdownItTaskLists, {
-        enabled: true,
-        label: true,
-        labelAfter: true
-    });
+    const md = createMarkdownTokenizer({ translationRule: addTranslationMarkdownRule });
 
     // 自定义渲染器，在插件之后获取渲染器并扩展
     const pluginListItemRender = md.renderer.rules.list_item_open || function(tokens, idx, options, env, self) {
@@ -203,12 +177,6 @@ export function createConfiguredMarkdownIt() {
         }
         return defaultImageRenderer(tokens, idx, options, env, self);
     };
-
-    md.use(texmath, {
-        engine: katex,
-        delimiters: 'dollars',
-        katexOptions: { throwOnError: false },
-    });
 
     return md;
 }
