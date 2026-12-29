@@ -1612,64 +1612,86 @@
     margin: 4px 0;
 }
 
-.table-context-menu {
-    position: fixed;
-    z-index: 9999;
-    min-width: 176px;
-    padding: 7px;
-    background: var(--bg-color, #ffffff);
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
-    color: var(--text-color, #1f2937);
+.tiptap-editor {
+    --object-accent: var(--editorial-accent, var(--classic-palette-accent, var(--accent-color, #4285d4)));
+}
+.tiptap-editor .ProseMirror-selectednode { outline-color: var(--object-accent); }
+.tiptap-editor table [data-markdown-alignment="left"] { text-align: left; }
+.tiptap-editor table [data-markdown-alignment="center"] { text-align: center; }
+.tiptap-editor table [data-markdown-alignment="right"] { text-align: right; }
+.tiptap-editor table [data-markdown-alignment] > p { text-align: inherit; }
+.tiptap-editor table :is(td, th).object-target,
+.tiptap-editor table :is(td, th).object-range {
+    box-shadow: inset 0 0 0 1px var(--object-accent);
+    background: color-mix(in srgb, var(--object-accent) 10%, transparent);
+}
+.tiptap-editor table :is(td, th).object-range { box-shadow: none; }
+.tiptap-editor p.image-paragraph:not(.image-row) { align-items: center; }
+.tiptap-editor p.image-paragraph[data-image-caption]::after {
+    content: attr(data-image-caption);
+    margin-top: 8px;
+    font: 12px/1.6 -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--text-secondary);
+    text-align: center;
+    overflow-wrap: anywhere;
+    max-width: 100%;
     user-select: none;
+    -webkit-user-select: none;
 }
-
-.table-context-menu__heading {
-    padding: 6px 10px 4px;
-    color: rgba(75, 85, 99, 0.72);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0;
-    text-transform: none;
+.tiptap-editor[contenteditable=true] :is(img, .math-block) { cursor: default; }
+.resizing-image .tiptap-editor img.ProseMirror-selectednode {
+    width: var(--preview-image-width) !important;
+    height: auto;
 }
-
-.table-context-menu__item {
-    display: block;
-    width: 100%;
-    min-height: 26px;
-    padding: 4px 10px 4px 15px;
-    border: none;
-    border-radius: 7px;
-    background: transparent;
+.image-resize-frame { position: fixed; pointer-events: none; z-index: 900; }
+.image-resize-frame [data-corner] {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--content-bg, white);
+    border: 1.5px solid var(--editorial-accent, var(--classic-palette-accent, var(--accent-color, #4285d4)));
+    pointer-events: auto;
+    touch-action: none;
+}
+.image-resize-frame span::before { content: ''; position: absolute; inset: -5px; }
+.image-resize-frame [data-corner=nw] { left: -6px; top: -6px; cursor: nwse-resize; }
+.image-resize-frame [data-corner=ne] { right: -6px; top: -6px; cursor: nesw-resize; }
+.image-resize-frame [data-corner=sw] { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.image-resize-frame [data-corner=se] { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.view-content .tiptap-editor pre.object-code {
+    padding: 8px 16px 15px;
+    tab-size: 4;
+}
+.tiptap-editor .code-block-actions {
+    display: flex;
+    position: sticky;
+    left: 16px;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    user-select: none;
+    -webkit-user-select: none;
+    font: 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+    white-space: normal;
+}
+.tiptap-editor .code-block-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 0;
+    border: 0;
     color: inherit;
-    cursor: pointer;
     font: inherit;
-    font-size: 12px;
-    line-height: 1.35;
-    text-align: left;
-    white-space: nowrap;
-    transition: background 0.15s ease, color 0.15s ease;
+    opacity: .69;
+    background: transparent;
+    cursor: pointer;
+    max-width: 65%;
 }
-
-.table-context-menu__item:hover {
-    background: rgba(15, 23, 42, 0.07);
-}
-
-.table-context-menu__item--danger {
-    color: inherit;
-}
-
-.table-context-menu__item--danger:hover {
-    background: rgba(15, 23, 42, 0.07);
-}
-
-.table-context-menu__separator {
-    height: 1px;
-    margin: 7px 5px 6px;
-    background: rgba(15, 23, 42, 0.08);
-}
+.tiptap-editor .code-block-actions button:hover { opacity: 1; }
+.tiptap-editor .code-block-actions button::after { content: attr(data-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tiptap-editor .code-block-actions svg { width: 14px; height: 14px; }
+.tiptap-editor .code-block-actions .copy-error { color: #d55651; }
+@media print { .code-block-actions, .image-resize-frame { display: none !important; } }
 
 .csv-table-scroll {
     overflow-x: auto;
@@ -1754,33 +1776,6 @@
 
 :root[data-theme-appearance='dark'] .csv-context-menu__separator {
     background: rgba(255, 255, 255, 0.08);
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu {
-    background: var(--bg-elevated, #202124);
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
-    color: var(--text-color, #e5e7eb);
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu__item:hover {
-    background: rgba(255, 255, 255, 0.09);
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu__heading {
-    color: rgba(229, 231, 235, 0.48);
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu__item--danger {
-    color: inherit;
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu__item--danger:hover {
-    background: rgba(255, 255, 255, 0.09);
-}
-
-:root[data-theme-appearance='dark'] .table-context-menu__separator {
-    background: rgba(255, 255, 255, 0.1);
 }
 
 :root[data-theme-appearance='dark'] .csv-table th,

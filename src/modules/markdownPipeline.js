@@ -119,6 +119,20 @@ function createMarkdownTokenizer({ translationBlocks }) {
 
     md.use(markdownItCjkEmphasis);
 
+    // 只消费紧贴图片的宽度注释，保留标准 Markdown 路径、alt 和 title。
+    md.core.ruler.after('inline', 'mark2ImageWidth', state => {
+        for (const { children } of state.tokens) {
+            if (!children) continue;
+            for (let i = children.length - 1; i > 0; i--) {
+                if (children[i - 1].type !== 'image' || children[i].type !== 'html_inline') continue;
+                const match = children[i].content.match(/^<!--mark2-width:([3-9]\d|100)%-->$/);
+                if (!match) continue;
+                children[i - 1].attrSet('data-mark2-width', match[1]);
+                children.splice(i, 1);
+            }
+        }
+    });
+
     // details 必须在通用 html_block 之前识别，否则开始/正文/结束会被拆成互不关联的块。
     addDetailsBlockMarkdownRule(md);
     if (translationBlocks) addTranslationMarkdownRule(md);
@@ -267,6 +281,7 @@ export function createMarkdownParser(schema) {
                 return {
                     src,
                     alt: tok.children?.[0]?.content || null,
+                    displayWidth: Number(tok.attrGet('data-mark2-width')) || null,
                     title: tok.attrGet('title') || null,
                     dataOriginalSrc: src || null,
                     sourcepos: getSourcepos(tok),
@@ -819,6 +834,8 @@ export function createMarkdownSerializer(schema) {
             const escapedSrc = needsAngle ? `<${originalSrc.replace(/>/g, '\\>')}>` : originalSrc;
             const titlePart = title ? ` "${String(title).replace(/"/g, '\\"')}"` : '';
             state.write(`![${alt}](${escapedSrc}${titlePart})`);
+            const width = node.attrs.displayWidth;
+            if (Number.isInteger(width) && width >= 30 && width <= 100) state.write('<!--mark2-width:' + width + '%-->');
         },
         hardBreak(state, node, parent, index) {
             for (let i = index + 1; i < parent.childCount; i += 1) {

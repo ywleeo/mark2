@@ -2,29 +2,67 @@ import { closeHistory, redoDepth } from '@tiptap/pm/history';
 import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 
 const atomicBlocks = new Set(['mathBlock', 'videoBlock', 'mermaidBlock', 'csvBlock']);
-const protectedBlocks = new Set([...atomicBlocks, 'table', 'codeBlock']);
+const protectedBlocks = new Set([...atomicBlocks, 'table', 'codeBlock', 'image']);
 const placeholder = '\u200B';
 
 export const blockEditMeta = 'mark2BlockEdit';
 
-// 只记住本次编辑中由一段正文拆出的分割线。撤销/重做会复用节点，
-// 从磁盘读入的 --- 或本来就分段的两段正文没有这个标记。
-const splitRules = new WeakMap();
+// 仅记录本次编辑拆出的段落边界。既有段落、从磁盘加载的对象没有标记。
+const splits = new WeakMap();
+const paragraphs = new WeakMap();
 
-export function rememberRuleSplit(rule, breaks) {
-    if (rule?.type.name === 'horizontalRule') splitRules.set(rule, breaks);
+function paragraphIdentity(node) {
+    if (node?.type.name !== 'paragraph') return null;
+    if (!paragraphs.has(node)) paragraphs.set(node, node);
+    return paragraphs.get(node);
 }
 
-export function deleteRule(tr, from, backward = true) {
+export function rememberSplit(doc, pos, breaks) {
+    const $pos = doc.resolve(pos);
+    const node = $pos.nodeAfter;
+    if (!node) return;
+    const left = paragraphIdentity($pos.nodeBefore);
+    const right = paragraphIdentity(doc.resolve(pos + node.nodeSize).nodeAfter);
+    if (left && right) splits.set(node, { breaks, left, right });
+}
+
+function standaloneImage(node) {
+    return node?.type.name === 'paragraph' && node.childCount === 1 && node.firstChild.type.name === 'image';
+}
+
+// 节点内容变化时，保留原有的拆段信息。只沿编辑选区的祖先查找，不扫描文稿。
+function carrySplit(tr, previous) {
+    if (!tr.docChanged) return;
+    const { $from, node } = previous.selection;
+    function carry(old, pos) {
+        if (!splits.has(old) && !paragraphs.has(old)) return;
+        const mapped = tr.mapping.mapResult(pos);
+        if (mapped.deletedAcross) return;
+        const next = tr.doc.nodeAt(mapped.pos);
+        if (next?.type === old.type && (!standaloneImage(old) || standaloneImage(next))) {
+            if (splits.has(old)) splits.set(next, splits.get(old));
+            if (paragraphs.has(old) && !mapped.deleted) paragraphs.set(next, paragraphs.get(old));
+        }
+    }
+    if (node) carry(node, $from.pos);
+    for (let depth = $from.depth; depth > 0; depth--) carry($from.node(depth), $from.before(depth));
+}
+
+export function deleteObject(tr, from, backward = true) {
+    const $start = tr.doc.resolve(from);
+    if ($start.nodeAfter?.type.name === 'image' && standaloneImage($start.parent)) from = $start.before();
     const $rule = tr.doc.resolve(from);
     const rule = $rule.nodeAfter;
-    if (rule?.type.name !== 'horizontalRule') return false;
+    if (!rule || !(rule.type.name === 'horizontalRule' || protectedBlocks.has(rule.type.name) || standaloneImage(rule))) return false;
     const to = from + rule.nodeSize;
-    const breaks = splitRules.get(rule);
+    const split = splits.get(rule);
     const left = $rule.nodeBefore;
     const right = tr.doc.resolve(to).nodeAfter;
     closeHistory(tr);
-    if (breaks && left?.type.name === 'paragraph' && right?.type.name === 'paragraph') {
+    // undo 可能按原内容重建段落节点；在两侧被插入其他段落时不能把它们拼起来。
+    const matches = (origin, current) => current && (origin === paragraphs.get(current) || origin.eq(current));
+    if (split && matches(split.left, left) && matches(split.right, right)) {
+        const { breaks } = split;
         // 只替换两个段落的边界，保留插入后两边新写的内容。
         tr.replaceWith(from - 1, to + 1, breaks);
         tr.setSelection(TextSelection.create(tr.doc, from - 1 + (backward ? breaks.size : 0)));
@@ -32,6 +70,31 @@ export function deleteRule(tr, from, backward = true) {
         tr.delete(from, to);
     }
     tr.scrollIntoView();
+    return true;
+}
+
+export function continueAfter(tr, pos, reuse = false) {
+    const $pos = tr.doc.resolve(pos);
+    const node = $pos.nodeAfter;
+    if (!node) return false;
+    if (node.isInline) {
+        if (!standaloneImage($pos.parent)) {
+            tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize)).scrollIntoView();
+            return true;
+        }
+        return continueAfter(tr, $pos.before(), reuse);
+    }
+    const end = pos + node.nodeSize;
+    const $end = tr.doc.resolve(end);
+    const next = $end.nodeAfter;
+    const paragraph = tr.doc.type.schema.nodes.paragraph;
+    if (next?.type !== paragraph || standaloneImage(next) ||
+        (!reuse && !splits.has(node) && next.content.size)) {
+        if (!$end.parent.canReplaceWith($end.index(), $end.index(), paragraph)) return false;
+        beginBlockEdit({ tr });
+        tr.insert(end, paragraph.create());
+    }
+    tr.setSelection(TextSelection.create(tr.doc, end + 1)).scrollIntoView();
     return true;
 }
 
@@ -64,6 +127,10 @@ function syncFirstBlockCaret(view) {
 
 export function createBlockEditingPlugin() {
     return new Plugin({
+        state: {
+            init: () => null,
+            apply(tr, value, previous) { carrySplit(tr, previous); return value; },
+        },
         appendTransaction: appendBlockEditingTransaction,
         view: () => ({
             update(view, previous) {
@@ -139,6 +206,11 @@ function exitEmptyCode(view, $cursor) {
     const next = state.doc.resolve(to).nodeAfter;
     const tr = closeHistory(state.tr);
     // 已有收尾空段时直接移入，避免在正文末尾多留一行。
+    if (splits.has($cursor.parent)) {
+        deleteObject(tr, from);
+        view.dispatch(tr);
+        return true;
+    }
     if (next?.type.name === 'paragraph' && !next.content.size) tr.delete(from, to);
     else tr.replaceWith(from, to, state.schema.nodes.paragraph.create());
     view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 1)).scrollIntoView());
@@ -156,19 +228,24 @@ export function handleBlockDeletion(view, event, editor) {
     const { $cursor, node: selected } = state.selection;
     if (selected?.type.name === 'horizontalRule') {
         const tr = state.tr;
-        deleteRule(tr, state.selection.from, backward);
+        deleteObject(tr, state.selection.from, backward);
         view.dispatch(tr);
         return true;
     }
     if (selected && protectedBlocks.has(selected.type.name)) {
         // 长按退格产生的重复事件不能代替用户再次确认。
         if (event.repeat) return true;
-        view.dispatch(closeHistory(state.tr).deleteSelection().scrollIntoView());
+        const tr = state.tr;
+        if (deleteObject(tr, state.selection.from, backward)) view.dispatch(tr);
         return true;
     }
     if (!$cursor) return false;
     const parent = $cursor.parent;
+    if ((backward ? $cursor.nodeBefore : $cursor.nodeAfter)?.type.name === 'image') {
+        return selectBlock(view, $cursor.pos - (backward ? 1 : 0));
+    }
     if (parent.type.name === 'codeBlock' && isBlank(parent)) {
+        if (event.repeat) return true;
         if (backward && editor.can().undoInputRule()) return false;
         return exitEmptyCode(view, $cursor);
     }
@@ -182,6 +259,7 @@ export function handleBlockDeletion(view, event, editor) {
 
     const edge = state.doc.resolve(backward ? $cursor.before() : $cursor.after());
     const node = backward ? edge.nodeBefore : edge.nodeAfter;
+    if (standaloneImage(node)) return selectBlock(view, edge.pos - (backward ? node.nodeSize : 0) + 1);
     // 文末空段后没有可删内容，避免 Delete 反向选中或进入上一个块。
     if (!backward && !node && edge.depth === 0 && !parent.content.size) {
         const previous = state.doc.resolve($cursor.before()).nodeBefore;
@@ -194,13 +272,15 @@ export function handleBlockDeletion(view, event, editor) {
     const from = backward ? edge.pos - node.nodeSize : edge.pos;
     if (node.type.name === 'horizontalRule') {
         const tr = state.tr;
-        deleteRule(tr, from, backward);
+        deleteObject(tr, from, backward);
         view.dispatch(tr);
         return true;
     }
     if (!(node.type.name === 'codeBlock' && isBlank(node))) {
         return selectBlock(view, from);
     }
-    view.dispatch(closeHistory(state.tr).delete(from, from + node.nodeSize).scrollIntoView());
+    const tr = state.tr;
+    deleteObject(tr, from, backward);
+    view.dispatch(tr);
     return true;
 }

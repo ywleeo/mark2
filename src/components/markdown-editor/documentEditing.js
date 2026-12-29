@@ -1,5 +1,6 @@
 import { TextSelection } from '@tiptap/pm/state';
-import { beginBlockEdit, rememberRuleSplit } from './blockEditing.js';
+import { createTable } from '@tiptap/extension-table';
+import { beginBlockEdit, continueAfter, rememberSplit } from './blockEditing.js';
 
 export const levels = [1, 2, 3, 4, 5, 6];
 export const styles = ['paragraph', 'quote', 'unorderedList', 'orderedList', 'taskList', 'codeBlock'];
@@ -27,7 +28,7 @@ export function captureActionTarget(getContext, getManager) {
         if (!editor.state.selection.eq(selection)) editor.commands.setTextSelection(selection.from);
         return valid();
     }
-    return { valid, restoreCursor, documentPath, editor, rich, doc, selection, editable };
+    return { valid, sameDocument, restoreCursor, documentPath, editor, rich, doc, selection, editable };
 }
 
 export function currentStyle(editor) {
@@ -95,16 +96,28 @@ export function prepareInsertion(mode, action) {
 }
 
 export function insertBlock(editor, action, mode, payload) {
-    if (action === 'codeBlock' && (mode === 'below' || mode === 'cursor')) {
-        // 先插入真正的代码块，再定位到内部。不要把光标交给随后会被换掉的空段。
+    // 对象、原段落边界和最终光标在同一笔事务里确定。保留普通行内图片命令。
+    if (['codeBlock', 'mathBlock', 'table', 'image'].includes(action)
+        && !(action === 'image' && mode === 'cursor') && editor.state.selection.$cursor) {
         const { tr, schema } = editor.state;
         const { $from } = tr.selection;
         beginBlockEdit({ tr });
-        const pos = mode === 'below' ? $from.after() : splitAtCursor(tr, $from);
+        const replace = (mode === 'slash' || mode === 'here') && $from.parent.type.name === 'paragraph'
+            && (mode === 'slash' || !$from.parent.content.size);
+        const pos = replace ? $from.before() : mode === 'below' ? $from.after() : splitAtCursor(tr, $from);
         const $pos = tr.doc.resolve(pos);
-        if ($pos.parent.canReplaceWith($pos.index(), $pos.index(), schema.nodes.codeBlock)) {
-            tr.insert(pos, schema.nodes.codeBlock.create());
-            tr.setSelection(TextSelection.create(tr.doc, pos + 1));
+        const node = action === 'table' ? createTable(schema, 3, 3, true)
+            : action === 'image' ? schema.nodes.paragraph.create(null, schema.nodeFromJSON(payload))
+            : schema.nodes[action].create(payload?.attrs);
+        if ($pos.parent.canReplaceWith($pos.index(), $pos.index() + Number(replace), node.type)) {
+            tr.replaceWith(pos, replace ? $from.after() : pos, node);
+            const { from, to } = cursorCut($from);
+            if (!replace && mode !== 'below' && from > $from.start() && to < $from.end()) {
+                rememberSplit(tr.doc, pos, $from.doc.slice(from, to).content);
+            }
+            if (action === 'codeBlock' || action === 'table') {
+                tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
+            } else continueAfter(tr, pos, true);
             editor.view.dispatch(tr.scrollIntoView());
             // 让 WebView 同步到补位和收尾段落处理后的最终选区。
             if (editor.isInitialized && !editor.isDestroyed) editor.view.focus();
@@ -121,7 +134,7 @@ export function insertBlock(editor, action, mode, payload) {
             if (from > $from.start() && to < $from.end()) {
                 // split 在 from 处关闭前半段，其后紧跟新分割线。
                 chain.command(({ tr }) => {
-                    rememberRuleSplit(tr.doc.nodeAt(from + 1), $from.doc.slice(from, to).content);
+                    rememberSplit(tr.doc, from + 1, $from.doc.slice(from, to).content);
                     return true;
                 });
             }

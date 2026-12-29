@@ -5,7 +5,8 @@ import { isMac } from '../utils/platform.js';
 import { renderClassicDocumentMenu, renderClassicHeader } from './ClassicDocumentMenu.js';
 import { countReadingWords } from '../modules/readingStatus.js';
 import { BUTTON_CONFIG, SELECT_CONFIGS } from './markdown-toolbar/toolbarConfig.js';
-import { deleteRule } from './markdown-editor/blockEditing.js';
+import { editFormula, renderObjectMenu } from './markdown-editor/objectMenu.js';
+import { tableTarget } from './markdown-editor/objectEditing.js';
 import { captureActionTarget, levels, styles, insertions, currentStyle, changeStyle, insertBlock, slashQuery, matchesAction } from './markdown-editor/documentEditing.js';
 
 const marks = ['bold', 'italic', 'strikethrough', 'code', 'link', 'clearFormatting'];
@@ -61,12 +62,16 @@ export function setupDocumentActions({
         const manager = getManager();
         if (!manager?.isInitialized || trigger.hidden) return;
         if (!manager.editorInstance || manager.editorInstance.isDestroyed) return;
-        const { valid, restoreCursor, documentPath, editor, rich, doc, selection, editable } = captureActionTarget(getContext, getManager);
+        const { valid, sameDocument, restoreCursor, documentPath, editor, rich, doc, selection, editable } = captureActionTarget(getContext, getManager);
         const classicMore = kind === 'more' && classicNavigation?.active;
         if (!rich && kind !== 'more' && !(kind === 'search' && classicNavigation?.active)) return;
         const active = rich && currentStyle(editor);
         const selected = rich && !selection.empty;
-        const checkTarget = kind === 'heading' || (kind === 'text' && !selected) ? restoreCursor : valid;
+        const checkTarget = kind === 'object' ? () => {
+            if (!sameDocument()) return false;
+            if (object.node.type.name === 'table') return restoreCursor();
+            return valid();
+        } : kind === 'heading' || (kind === 'text' && !selected) ? restoreCursor : valid;
         const run = (id, payload) => manager.executeMarkdownAction(id, payload);
         const command = id => () => execute(id);
         const focus = () => {
@@ -122,14 +127,15 @@ export function setupDocumentActions({
             let payload;
             if (id === 'image') {
                 payload = await manager.toolbar.tipTap.chooseImage();
-                if (!payload) return;
+                if (!payload) return focus();
             } else if (id === 'mathBlock') {
                 const { showMathBlockDialog } = await import('./markdown-toolbar/InsertDialogs.js');
-                const result = await showMathBlockDialog();
-                if (!result?.latex) return;
+                if (!valid()) return;
+                const result = await showMathBlockDialog({ anchor: editor.view.coordsAtPos(selection.from) });
+                if (!result?.latex) return focus();
                 payload = { type: id, attrs: { latex: result.latex } };
             }
-            if (valid()) insertBlock(editor, id, where, payload);
+            if (valid()) insertBlock(editor, id, id === 'image' && where === 'cursor' ? 'figure' : where, payload);
         }
         function insertMenu(where) {
             const grid = element('section', 'document-grid');
@@ -272,32 +278,10 @@ export function setupDocumentActions({
             item(t('document.search'), () => open('search'), { hint: shortcut });
         }
         function objectMenu() {
-            const { node, pos } = object;
-            const id = node.type.name;
-            const type = label(id);
-            if (id === 'mathBlock' || id === 'image') {
-                item(t('document.editObject', { type }), async () => {
-                    const dialogs = await import('./markdown-toolbar/InsertDialogs.js');
-                    if (id === 'mathBlock') {
-                        const result = await dialogs.showMathBlockDialog(node.attrs);
-                        if (result?.latex && valid()) editor.commands.updateAttributes(id, { latex: result.latex });
-                    } else {
-                        const image = await manager.toolbar.tipTap.chooseImage({
-                            url: node.attrs.dataOriginalSrc || node.attrs.src, alt: node.attrs.alt || '',
-                        });
-                        if (image && valid()) editor.commands.updateAttributes(id, image.attrs);
-                    }
-                });
-            }
-            if (id === 'codeBlock' || id === 'mathBlock') {
-                item(t('document.copyObject', { type }), () => navigator.clipboard.writeText(node.attrs.latex ?? node.textContent));
-            }
-            item(t('document.deleteObject', { type }), () => {
-                const chain = editor.chain().focus();
-                if (id === 'horizontalRule') chain.command(({ tr }) => deleteRule(tr, pos));
-                else chain.deleteRange({ from: pos, to: pos + node.nodeSize });
-                chain.run();
-            }).className = 'danger';
+            renderObjectMenu({
+                object, editor, item, divider, page, panel, valid: sameDocument, cleanups: itemCleanups,
+                chooseImage: initial => manager.toolbar.tipTap.chooseImage(initial), type: label(object.node.type.name),
+            });
         }
         function aliases(id) {
             if (id === 'horizontalRule') return t('document.ruleAliases') + ' hr ---';
@@ -385,7 +369,7 @@ export function setupDocumentActions({
         if (event.defaultPrevented || manager?.editorType !== 'tiptap' || trigger.hidden) return;
         const editor = manager.editorInstance;
         if (!editor || editor.isDestroyed || !editor.isEditable || editor.view.composing
-            || event.target.closest('input, textarea, table, a, button')) return;
+            || event.target.closest('input, textarea, .csv-table, .csv-table-node, a, button')) return;
         const { dom } = editor.view;
         if (dom.contains(event.target)) return editor;
         if (event.type === 'contextmenu' && event.target.contains(dom)
@@ -416,6 +400,18 @@ export function setupDocumentActions({
         if (!editor || event.shiftKey) return;
         const { view, state } = editor;
         const { clientX: x, clientY: y } = event;
+        const cell = event.target.closest('td, th');
+        if (cell && view.dom.contains(cell)) {
+            const start = view.posAtDOM(cell, 0);
+            if (start < 0) return;
+            const $start = state.doc.resolve(start);
+            if (!['cell', 'header_cell'].includes($start.parent.type.spec.tableRole)) return;
+            event.preventDefault();
+            editor.commands.setTextSelection(start + 1);
+            const object = tableTarget(editor.state);
+            if (object) open('object', x, y, false, object);
+            return;
+        }
         const heading = headingAt(view, event.target, x, y);
         if (!heading && !view.dom.contains(event.target)) return;
         let hit = view.posAtCoords({ left: x, top: y });
@@ -430,14 +426,15 @@ export function setupDocumentActions({
             open('text', x, y);
             return;
         }
-        const target = event.target.closest('img, .math-block, hr, pre');
+        const target = event.target.closest('img:not(.ProseMirror-separator), .math-block, hr, pre');
         if (target) {
             const pos = view.posAtDOM(target.parentNode, Array.prototype.indexOf.call(target.parentNode.childNodes, target));
             const node = state.doc.nodeAt(pos);
             if (!node || !['codeBlock', 'horizontalRule', 'image', 'mathBlock'].includes(node.type.name)) return;
             event.preventDefault();
             editor.commands.setNodeSelection(pos);
-            open('object', x, y, false, { pos, node });
+            const caret = node.type.name === 'codeBlock' ? Math.max(pos + 1, Math.min(hit.pos, pos + node.nodeSize - 1)) : undefined;
+            open('object', x, y, false, { pos, node, caret });
             return;
         }
         if (event.target.closest('[contenteditable=false]')) return;
@@ -454,9 +451,32 @@ export function setupDocumentActions({
             open($pos.parent.content.size ? 'text' : 'blank', x, y);
         }
     }
+    function languageMenu(event) {
+        const editor = getManager()?.editorInstance;
+        if (!editor?.isEditable || editor.isDestroyed || !editor.view.dom.contains(event.target)) return;
+        const { pos } = event.detail;
+        const node = editor.state.doc.nodeAt(pos);
+        if (node?.type.name !== 'codeBlock') return;
+        const rect = event.target.getBoundingClientRect();
+        const { $from } = editor.state.selection;
+        const caret = $from.parent === node ? $from.pos : pos + 1;
+        open('object', rect.left, rect.bottom + 3, false, { pos, node, caret, languages: true });
+    }
+    function formula(event) {
+        const target = event.target.closest('.math-block');
+        if (!target) return;
+        const editor = targetEditor(event);
+        if (!editor) return;
+        const pos = editor.view.posAtDOM(target.parentNode, Array.prototype.indexOf.call(target.parentNode.childNodes, target));
+        if (editor.state.doc.nodeAt(pos)?.type.name !== 'mathBlock') return;
+        event.preventDefault();
+        editor.commands.setNodeSelection(pos);
+        const { sameDocument } = captureActionTarget(getContext, getManager);
+        editFormula(editor, pos, sameDocument).catch(onError);
+    }
     function input(event) {
         const editor = targetEditor(event);
-        if (!editor || event.isComposing || (mode !== 'slash' && event.data !== '/')) return;
+        if (!editor || event.target.closest('table') || event.isComposing || (mode !== 'slash' && event.data !== '/')) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
             if (editor !== getManager()?.editorInstance || editor.isDestroyed || !editor.isFocused) return;
@@ -474,12 +494,28 @@ export function setupDocumentActions({
                 && !event.altKey && !search.hidden && (targetEditor(event) || event.target === document.body || event.target.closest('#titlebar'))) {
                 event.preventDefault();
                 open('search');
+            } else if (key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+                const editor = targetEditor(event);
+                if (editor?.state.selection.node?.type.name !== 'mathBlock') return;
+                event.preventDefault();
+                event.stopPropagation();
+                const { sameDocument } = captureActionTarget(getContext, getManager);
+                editFormula(editor, editor.state.selection.from, sameDocument).catch(onError);
             } else if (event.shiftKey && key === 'F10') {
                 const editor = targetEditor(event);
                 if (!editor) return;
                 event.preventDefault();
                 const rect = editor.view.coordsAtPos(editor.state.selection.from);
                 const { selection } = editor.state;
+                const table = tableTarget(editor.state);
+                if (table && selection.$cursor) return open('object', rect.left, rect.bottom, true, table);
+                if (['image', 'codeBlock', 'mathBlock', 'horizontalRule'].includes(selection.node?.type.name)) {
+                    return open('object', rect.left, rect.bottom, true, { pos: selection.from, node: selection.node });
+                }
+                if (selection.$cursor?.parent.type.name === 'codeBlock') {
+                    return open('object', rect.left, rect.bottom, true,
+                        { pos: selection.$cursor.before(), node: selection.$cursor.parent, caret: selection.from });
+                }
                 const kind = !selection.empty ? 'text' : editor.isActive('heading') ? 'heading' : selection.$from.parent.content.size ? 'text' : 'blank';
                 open(kind, rect.left, rect.bottom, true);
             }
@@ -545,6 +581,7 @@ export function setupDocumentActions({
         }],
         [trigger, 'mousedown', preserve], [panel, 'mousedown', preserve], [search, 'mousedown', preserve], [title, 'mousedown', preserve],
         [document, 'pointerdown', outside, true], [document, 'keydown', keydown, true],
+        [document, 'mark2-code-language', languageMenu], [document, 'dblclick', formula],
         [document, 'contextmenu', contextMenu], [document, 'input', input],
         [document, 'scroll', event => { if (!panel.hidden && !panel.contains(event.target)) close(); }, true],
         [window, 'resize', () => close()], [window, 'blur', () => close()],

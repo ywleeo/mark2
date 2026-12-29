@@ -43,7 +43,7 @@ export class CodeCopyManager {
         if (!(pre instanceof Element) || !this.element) {
             return false;
         }
-        if (!this.element.contains(pre)) {
+        if (!this.element.contains(pre) || pre.classList.contains('object-code')) {
             return false;
         }
         return true;

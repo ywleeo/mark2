@@ -32,6 +32,12 @@ export const MarkdownImage = Node.create({
             title: {
                 default: null,
             },
+            displayWidth: {
+                default: null,
+                parseHTML: el => Number(el.getAttribute('data-mark2-width')) || null,
+                renderHTML: ({ displayWidth: width }) => Number.isInteger(width) && width >= 30 && width <= 100
+                    ? { 'data-mark2-width': width, style: 'width:' + width + '%;height:auto' } : {},
+            },
             dataOriginalSrc: {
                 default: null,
                 parseHTML: element => element.getAttribute('data-original-src'),

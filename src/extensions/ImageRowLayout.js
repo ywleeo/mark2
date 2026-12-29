@@ -33,8 +33,12 @@ export const ImageRowLayout = Extension.create({
                             if (imageCount > 0 && onlyImages) classes.push('image-paragraph');
                             if (imageCount >= 2) classes.push('image-row');
                             if (classes.length) {
+                                const attrs = { class: classes.join(' ') };
+                                if (onlyImages && imageCount === 1 && node.firstChild.attrs.title) {
+                                    attrs['data-image-caption'] = node.firstChild.attrs.title;
+                                }
                                 decorations.push(
-                                    Decoration.node(pos, pos + node.nodeSize, { class: classes.join(' ') }),
+                                    Decoration.node(pos, pos + node.nodeSize, attrs),
                                 );
                             }
                             return false; // 段落内不再深入

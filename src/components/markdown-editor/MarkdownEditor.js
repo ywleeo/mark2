@@ -16,14 +16,13 @@ import { ClipboardEnhancer, sanitizePastedHtml } from '../../features/clipboardE
 import { renderMermaidIn } from '../../utils/mermaidRenderer.js';
 import { ImageModal } from '../ImageModal.js';
 import { listen } from '@tauri-apps/api/event';
-import { addClickHandler } from '../../utils/PointerHelper.js';
+import { attachImageControls } from './ImageControls.js';
 import { extractFrontmatter, preprocessMarkdown } from './MarkdownPreprocessor.js';
 import { createEditorExtensions } from './editorExtensions.js';
 import { ContentLoader } from './ContentLoader.js';
 import { TrailingParagraphManager } from './TrailingParagraphManager.js';
-import { handleBlockDeletion } from './blockEditing.js';
+import { handleObjectKey } from './objectEditing.js';
 import { FocusManager } from './FocusManager.js';
-import { TableBubbleToolbar } from './TableBubbleToolbar.js';
 import { AiStreamManager } from './AiStreamManager.js';
 import { TabStateManager } from './TabStateManager.js';
 import { SourceScrollManager } from './SourceScrollManager.js';
@@ -91,7 +90,6 @@ export class MarkdownEditor {
         this.searchBoxManager = null;
         this.clipboardEnhancer = null;
         this.imageModal = null;
-        this.tableToolbar = null;
         this.aiStreamManager = null;
         this.tabStateManager = null;
         this.sourceScrollManager = null;
@@ -126,14 +124,14 @@ export class MarkdownEditor {
 
         this.editor = new Editor({
             element: this.element,
-            extensions: createEditorExtensions(this._lowlight),
+            extensions: createEditorExtensions(this._lowlight, (button, pre) => this.codeCopyManager?.handleCodeCopy(button, pre)),
             content: '',
             editable: false,
             autofocus: false,
             parseOptions: { preserveWhitespace: 'full' },
             editorProps: {
                 attributes: { class: 'tiptap-editor', 'data-markdown-editor-host': 'true' },
-                handleKeyDown: (view, event) => handleBlockDeletion(view, event, this.editor),
+                handleKeyDown: (view, event) => handleObjectKey(view, event, this.editor),
                 // 外部富文本先清除字体、字号、颜色和行距等展示属性，再交给
                 // ProseMirror 解析其标题、列表、链接、强调等语义结构。
                 transformPastedHTML: html => sanitizePastedHtml(html),
@@ -248,8 +246,6 @@ export class MarkdownEditor {
         );
         this.clipboardEnhancer = new ClipboardEnhancer(this.element);
         this.imageModal = new ImageModal();
-        this.tableToolbar = new TableBubbleToolbar(this.editor, this.viewElement);
-        this.tableToolbar.setup();
 
         this.tabStateManager = new TabStateManager({
             getEditor: () => this.editor,
@@ -354,7 +350,7 @@ export class MarkdownEditor {
         });
         this.linkHandler.setup();
 
-        this.setupImageClickHandler();
+        this._imageClickCleanup = attachImageControls(this.editor, this.element, this.imageModal);
 
 
         this.imagePasteHandler = new ImagePasteHandler(
@@ -409,20 +405,6 @@ export class MarkdownEditor {
                 container.style.removeProperty(cssVar);
             }
         }
-    }
-
-    setupImageClickHandler() {
-        this._imageClickCleanup = addClickHandler(this.element, (e) => {
-            const img = e.target.closest('img');
-            const src = img?.getAttribute('src');
-            if (src) {
-                const hints = img.naturalWidth > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : {};
-                this.imageModal?.show(src, img.getAttribute('alt') || '', hints);
-            }
-        }, {
-            shouldHandle: (e) => e.target.closest('img') !== null,
-            preventDefault: false,
-        });
     }
 
     // ─── 公开 API ──────────────────────────────────────────────────────────────
@@ -626,6 +608,7 @@ export class MarkdownEditor {
         const clone = contentRoot.cloneNode(true);
         clone.querySelectorAll([
             '[data-inline-completion-widget]',
+            '.code-block-actions',
             '[data-selection-rewrite-widget]',
             '.ai-writing-cursor-hint',
             '.ai-writing-menu',
@@ -1021,8 +1004,6 @@ export class MarkdownEditor {
         this.searchBoxManager?.destroy();
         this.clipboardEnhancer?.destroy();
         this.imageModal?.destroy();
-        this.tableToolbar?.destroy();
-        this.tableToolbar = null;
         this.aiStreamManager?.destroy();
         this.tabStateManager?.destroy();
 

@@ -7,6 +7,16 @@
  */
 import { liftTarget } from '@tiptap/pm/transform';
 import { beginBlockEdit } from '../markdown-editor/blockEditing.js';
+import { insertBlock } from '../markdown-editor/documentEditing.js';
+
+// 从工具栏、命令查找和右键插入时使用同一套段落边界。选区转换沿用原语义。
+function insertAtParagraph(editor, type, payload) {
+    const cursor = editor.state.selection.$cursor;
+    if (!cursor || cursor.parent.type.name !== 'paragraph' || editor.isActive('table')) return false;
+    const mode = !cursor.parent.content.size ? 'here' : type === 'image' ? 'figure' : 'cursor';
+    insertBlock(editor, type, mode, payload);
+    return true;
+}
 
 export class ToolbarTipTapHandlers {
     constructor(toolbar) {
@@ -240,13 +250,17 @@ export class ToolbarTipTapHandlers {
 
     /** 执行数学块输入流程。 */
     async _runMathBlockDialog() {
+        const editor = this.editor;
+        const { doc, selection } = editor.state;
         const { showMathBlockDialog } = await import('./InsertDialogs.js');
-        const result = await showMathBlockDialog();
-        if (!result?.latex) return;
-        this.editor.chain().focus().command(beginBlockEdit).insertContent({
-            type: 'mathBlock',
-            attrs: { latex: result.latex },
-        }).run();
+        if (editor.isDestroyed || editor !== this.editor || editor.state.doc !== doc) return;
+        const result = await showMathBlockDialog({ anchor: editor.view.coordsAtPos(selection.from) });
+        if (editor.isDestroyed || !editor.isEditable || editor !== this.editor ||
+            editor.state.doc !== doc || !editor.state.selection.eq(selection)) return;
+        if (!result?.latex) return editor.view.focus();
+        const payload = { type: 'mathBlock', attrs: { latex: result.latex } };
+        if (!insertAtParagraph(editor, 'mathBlock', payload))
+            editor.chain().focus().command(beginBlockEdit).insertContent(payload).run();
     }
 
     clearFormatting() {
@@ -315,8 +329,13 @@ export class ToolbarTipTapHandlers {
     }
 
     async _runImageDialog() {
+        const editor = this.editor;
+        const { doc, selection } = editor.state;
         const image = await this.chooseImage();
-        if (image) this.editor.chain().focus().insertContent(image).run();
+        if (editor.isDestroyed || !editor.isEditable || editor !== this.editor ||
+            editor.state.doc !== doc || !editor.state.selection.eq(selection)) return;
+        if (!image) return editor.view.focus();
+        if (!insertAtParagraph(editor, 'image', image)) editor.chain().focus().insertContent(image).run();
     }
 
     async chooseImage(initial = {}) {
@@ -404,6 +423,7 @@ export class ToolbarTipTapHandlers {
 
         // 使用表格命令将光标放在首格，普通 insertContent 会落到末格或表后。
         if (typeof this.editor.commands?.insertTable === 'function') {
+            if (insertAtParagraph(this.editor, 'table')) return true;
             const inserted = this.editor.chain().focus().command(beginBlockEdit).insertTable({
                 rows: 3,
                 cols: 3,

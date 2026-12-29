@@ -97,6 +97,7 @@ export function createMarkdownTestSchema() {
                     alt: { default: null },
                     title: { default: null },
                     dataOriginalSrc: { default: null },
+                    displayWidth: { default: null },
                 },
             },
             mermaidBlock: {

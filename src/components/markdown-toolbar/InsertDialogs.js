@@ -5,6 +5,7 @@
  */
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
+import katex from 'katex';
 
 /** 支持选择的本地图片扩展名 */
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'];
@@ -76,7 +77,7 @@ async function pickLocalPath(currentDir, filters = null) {
  * @param {{title:string, fields:Array}} config - fields: { key, label, value, placeholder, button? }
  * @returns {Promise<object|null>} 确定返回 { [key]: value }，取消返回 null
  */
-function showInputDialog({ title, fields }) {
+function showInputDialog({ title, fields, anchor, math = false }) {
     return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'tb-dialog-overlay';
@@ -102,8 +103,12 @@ function showInputDialog({ title, fields }) {
             const row = document.createElement('div');
             row.className = 'tb-dialog__input-row';
 
-            const input = document.createElement('input');
-            input.type = 'text';
+            const input = document.createElement(math ? 'textarea' : 'input');
+            if (math) {
+                input.rows = 3;
+                input.spellcheck = false;
+            } else input.type = 'text';
+            input.setAttribute('aria-label', field.label);
             input.className = 'tb-dialog__input';
             input.value = field.value || '';
             input.placeholder = field.placeholder || '';
@@ -154,6 +159,7 @@ function showInputDialog({ title, fields }) {
 
         const cleanup = () => {
             document.removeEventListener('keydown', onKeydown, true);
+            window.removeEventListener('resize', position);
             overlay.remove();
         };
         const done = (value) => {
@@ -161,26 +167,65 @@ function showInputDialog({ title, fields }) {
             resolve(value);
         };
         function onKeydown(e) {
-            if (e.isComposing) return;
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
+                e.stopPropagation();
                 done(null);
-            } else if (e.key === 'Enter') {
+            } else if (e.key === 'Enter' && !e.shiftKey && !e.target.closest('button')) {
                 e.preventDefault();
-                done(collect());
+                e.stopPropagation();
+                if (!confirmBtn.disabled) done(collect());
             }
         }
 
-        addClickHandler(cancelBtn, () => done(null));
-        addClickHandler(confirmBtn, () => done(collect()));
+        const finish = value => requestAnimationFrame(() => {
+            if (overlay.isConnected) done(value);
+        });
+        addClickHandler(cancelBtn, () => finish(null), { preventDefault: true });
+        addClickHandler(confirmBtn, () => { if (!confirmBtn.disabled) finish(collect()); }, { preventDefault: true });
         addClickHandler(overlay, (e) => {
-            if (e.target === overlay) done(null);
+            if (e.target === overlay) finish(null);
         });
         document.addEventListener('keydown', onKeydown, true);
 
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
+        function position() {
+            if (!anchor) return;
+            const rect = anchor.getBoundingClientRect?.() || anchor;
+            const { offsetWidth: width, offsetHeight: height } = dialog;
+            const below = rect.bottom + 8;
+            const top = below + height <= innerHeight - 8 ? below : rect.top - height - 8;
+            dialog.style.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px';
+            dialog.style.left = Math.max(8, Math.min(innerWidth - width - 8, (rect.left + rect.right - width) / 2)) + 'px';
+        }
+        if (anchor) {
+            overlay.classList.add('object-popover');
+            window.addEventListener('resize', position);
+            position();
+        }
+        if (math) {
+            const preview = document.createElement('div');
+            preview.className = 'object-equation-preview';
+            preview.setAttribute('aria-live', 'polite');
+            actions.before(preview);
+            const render = () => {
+                const latex = inputs.latex.value.trim();
+                confirmBtn.disabled = !latex;
+                try {
+                    if (latex) katex.render(latex, preview, { displayMode: true, throwOnError: true });
+                    else preview.textContent = t('object.preview');
+                } catch {
+                    confirmBtn.disabled = true;
+                    preview.textContent = t('object.invalid');
+                }
+                position();
+            };
+            inputs.latex.addEventListener('input', render);
+            render();
+        }
         const firstInput = inputs[fields[0]?.key];
         if (firstInput) {
             firstInput.focus();
@@ -226,7 +271,7 @@ export async function showLinkDialog({ url = '', text = '', currentDir = null } 
  */
 export function showImageDialog({ url = '', alt = '', currentDir = null } = {}) {
     return showInputDialog({
-        title: t('toolbar.imageDialogTitle'),
+        title: url ? t('object.replace').replace(/…$/, '') : t('toolbar.imageDialogTitle'),
         fields: [
             {
                 key: 'url',
@@ -280,9 +325,10 @@ export function showVideoDialog({ url = '', currentDir = null } = {}) {
  * @param {{latex?:string}} options - 初始公式
  * @returns {Promise<{latex:string}|null>}
  */
-export function showMathBlockDialog({ latex = '' } = {}) {
+export function showMathBlockDialog({ latex = '', anchor } = {}) {
     return showInputDialog({
-        title: t('toolbar.mathBlockDialogTitle'),
+        title: latex ? t('document.editObject', { type: t('document.mathBlock') }) : t('toolbar.mathBlockDialogTitle'),
+        anchor, math: true,
         fields: [
             {
                 key: 'latex',
@@ -291,5 +337,12 @@ export function showMathBlockDialog({ latex = '' } = {}) {
                 placeholder: 'E = mc^2',
             },
         ],
+    });
+}
+
+export function showCaptionDialog(caption, anchor) {
+    return showInputDialog({
+        title: t('object.captionTitle'), anchor,
+        fields: [{ key: 'caption', label: t('object.captionLabel'), value: caption }],
     });
 }

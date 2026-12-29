@@ -10,6 +10,8 @@ import { TableRow } from '@tiptap/extension-table-row';
 import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { codeBlockView } from './CodeBlockView.js';
+import { tableHighlightPlugin } from './objectEditing.js';
 import Link from '@tiptap/extension-link';
 import { SearchExtension } from '../../extensions/SearchExtension.js';
 import { NavigationHighlightExtension } from '../../extensions/NavigationHighlightExtension.js';
@@ -82,7 +84,7 @@ const CodeBlockMarkdownStrong = Extension.create({
  * undo/redo 由 UndoRedo 扩展维护历史状态，但键位被剥离，统一交全局 KeybindingManager 触发。
  * @param {object} lowlight - createConfiguredLowlight() 实例
  */
-export function createEditorExtensions(lowlight) {
+export function createEditorExtensions(lowlight, copyCode) {
     /**
      * 判断编辑器当前是否处于输入法组合输入中。
      * 组合态下应尽量让原生 IME 处理按键，避免自定义快捷键污染候选确认流程。
@@ -127,7 +129,9 @@ export function createEditorExtensions(lowlight) {
         DetailsBlock,
         DetailsSummary,
         SourcePos,
-        CodeBlockLowlight.configure({
+        CodeBlockLowlight.extend({
+            addNodeView() { return props => codeBlockView(props, copyCode); },
+        }).configure({
             lowlight,
             HTMLAttributes: { class: 'code-block hljs' },
         }),
@@ -284,7 +288,7 @@ export function createEditorExtensions(lowlight) {
         Extension.create({
             name: 'blockEditing',
             addProseMirrorPlugins() {
-                return [createBlockEditingPlugin()];
+                return [createBlockEditingPlugin(), tableHighlightPlugin()];
             },
         }),
         // Tab → 缩进列表项，或插入 4 个空格
