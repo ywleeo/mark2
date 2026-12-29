@@ -27,11 +27,15 @@ function element(tag) {
         getBoundingClientRect: () => ({ right: 800, bottom: 32 }),
         getClientRects: () => [],
         querySelector(selector) { return this.children.find(el => el.tag === selector); },
-        focus() {},
+        querySelectorAll(selector) {
+            if (selector === ':scope > button') return this.children.filter(child => child.tag === 'button');
+            return this.children.flatMap(el => [...(el.tag === selector ? [el] : []), ...el.querySelectorAll(selector)]);
+        },
+        focus() { document.activeElement = this; },
     });
 }
 
-function menu(t) {
+function menu(t, overrides = {}) {
     const buttons = {};
     const body = element('body');
     const actions = [];
@@ -52,13 +56,13 @@ function menu(t) {
     const dispose = setupDocumentActions({
         getManager: () => manager, getContext: () => ({}),
         toggleSidebar: () => actions.push('sidebar'), execute: id => actions.push(id),
-        onError: assert.fail,
+        onError: assert.fail, ...overrides,
     });
     t.after(() => {
         dispose();
         for (const key of ['window', 'document', 'innerWidth', 'innerHeight', 'cancelAnimationFrame']) delete globalThis[key];
     });
-    return { buttons, panel: body.children[0], actions, dispose, editor };
+    return { buttons, panel: body.children[0], actions, dispose, editor, manager };
 }
 
 function send(target, type = 'pointerup', props = {}) {
@@ -134,4 +138,118 @@ test('应用单击统一通过 PointerHelper，禁止直接绑定或只放行 cl
         assert.doesNotMatch(source, /addEventListener\s*\(\s*['"]click['"]|\.onclick\s*=/, file);
         assert.doesNotMatch(source, /shouldHandle:\s*\w+\s*=>\s*\w+\.type\s*===?\s*['"]click['"]/, file);
     }
+});
+
+function classic(t, path = '/note.md') {
+    let status = 'clean';
+    const subscriptions = new Set();
+    const model = {
+        getSaveState: () => status,
+        subscribe(fn) { subscriptions.add(fn); return () => subscriptions.delete(fn); },
+    };
+    const context = { documentPath: path };
+    const fixture = menu(t, {
+        classicNavigation: { active: true, docs: [{ path, label: 'note.md' }] },
+        getContext: () => context, getDocument: () => model, isUntitled: p => p.startsWith('untitled://'),
+        getModified: async () => '18:00',
+    });
+    const frames = [];
+    globalThis.requestAnimationFrame = fn => frames.push(fn);
+    t.after(() => { delete globalThis.requestAnimationFrame; });
+    function tap(button) {
+        send(button);
+        send(button, 'click');
+        assert.equal(frames.length, 1);
+        frames.shift()();
+    }
+    const find = key => fixture.panel.querySelectorAll('button')
+        .find(el => el.children.some(child => child.textContent === key));
+    return {
+        ...fixture, tap, find, subscriptions, context,
+        setStatus(value) { status = value; subscriptions.forEach(fn => fn({ type: 'save-state' })); },
+    };
+}
+
+test('Classic 三点菜单只显示文稿操作，保存状态随模型更新，草稿隐藏访达入口', t => {
+    const f = classic(t, 'untitled://note.md');
+    send(f.buttons.documentActions);
+    const names = f.panel.querySelectorAll(':scope > button').map(btn => btn.children[1].textContent);
+    assert.deepEqual(names, ['document.search', 'aiFileTask.workspaceTitle', 'classic.source',
+        'settings.kb.copyMarkdown', 'classic.export', 'document.share', 'document.info']);
+    const state = f.panel.querySelector('header').querySelector('small').querySelector('span');
+    assert.equal(state.textContent, 'documentLibrary.untitled');
+    f.setStatus('saving');
+    assert.equal(state.textContent, 'classic.saving');
+    f.setStatus('error');
+    assert.equal(state.textContent, 'tabClose.saveFailed.title');
+    f.tap(f.find('document.info'));
+    assert.equal(f.panel.children[0].className, 'back');
+    assert.equal(f.subscriptions.size, 1);
+    assert.equal(f.panel.querySelector('header').querySelector('strong').textContent, 'note.md');
+    f.tap(f.panel.children[0]);
+    f.tap(f.find('document.search'));
+    assert.ok(f.panel.querySelector('input'));
+    assert.equal(f.subscriptions.size, 0);
+});
+
+test('Classic 子菜单单次轻点可打开，方向键和 Escape 逐级返回，导出只派发一次', t => {
+    const f = classic(t);
+    send(f.buttons.documentActions);
+    const parent = f.find('classic.export');
+    const pdf = f.find('menu.exportPdf');
+    f.tap(parent);
+    assert.equal(document.activeElement, pdf);
+    assert.equal(parent['aria-expanded'], 'true');
+    assert.equal(f.panel.hidden, false);
+    send(document, 'keydown', { key: 'ArrowDown' });
+    assert.equal(document.activeElement, f.find('menu.exportImage'));
+    send(document, 'keydown', { key: 'Escape' });
+    assert.equal(document.activeElement, parent);
+    assert.equal(parent['aria-expanded'], 'false');
+    send(document, 'keydown', { key: 'ArrowRight' });
+    f.tap(pdf);
+    assert.equal(f.panel.hidden, true);
+    assert.deepEqual(f.actions, [CMD.EXPORT_PDF]);
+    assert.equal(f.subscriptions.size, 0);
+});
+
+test('Classic 源码视图可切回排版，打开菜单后切换文稿不会触发旧文稿的分享', t => {
+    const f = classic(t);
+    f.manager.editorType = 'codemirror';
+    f.manager.rawEditorInstance = { getValue: () => '# Markdown' };
+    send(f.buttons.documentActions);
+    f.tap(f.find('classic.preview'));
+    assert.deepEqual(f.actions, [CMD.VIEW_TOGGLE_SOURCE_MODE]);
+    send(f.buttons.documentActions);
+    f.tap(f.find('document.share'));
+    f.context.documentPath = '/other.md';
+    f.tap(f.find('toolbar.shareLink'));
+    assert.equal(f.panel.hidden, true);
+    assert.deepEqual(f.actions, [CMD.VIEW_TOGGLE_SOURCE_MODE]);
+});
+
+test('Classic 从导出斜向进入子菜单，途中掠过分享不改变目标，离开后收起', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = classic(t);
+    send(f.buttons.documentActions);
+    const parent = f.find('classic.export');
+    const share = f.find('document.share');
+    const menu = f.panel.querySelector('section');
+    Object.assign(menu, { offsetWidth: 196, offsetHeight: 104 });
+    f.panel.getBoundingClientRect = () => ({ left: 600, right: 856 });
+    parent.getBoundingClientRect = () => ({ top: 510 });
+    send(parent, 'pointerenter');
+    t.mock.timers.tick(120);
+    assert.equal(menu.hidden, false);
+    assert.equal(menu.style.left, '404px');
+    assert.equal(menu.style.top, '490px');
+    send(share, 'pointerenter');
+    t.mock.timers.tick(100);
+    send(menu, 'pointerenter');
+    t.mock.timers.tick(200);
+    assert.equal(share['aria-expanded'], 'false');
+    assert.equal(parent['aria-expanded'], 'true');
+    send(f.panel, 'pointerleave');
+    t.mock.timers.tick(230);
+    assert.equal(menu.hidden, true);
 });

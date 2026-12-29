@@ -2,6 +2,7 @@ import { COMMAND_IDS as CMD } from '../core/commands/commandIds.js';
 import { t } from '../i18n/index.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { isMac } from '../utils/platform.js';
+import { renderClassicDocumentMenu, renderClassicHeader } from './ClassicDocumentMenu.js';
 import { countReadingWords } from '../modules/readingStatus.js';
 import { BUTTON_CONFIG, SELECT_CONFIGS } from './markdown-toolbar/toolbarConfig.js';
 import { deleteRule } from './markdown-editor/blockEditing.js';
@@ -20,7 +21,7 @@ function element(tag, className, text) {
 }
 
 export function setupDocumentActions({
-    classicNavigation, getManager, getContext, toggleSidebar, showDocumentTask, execute, getModified, isUntitled, onError,
+    classicNavigation, getManager, getContext, getDocument, toggleSidebar, showDocumentTask, execute, getModified, isUntitled, onError,
 }) {
     const trigger = document.getElementById('documentActions');
     const search = document.getElementById('documentSearch');
@@ -41,10 +42,12 @@ export function setupDocumentActions({
         for (const dispose of itemCleanups) dispose();
         itemCleanups.length = 0;
     }
-    let back, restore, mode, frame, menuRelease;
+    let back, restore, mode, frame, menuRelease, classicMenu;
     function close(returnFocus = false) {
         if (menuRelease != null) cancelAnimationFrame(menuRelease);
         menuRelease = null;
+        classicMenu?.dispose();
+        classicMenu = null;
         panel.hidden = true;
         clearItems();
         panel.replaceChildren();
@@ -59,7 +62,8 @@ export function setupDocumentActions({
         if (!manager?.isInitialized || trigger.hidden) return;
         if (!manager.editorInstance || manager.editorInstance.isDestroyed) return;
         const { valid, restoreCursor, documentPath, editor, rich, doc, selection, editable } = captureActionTarget(getContext, getManager);
-        if (!rich && kind !== 'more') return;
+        const classicMore = kind === 'more' && classicNavigation?.active;
+        if (!rich && kind !== 'more' && !(kind === 'search' && classicNavigation?.active)) return;
         const active = rich && currentStyle(editor);
         const selected = rich && !selection.empty;
         const checkTarget = kind === 'heading' || (kind === 'text' && !selected) ? restoreCursor : valid;
@@ -94,7 +98,7 @@ export function setupDocumentActions({
                 if (menuRelease != null) return;
                 // 轻点在 pointerup 时已经命中。保留原按钮到本次抬起结束，
                 // 防止后续 mouseup/click 命中菜单下方的编辑区或下一层菜单。
-                if (event.type === 'pointerup' && ['text', 'heading', 'blank', 'object', 'slash'].includes(kind)) {
+                if (event.type === 'pointerup' && (classicMore || ['text', 'heading', 'blank', 'object', 'slash'].includes(kind))) {
                     menuRelease = requestAnimationFrame(() => {
                         menuRelease = null;
                         activate();
@@ -165,7 +169,23 @@ export function setupDocumentActions({
                 group(t('document.insertBelow'), () => insertMenu('below'));
             }
         }
+        function classicHeader() {
+            const current = classicNavigation.docs.find(tab => tab.path === documentPath);
+            const model = getDocument(documentPath);
+            const details = {
+                path: documentPath, label: current?.label, untitled: isUntitled(documentPath), model,
+                text: rich ? doc.textBetween(0, doc.content.size, ' ')
+                    : manager.rawEditorInstance?.getValue?.() ?? model?.getContent() ?? '',
+            };
+            const unsubscribe = renderClassicHeader(panel, details);
+            if (unsubscribe) itemCleanups.push(unsubscribe);
+            return details;
+        }
         function info() {
+            if (classicMore) {
+                if (classicHeader().untitled) return;
+                divider();
+            }
             panel.append(element('div', '', documentPath));
             if (isUntitled(documentPath)) return;
             const modified = element('div');
@@ -173,38 +193,24 @@ export function setupDocumentActions({
             getModified(documentPath).then(time => {
                 if (time) modified.textContent = t('document.modified', { time });
             }).catch(onError);
-            item(t('contextMenu.revealInFileManager'), () => execute(CMD.WORKSPACE_REVEAL_IN_FINDER, { path: documentPath }));
+            item(t(classicMore && isMac ? 'classic.finder' : 'contextMenu.revealInFileManager'),
+                () => execute(CMD.WORKSPACE_REVEAL_IN_FINDER, { path: documentPath }));
         }
         function moreMenu() {
-            const classic = classicNavigation?.active;
-            const docs = classic ? classicNavigation.docs : [];
-            const current = docs.find(tab => tab.path === documentPath);
-            if (classic) {
-                if (current) panel.append(element('div', 'classic-menu-name', current.label));
-                item(t('classic.switch'), classicNavigation.pick, { hint: isMac ? '⌘P' : 'Ctrl+P' });
-                item(t('classic.list'), classicNavigation.revealFiles);
-                if (rich) item(t('classic.outline'), classicNavigation.revealOutline);
-                item(t('classic.browse'), classicNavigation.showFolders);
-                divider();
-                item(t('classic.new'), command(CMD.DOCUMENT_NEW_UNTITLED));
-                if (current && docs.length > 1) {
-                    const target = { id: current.id, path: current.path };
-                    item(t('classic.others'), () => execute(CMD.DOCUMENT_CLOSE_TABS, { target, scope: 'others' }));
-                }
-                item(t('classic.close'), command(CMD.DOCUMENT_CLOSE_TAB));
-                divider();
-                if (rich) item(t('document.search'), () => open('search'), { hint: shortcut });
-                group(t('document.actions'), editorMenu);
-                return;
-            }
-            editorMenu();
+            if (!classicMore) return editorMenu();
+            classicMenu = renderClassicDocumentMenu({
+                panel, item, divider, execute, shortcut, rich, details: classicHeader(),
+                search: () => open('search'),
+                chat: () => showDocumentTask(documentPath),
+                card: () => run('cardExport'),
+                info: () => page(info, t('document.info')),
+            });
         }
         function editorMenu() {
-            const classic = classicNavigation?.active;
             if (rich) {
                 const count = countReadingWords(doc.textBetween(selected ? selection.from : 0, selected ? selection.to : doc.content.size, ' '));
                 panel.append(element('div', '', t(selected ? 'statusBar.selected' : 'statusBar.wordTotal', { count })));
-                if (!classic) item(t('statusBar.toc'), command(CMD.FEATURE_TOC_TOGGLE));
+                item(t('statusBar.toc'), command(CMD.FEATURE_TOC_TOGGLE));
                 item(t('menu.toggleSidebar'), toggleSidebar);
             }
             action('toggleViewMode');
@@ -231,7 +237,7 @@ export function setupDocumentActions({
             if (canWrite && !manager.isVisible) group('AI', () => { writing(); chat(); });
             else chat();
             group(t('document.info'), info);
-            if (!classic && title.getClientRects().length) {
+            if (title.getClientRects().length) {
                 divider();
                 item(t('tab.newTab'), command(CMD.DOCUMENT_NEW_UNTITLED));
                 item(t('settings.kb.closeTab'), command(CMD.DOCUMENT_CLOSE_TAB));
@@ -327,6 +333,13 @@ export function setupDocumentActions({
                     ['toolbar.toggleViewMode', CMD.VIEW_TOGGLE_SOURCE_MODE], ['menu.settings', CMD.APP_SETTINGS],
                     ['menu.save', CMD.DOCUMENT_SAVE], ['menu.exportPdf', CMD.EXPORT_PDF],
                 ]) result(id, t(key), command(id));
+                if (classicNavigation?.active) {
+                    result(CMD.EXPORT_IMAGE, t('menu.exportImage'), command(CMD.EXPORT_IMAGE));
+                    result(CMD.EXPORT_IMAGE_MOBILE, t('menu.exportImageMobile'), command(CMD.EXPORT_IMAGE_MOBILE));
+                    result('copyPlainText', t('toolbar.copyPlainText'), command(CMD.DOCUMENT_COPY_PLAIN_TEXT));
+                    result('aiChat', t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath));
+                    if (canWrite) result('aiWriting', t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger));
+                }
                 for (const id of ['cardExport', 'shareLink', 'copyMarkdown']) result(id, label(id), () => run(id));
                 if (results.firstChild) results.firstChild.classList.add('hot');
                 else results.append(element('div', '', t('search.noMatches')));
@@ -345,13 +358,12 @@ export function setupDocumentActions({
             mode = kind;
             restore = focus;
             panel.classList.toggle('is-search', kind === 'search');
+            panel.classList.toggle('classic-more', Boolean(classicMore));
             panel.hidden = false;
             if (kind === 'more') trigger.setAttribute('aria-expanded', 'true');
             if (kind === 'search') search.setAttribute('aria-expanded', 'true');
             if (name) {
-                back = classicNavigation?.active && kind === 'more' && render !== editorMenu
-                    ? () => page(editorMenu, t('document.actions'))
-                    : () => page(main);
+                back = () => page(main);
                 item('‹  ' + name, back, { more: true }).className = 'back';
                 divider();
             }
@@ -471,6 +483,11 @@ export function setupDocumentActions({
                 const kind = !selection.empty ? 'text' : editor.isActive('heading') ? 'heading' : selection.$from.parent.content.size ? 'text' : 'blank';
                 open(kind, rect.left, rect.bottom, true);
             }
+            return;
+        }
+        if (classicMenu?.keydown(key)) {
+            event.preventDefault();
+            event.stopPropagation();
             return;
         }
         const buttons = [...panel.querySelectorAll('button')];

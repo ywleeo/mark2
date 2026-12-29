@@ -935,6 +935,7 @@ export function createAppBootstrap({
             },
             getManager: () => appState.getMarkdownToolbarManager(),
             getContext: getActivePaneContext,
+            getDocument: path => documentRegistry.getDocument(path),
             toggleSidebar: toggleSidebarVisibility,
             getModified: path => appState.getStatusBarController().getLastModifiedTime(path),
             isUntitled: path => untitledFileManager.isUntitledPath(path),
