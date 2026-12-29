@@ -66,13 +66,13 @@ export class DocumentTaskClient {
             });
         } catch (error) {
             const failure = classifyDocumentTaskRequestError(error, { hasImage });
-            logger.warn('request:failed', { phase, attempt, model, code: failure.code });
+            logger.warn('request:failed', { phase, attempt, model, code: failure.code, status: failure.status });
             throw failure;
         }
 
         if (response.status < 200 || response.status >= 300) {
             const failure = classifyDocumentTaskRequestError(response.body, { hasImage, status: response.status });
-            logger.warn('request:rejected', { phase, attempt, model, code: failure.code, status: response.status });
+            logger.warn('request:rejected', { phase, attempt, model, code: failure.code, status: failure.status });
             throw failure;
         }
 

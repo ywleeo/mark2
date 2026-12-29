@@ -38,6 +38,7 @@ import { AppMenu } from '../components/AppMenu.js';
 import { VaultPanel } from '../components/VaultPanel.js';
 import { createDocumentEditApplier } from '../modules/ai-file-task/DocumentEdits.js';
 import { createPreviewTaskSource } from '../modules/ai-file-task/PreviewTaskSource.js';
+import { createSetupPrompt } from '../modules/setupPrompt.js';
 import { AiFileTaskSidebar } from '../modules/ai-file-task/AiFileTaskSidebar.js';
 import { createTabStateTrimmer, registerIdleCleanup, startIdleGC } from '../utils/idleGC.js';
 import { EVENT_IDS } from '../core/eventIds.js';
@@ -453,7 +454,10 @@ export function createAppBootstrap({
         });
         appState.setCleanupFunction('autoPromoteSecondary', unsubscribeAutoPromote);
 
+        const promptSetup = createSetupPrompt({ confirm, openSettingsDialog });
         const aiFileTaskSidebar = new AiFileTaskSidebar({
+            promptSetup,
+            openAiSettings: () => openSettingsDialog('ai'),
             fileService: appServices.file,
             pinDocument: (path) => documentManager?.pinDocument?.(path, { activate: false }),
             onTaskStateChange: (path, state) => appState.getTabManager()?.setAiTaskState?.(path, state),
@@ -819,6 +823,7 @@ export function createAppBootstrap({
                 featureManager,
                 showAboutDialog,
                 openSettingsDialog,
+                promptSetup,
                 toggleSidebarVisibility,
                 toggleStatusBarVisibility,
                 toggleFocusMode: () => toggleWritingModePreference(appState, 'focusMode'),

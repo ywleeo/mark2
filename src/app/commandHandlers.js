@@ -24,6 +24,7 @@ export function createCommandHandlers(deps) {
         // window / dialog
         showAboutDialog,
         openSettingsDialog,
+        promptSetup,
         // view / layout toggles
         toggleSidebarVisibility,
         toggleStatusBarVisibility,
@@ -210,6 +211,7 @@ export function createCommandHandlers(deps) {
             const activeRegistry = context?.editorRegistry || editorRegistry;
             const viewMode = context?.viewMode || appState.getActiveViewMode();
             return shareCurrentDocument({
+                promptSetup,
             // 源码模式必须读取 CodeEditor，避免分享尚未同步回预览编辑器的旧内容。
                 getMarkdown: () => viewMode === 'code'
                     ? activeRegistry.getCodeEditor()?.getValue?.() || ''

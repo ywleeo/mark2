@@ -14,6 +14,7 @@ import { revokeSharingConsents, showPrivacyInformation } from '../modules/privac
 import { createLogger } from '../core/diagnostics/Logger.js';
 import { renderSettingsAiSection } from './settings/SettingsAiSection.js';
 import { buildAiProviderCard } from './settings/AiProviderCard.js';
+import { withHttpStatus } from '../modules/ai-assistant/providerErrors.js';
 import { discoverProviderModels, getConfiguredModelGroups } from '../modules/ai-assistant/providerModels.js';
 import { renderSettingsShareSection } from './settings/SettingsShareSection.js';
 import { SettingsFileExclusionsSection, renderSettingsFileExclusionsSection } from './settings/SettingsFileExclusionsSection.js';
@@ -640,7 +641,7 @@ export class SettingsDialog {
         this.syncFontWeight(editorPrefs.fontWeight);
     }
 
-    async open(settings) {
+    async open(settings, tab = 'general') {
         this.fileExclusionsSection.setSettings();
         const editorPrefs = settings || {};
         this.initialSettings = { ...editorPrefs };
@@ -718,8 +719,8 @@ export class SettingsDialog {
         // 默认打开方式状态查询（异步，不阻塞 open）
         this._refreshDefaultAppStatus();
 
-        // 重置到第一个 tab
-        this.switchTab('general');
+        // 等待服务商和模型列表渲染完毕，再定位到调用方指定的设置页。
+        this.switchTab(tab);
 
         if (!this.isOpen) {
             document.addEventListener('keydown', this.handleKeydown);
@@ -727,6 +728,14 @@ export class SettingsDialog {
 
         this.root.classList.remove('hidden');
         this.isOpen = true;
+        if (tab === 'share') {
+            this.gistApiKeyInput?.focus();
+        } else if (tab === 'ai') {
+            const target = this.documentTaskModelSelectEl?.options.length > 1
+                ? this._dropdownMap.get(this.documentTaskModelSelectEl)?.trigger
+                : this.aiKeysListEl?.querySelector('.ai-add-provider-btn');
+            target?.focus();
+        }
     }
 
     async _refreshDefaultAppStatus() {
@@ -1146,6 +1155,11 @@ export class SettingsDialog {
         label.textContent = preset?.name || provider.id;
         row.appendChild(label);
 
+        const status = document.createElement('div');
+        status.className = 'ai-provider-card__status';
+        status.dataset.fetchStatus = String(index);
+        status.setAttribute('role', 'status');
+
         const input = document.createElement('input');
         input.type = 'password';
         input.className = 'ai-key-row__input';
@@ -1153,6 +1167,7 @@ export class SettingsDialog {
         input.value = provider.apiKey || '';
         input.autocomplete = 'off';
         input.addEventListener('input', () => {
+            status.textContent = '';
             this.aiConfiguredProviders[index].apiKey = input.value.trim();
             this._refreshModelSelects();
         });
@@ -1180,7 +1195,9 @@ export class SettingsDialog {
         this.cleanupFunctions.push(c);
         row.appendChild(removeBtn);
 
-        return row;
+        const group = document.createElement('div');
+        group.append(row, status);
+        return group;
     }
 
     _showAddProviderForm(addBtn) {
@@ -1419,7 +1436,10 @@ export class SettingsDialog {
         if (btn?.disabled) return;
         const status = this.aiKeysListEl?.querySelector(`[data-fetch-status="${index}"]`);
         const originalLabel = btn?.textContent;
-        if (btn) { btn.textContent = t('settings.fetching'); btn.disabled = true; }
+        if (btn) {
+            btn.textContent = provider.isCustom ? t('settings.fetching') : '…';
+            btn.disabled = true;
+        }
         if (status) status.textContent = '';
         const result = await discoverProviderModels(provider, {
             fetchModels: async request => (await getAiService()).fetchModels(request),
@@ -1434,7 +1454,7 @@ export class SettingsDialog {
         }
         const message = result.status === 'success'
             ? t('settings.modelsFetched').replace('{count}', result.models.length)
-            : result.status === 'empty' ? t('settings.noModelsReturned') : t(result.errorKey);
+            : result.status === 'empty' ? t('settings.noModelsReturned') : withHttpStatus(t(result.errorKey), result.httpStatus);
         if (status) {
             status.textContent = message;
             status.dataset.state = result.status;

@@ -8,6 +8,7 @@ import {
 import { t } from '../../i18n/index.js';
 import { createStore } from '../../services/storage.js';
 import { PROVIDER_PRESETS } from './providerPresets.js';
+import { classifyProviderAccess } from './providerErrors.js';
 import { parseProviderModels } from './providerModels.js';
 
 const store = createStore('ai');
@@ -336,22 +337,17 @@ class AiService {
         }
         const baseUrl = normalizeAiBaseUrl(provider.baseUrl || 'https://api.openai.com/v1');
 
-        try {
-            const response = await aiProxyJsonRequest({
-                method: 'GET',
-                url: `${baseUrl}/models`,
-                apiKey: provider.apiKey,
-                timeoutMs: 15000,
-            });
-
-            if (response.status < 200 || response.status >= 300) {
-                throw new Error(formatAiHttpError(response.status, response.body));
-            }
-
-            return parseProviderModels(response.body);
-        } catch (error) {
-            throw error;
+        const response = await aiProxyJsonRequest({
+            method: 'GET',
+            url: `${baseUrl}/models`,
+            apiKey: provider.apiKey,
+            timeoutMs: 15000,
+        });
+        if (response.status < 200 || response.status >= 300) {
+            const code = classifyProviderAccess(response.status, response.body);
+            throw Object.assign(new Error('Model list request failed'), { code, status: response.status });
         }
+        return parseProviderModels(response.body);
     }
 
     // ── 事件系统 ─────────────────────────────────────────

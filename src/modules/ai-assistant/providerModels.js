@@ -1,4 +1,5 @@
 /** OpenAI-compatible 模型列表解析与配置更新，不持有界面或全局状态。 */
+import { isHttpErrorStatus, providerErrorKeys } from './providerErrors.js';
 import { PROVIDER_PRESETS } from './providerPresets.js';
 
 /** 为模型选择器提供已配置服务商的显示名称和可选模型，不暴露 API Key。 */
@@ -49,8 +50,10 @@ export async function discoverProviderModels(provider, { fetchModels, isCurrent 
         if (provider.isCustom) provider.models = models;
         else provider.fetchedModels = models;
         return { status: 'success', models };
-    } catch {
-        // 不回显远端响应或密钥，只把可处理的失败状态交给界面。
-        return current() ? { status: 'error', errorKey: 'settings.modelsFetchFailed' } : { status: 'stale' };
+    } catch (error) {
+        if (!current()) return { status: 'stale' };
+        const errorKey = Object.hasOwn(providerErrorKeys, error?.code)
+            ? providerErrorKeys[error.code] : 'settings.modelsFetchFailed';
+        return { status: 'error', errorKey, ...(isHttpErrorStatus(error?.status) ? { httpStatus: error.status } : {}) };
     }
 }

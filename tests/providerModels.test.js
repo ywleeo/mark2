@@ -58,3 +58,18 @@ test('删除配置、切换 URL/Key 或手动编辑模型时，丢弃过期请�
         assert.deepEqual(provider.models, change === 'models' ? ['edited'] : ['manual']);
     }
 });
+
+test('模型获取失败时仅传递安全的状态码和已知文案，不回显错误正文', async () => {
+    const provider = gateway();
+    const discover = (code, status) => discoverProviderModels(provider, {
+        isCurrent: () => true,
+        fetchModels: async () => { throw Object.assign(new Error(provider.apiKey), { code, status }); },
+    });
+    assert.deepEqual(await discover('AI_PROVIDER_FORBIDDEN', 403), {
+        status: 'error', errorKey: 'aiFileTask.error.providerForbidden', httpStatus: 403,
+    });
+    assert.deepEqual(await discover('unknown', provider.apiKey), {
+        status: 'error', errorKey: 'settings.modelsFetchFailed',
+    });
+    assert.deepEqual(provider.models, ['manual']);
+});

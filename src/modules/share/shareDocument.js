@@ -7,7 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { basename } from '../../utils/pathUtils.js';
 import { t } from '../../i18n/index.js';
 import { loadGistShareSettings } from './gistSettings.js';
-import { showShareToast } from './shareToast.js';
+import { dismissShareToast, showShareToast } from './shareToast.js';
 import { ensureGistSharingConsent } from '../privacy/dataSharingConsent.js';
 
 /**
@@ -27,18 +27,15 @@ export function buildGistFilename(currentFile) {
 /**
  * 将当前 Markdown 上传为 Secret Gist，并把访问链接复制到剪贴板。
  * @param {Object} deps - 由命令层注入的文档依赖。
+ * @param {(tab:string, options?:object) => Promise<void>} deps.promptSetup - 引导打开分享设置
  * @param {() => string} deps.getMarkdown - 返回当前 Markdown 原文。
  * @param {() => string|null} deps.getCurrentFile - 返回当前文件路径。
  * @returns {Promise<{id: string, url: string}|null>}
  */
-export async function shareCurrentDocument({ getMarkdown, getCurrentFile } = {}) {
+export async function shareCurrentDocument({ getMarkdown, getCurrentFile, promptSetup } = {}) {
     const { apiKey } = loadGistShareSettings();
     if (!apiKey) {
-        showShareToast({
-            title: t('share.apiKeyMissing'),
-            hint: t('share.apiKeyMissingHint'),
-            variant: 'error',
-        });
+        await promptSetup('share');
         return null;
     }
 
@@ -79,12 +76,12 @@ export async function shareCurrentDocument({ getMarkdown, getCurrentFile } = {})
         return result;
     } catch (error) {
         const message = String(error || '');
-        const isAuthError = message.includes('gist_auth:');
-        showShareToast({
-            title: t(isAuthError ? 'share.apiKeyInvalid' : 'share.failed'),
-            hint: isAuthError ? t('share.apiKeyInvalidHint') : stripErrorPrefix(message),
-            variant: 'error',
-        });
+        if (message.includes('gist_auth:')) {
+            dismissShareToast();
+            await promptSetup('share', { invalid: true });
+        } else {
+            showShareToast({ title: t('share.failed'), hint: stripErrorPrefix(message), variant: 'error' });
+        }
         return null;
     }
 }

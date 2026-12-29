@@ -12,8 +12,10 @@ import { restoreDocumentEdits } from './DocumentEdits.js';
 import { isRecoverableDocumentTaskError } from './DocumentTaskRecovery.js';
 import { normalizeConversation, restoreConversation } from './DocumentTaskConversation.js';
 import { DocumentTaskModelPicker } from './DocumentTaskModelPicker.js';
+import { isChatConfigured } from '../setupPrompt.js';
 import { aiService } from '../ai-assistant/aiService.js';
 import { isEmbedFilePath, isImageFilePath, isPdfFilePath } from '../../utils/fileTypeUtils.js';
+import { withHttpStatus, providerErrorKeys } from '../ai-assistant/providerErrors.js';
 import { getDocumentTaskErrorKey } from './DocumentTaskErrors.js';
 import { readDocumentTaskInput } from './DocumentTaskInput.js';
 import { canCaptureHtmlPreview } from './PreviewTaskSource.js';
@@ -134,9 +136,13 @@ export class AiFileTaskSidebar {
      * @param {(args:object)=>boolean} [options.applyDocumentEdits] - 校验源文档后应用修改
      * @param {(path:string)=>void} [options.pinDocument] - 将 AI 任务源文档固定为独立 file tab
      * @param {(path:string,state:'working'|'done'|'error'|'idle')=>void} [options.onTaskStateChange] - 通知源文档 tab 的 AI 工作状态
+     * @param {()=>Promise<void>} [options.openAiSettings] - 从错误提示直达 AI 设置
+     * @param {(tab:string)=>Promise<void>} [options.promptSetup] - 引导打开 AI 设置
      * @param {()=>object|null} [options.getStatusBarController] - 状态栏访问器
      */
     constructor(options = {}) {
+        this.promptSetup = options.promptSetup;
+        this.openAiSettings = options.openAiSettings;
         this.fileService = options.fileService;
         this.getFileContent = options.getFileContent || null;
         this.readPreview = options.readPreview || null;
@@ -207,6 +213,10 @@ export class AiFileTaskSidebar {
     toggle({ path } = {}) {
         if (this.isVisible) {
             this.close();
+            return false;
+        }
+        if (path && !this.isRunning && !isChatConfigured(aiService)) {
+            this.promptSetup('ai').catch(error => console.error('[ai-file-task] 无法打开设置', error));
             return false;
         }
         this.open({ path });
@@ -376,6 +386,9 @@ export class AiFileTaskSidebar {
             if (action === 'run') void this.run();
             if (action === 'stop') this.stopTask();
             if (action === 'retry') void this.run();
+            if (action === 'ai-settings') {
+                this.openAiSettings?.().catch(error => console.error('[ai-file-task] 无法打开设置', error));
+            }
             if (action === 'copy-result' || action === 'copy-message') void this.copyResult(message, button);
             if (action === 'open-result') void this.openResult(message);
             if (action === 'insert-result') this.insertCurrentResult(message);
@@ -581,6 +594,11 @@ export class AiFileTaskSidebar {
             return;
         }
 
+        // 侧栏可能早于设置变更打开。缺少配置时保留输入，不读取或发送文稿。
+        if (!isChatConfigured(aiService)) {
+            await this.promptSetup('ai');
+            return;
+        }
         const pageCount = this.root.querySelector('[data-ref="pdf-page-count"]');
         const first = isPdfFilePath(this.currentPath) && this.root.querySelector('[data-ref="pdf-range"]').value === 'first';
         if (first && (!pageCount.value || !pageCount.reportValidity())) {
@@ -678,7 +696,9 @@ export class AiFileTaskSidebar {
                 return;
             }
             this.onTaskStateChange?.(task.sourcePath, 'error');
-            this.setStatus(t(getDocumentTaskErrorKey(error)), 'error');
+            const canConfigure = this.openAiSettings && Object.hasOwn(providerErrorKeys, error?.code);
+            this.setStatus(withHttpStatus(t(getDocumentTaskErrorKey(error)), error?.status), 'error',
+                canConfigure ? { action: 'ai-settings', label: t('setup.openAiSettings') } : null);
         } finally {
             if (!this.session.isCurrent(task)) return;
             this.setBusy(false);
@@ -709,16 +729,7 @@ export class AiFileTaskSidebar {
     showRecoverableFailure(error) {
         const refused = error?.code === 'AI_RESPONSE_REFUSED';
         const messageKey = refused ? 'aiFileTask.modelStopped' : error?.code === 'AI_IDLE_TIMEOUT' ? 'aiFileTask.idleTimeout' : 'aiFileTask.retryHint';
-        this.setStatus(t(messageKey), 'info');
-        if (refused) return;
-        const status = this.root?.querySelector('[data-ref="status"]');
-        if (!status) return;
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.className = 'ai-file-task-sidebar__text-button';
-        retry.dataset.action = 'retry';
-        retry.textContent = t('aiFileTask.retry');
-        status.appendChild(retry);
+        this.setStatus(t(messageKey), 'info', refused ? null : { action: 'retry', label: t('aiFileTask.retry') });
     }
 
     /** 用输入框占位文字与无障碍名称提示续聊，不额外占用一行标题。 */
@@ -1031,7 +1042,7 @@ export class AiFileTaskSidebar {
     }
 
     /** 将操作状态显示在对话末尾，随消息滚动，不占用固定输入区域。 */
-    setStatus(message, state = 'info') {
+    setStatus(message, state = 'info', button = null) {
         const status = this.root?.querySelector('[data-ref="status"]');
         if (!status) return;
         const conversation = this.root.querySelector('[data-ref="conversation"]');
@@ -1040,6 +1051,14 @@ export class AiFileTaskSidebar {
         status.textContent = message || '';
         status.dataset.state = state;
         status.hidden = !message;
+        if (button) {
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'ai-file-task-sidebar__text-button';
+            action.dataset.action = button.action;
+            action.textContent = button.label;
+            status.appendChild(action);
+        }
         // 状态出现会增加时间线高度；只在用户已位于底部时继续跟随，保留历史阅读位置。
         if (isAtBottom) this.scrollConversationToBottom();
     }

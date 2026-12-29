@@ -108,7 +108,7 @@ export function createWindowLifecycle({
 
     // ========== 对话框 ==========
 
-    async function openSettingsDialog() {
+    async function openSettingsDialog(tab = 'general') {
         if (!SettingsDialogCtor) {
             const coreModules = await loadCoreModules();
             SettingsDialogCtor = coreModules.SettingsDialog;
@@ -126,7 +126,7 @@ export function createWindowLifecycle({
             }
         }
 
-        settingsDialog.open(appState.getEditorSettings());
+        await settingsDialog.open(appState.getEditorSettings(), tab);
     }
 
     /** 展示当前发行渠道的产品链接和第三方署名。 */

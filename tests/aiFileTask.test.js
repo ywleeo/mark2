@@ -416,3 +416,26 @@ test('只读来源不提供原文修改工具', () => {
     const tools = createDocumentTaskAgentTools({ readOnly: true });
     assert.equal(tools.some(tool => tool.function.name === 'propose_document_edits'), false);
 });
+
+test('流式和普通错误区分认证、权限和明确的服务商提示，只保留状态码', () => {
+    for (const [status, detail, code, key] of [
+        [401, 'unauthorized', 'AI_PROVIDER_CREDENTIALS', 'aiFileTask.error.providerCredentials'],
+        [403, 'forbidden', 'AI_PROVIDER_FORBIDDEN', 'aiFileTask.error.providerForbidden'],
+        [403, 'invalid_api_key', 'AI_PROVIDER_CREDENTIALS', 'aiFileTask.error.providerCredentials'],
+        [403, 'insufficient_balance', 'AI_PROVIDER_BALANCE', 'ai.error.insufficientBalance'],
+        [403, 'model_not_found', 'AI_MODEL_UNAVAILABLE', 'ai.error.modelUnavailable'],
+        [429, 'rate_limit', 'AI_PROVIDER_LIMIT', 'aiFileTask.error.providerLimit'],
+    ]) {
+        const body = JSON.stringify({ error: { code: detail, message: 'fixture-private-text' } });
+        for (const err of [
+            classifyDocumentTaskRequestError(new Error('API 请求失败: ' + status + ' ' + body)),
+            classifyDocumentTaskRequestError(body, { status }),
+        ]) {
+            assert.equal(err.status, status);
+            assert.equal(err.code, code);
+            assert.equal(getDocumentTaskErrorKey(err), key);
+            assert.ok(!JSON.stringify(err).includes('fixture-private-text'));
+            assert.equal(err.message, code);
+        }
+    }
+});

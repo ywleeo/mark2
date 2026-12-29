@@ -55,6 +55,7 @@ export function buildAiProviderCard({ provider, index, translate, onChange, onRe
         });
         input.addEventListener('input', () => {
             provider[field] = field === 'models' ? input.value.split(',').map(value => value.trim()).filter(Boolean) : input.value.trim();
+            status.textContent = '';
             onChange();
         });
         card.appendChild(wrapper);

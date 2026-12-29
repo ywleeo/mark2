@@ -20,7 +20,7 @@ function escapeHtml(value) {
 
 /** 根据分享按钮或窗口右下角定位 toast。 */
 function position(element, anchor) {
-    if (!anchor || !anchor.isConnected) {
+    if (!anchor?.isConnected || !anchor.getClientRects().length) {
         element.style.top = 'auto';
         element.style.bottom = '20px';
         element.style.right = '20px';
