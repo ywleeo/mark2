@@ -10,13 +10,12 @@ import { ToolbarSelect } from './ToolbarSelect.js';
 import { ToolbarAiMenu } from './ToolbarAiMenu.js';
 import { dismissToolbarNotice, showToolbarNotice } from './ToolbarNotice.js';
 import { ToolbarOverflowMenu } from './ToolbarOverflowMenu.js';
-import { setupPageWidthDrag } from './PageWidthDrag.js';
+import { getPageTextEdges, PAGE_WIDTH_HIT_AREA, setupPageWidthDrag, setupPageWidthHover } from './PageWidthDrag.js';
 import { t } from '../../i18n/index.js';
 import { applyPageWidths, CENTERED_WIDTH_KEY, pageWidthKey, savePageWidth } from './pageWidth.js';
 
 const CENTERED_WIDTH_MIN = 360;
-const CENTERED_WIDTH_EDGE_HIT_RADIUS = 18;
-const CENTERED_WIDTH_HANDLE_HALF_HEIGHT = 36;
+const WIDTH_HANDLE_HEIGHT = 52;
 
 /**
  * Markdown工具栏类
@@ -583,7 +582,7 @@ export class MarkdownToolbar {
         this.enablePageWidthHandle(this.getActiveMarkdownPane());
     }
 
-    /** 开启原有的短页宽手柄，靠近正文左右边沿时跟随鼠标显示。 */
+    /** 鼠标进入页边即显示该侧的短手柄，按住可直接调整页宽。 */
     enablePageWidthHandle(markdownPane) {
         if (!markdownPane) return;
         if (this.pageWidthHandle?.parentElement === markdownPane) {
@@ -597,44 +596,23 @@ export class MarkdownToolbar {
         handle.type = 'button';
         handle.className = 'markdown-page-width-handle';
         handle.setAttribute('aria-label', 'Adjust page width');
+        handle.innerHTML = `
+            <svg viewBox="0 0 20 52" aria-hidden="true" focusable="false">
+                <path d="M10 1.5C5.8 6 3 12.4 3 20.5L7 25L3.1 23.5C3.3 30.8 5.1 36.6 10 40.5C14.6 37.3 17 31 17 21.2L13.2 23L16.9 18.4C16.6 11.4 13.9 5.6 10 1.5Z"/>
+                <path d="M10 15V50.5"/>
+            </svg>`;
         markdownPane.appendChild(handle);
         this.pageWidthHandle = handle;
 
-        const onPanePointerMove = (event) => {
-            if (this.pageWidthDragState) return;
-            const editorEl = this.getCenteredEditorElement(markdownPane);
-            if (!editorEl) {
-                this.hidePageWidthHandle();
-                return;
-            }
-
-            const editorRect = editorEl.getBoundingClientRect();
-            const leftDistance = Math.abs(event.clientX - editorRect.left);
-            const rightDistance = Math.abs(event.clientX - editorRect.right);
-            const nearestDistance = Math.min(leftDistance, rightDistance);
-            if (nearestDistance > CENTERED_WIDTH_EDGE_HIT_RADIUS) {
-                this.hidePageWidthHandle();
-                return;
-            }
-
-            this.pageWidthHoverState = {
-                edge: leftDistance <= rightDistance ? 'left' : 'right',
-                clientY: event.clientY,
-            };
-            this.updatePageWidthHandlePosition();
-        };
-
-        const onPanePointerLeave = () => {
-            if (!this.pageWidthDragState) this.hidePageWidthHandle();
-        };
-
-        const onPaneScroll = () => {
-            if (this.pageWidthDragState) {
+        const hoverCleanup = setupPageWidthHover(markdownPane, handle, {
+            getRect: () => getPageTextEdges(this.getCenteredEditorElement(markdownPane)),
+            dragging: () => Boolean(this.pageWidthDragState),
+            show: position => {
+                this.pageWidthHoverState = position;
                 this.updatePageWidthHandlePosition();
-            } else {
-                this.hidePageWidthHandle();
-            }
-        };
+            },
+            hide: () => this.hidePageWidthHandle(),
+        });
 
         /** 以当前栏实际可排版的宽度作为拖动边界。 */
         const onPointerDown = (event) => {
@@ -654,6 +632,7 @@ export class MarkdownToolbar {
                 startWidth: editorRect.width,
                 lastWidth: editorRect.width,
                 maxWidth,
+                measuredPage: editorEl.classList.contains('m2-folio'),
                 preferenceKey: pageWidthKey(document.documentElement.dataset.appSkin, document.body.classList.contains('is-dual-pane')),
             };
         };
@@ -675,11 +654,10 @@ export class MarkdownToolbar {
             const width = this.clampPageWidth(rawWidth, state.maxWidth);
             if (Math.abs(width - state.lastWidth) >= 0.5) {
                 state.lastWidth = width;
-                // Editorial 拖到最宽时恢复自适应，调整栏宽后正文随可用空间展开。
-                const auto = state.preferenceKey !== CENTERED_WIDTH_KEY && width === state.maxWidth;
+                // 精排的自动宽度按字数计算，拖到最宽时清空设置会让正文突然缩回。
+                const auto = !state.measuredPage && state.preferenceKey !== CENTERED_WIDTH_KEY && width === state.maxWidth;
                 savePageWidth(state.preferenceKey, auto ? null : width);
             }
-            this.pageWidthHoverState = { edge: state.edge, clientY: event.clientY };
             this.updatePageWidthHandlePosition();
         };
 
@@ -690,9 +668,6 @@ export class MarkdownToolbar {
             this.hidePageWidthHandle();
         };
 
-        markdownPane.addEventListener('pointermove', onPanePointerMove);
-        markdownPane.addEventListener('pointerleave', onPanePointerLeave);
-        markdownPane.addEventListener('scroll', onPaneScroll);
         const dragCleanup = setupPageWidthDrag(handle, {
             onStart: onPointerDown,
             onActivate: activateDrag,
@@ -700,9 +675,7 @@ export class MarkdownToolbar {
             onEnd: finishDrag,
         });
         this.pageWidthCleanup = () => {
-            markdownPane.removeEventListener('pointermove', onPanePointerMove);
-            markdownPane.removeEventListener('pointerleave', onPanePointerLeave);
-            markdownPane.removeEventListener('scroll', onPaneScroll);
+            hoverCleanup();
             dragCleanup();
         };
 
@@ -733,7 +706,7 @@ export class MarkdownToolbar {
 
     /** 隐藏未处于拖拽状态的页宽手柄。 */
     hidePageWidthHandle() {
-        if (this.pageWidthDragState) return;
+        if (this.pageWidthDragState || !this.pageWidthHoverState) return;
         this.pageWidthHoverState = null;
         this.pageWidthHandle?.classList.remove('is-visible');
     }
@@ -751,20 +724,27 @@ export class MarkdownToolbar {
         if (!markdownPane || !editorEl) return;
 
         const paneRect = markdownPane.getBoundingClientRect();
-        const editorRect = editorEl.getBoundingClientRect();
-        const edgeX = hoverState.edge === 'left' ? editorRect.left : editorRect.right;
-        const x = edgeX - paneRect.left + markdownPane.scrollLeft;
-        const minY = CENTERED_WIDTH_HANDLE_HALF_HEIGHT;
-        const maxY = Math.max(minY, paneRect.height - CENTERED_WIDTH_HANDLE_HALF_HEIGHT);
-        const viewportY = Math.min(
-            Math.max(hoverState.clientY - paneRect.top, minY),
-            maxY,
-        );
-        const y = viewportY + markdownPane.scrollTop;
+        const textEdges = getPageTextEdges(editorEl);
+        const left = hoverState.edge === 'left';
+        const edgeX = textEdges[hoverState.edge] - paneRect.left - markdownPane.clientLeft;
+        // 窄栏只用现有页边，不额外挤压正文或撑出横向滚动条。
+        const available = left ? edgeX : markdownPane.clientWidth - edgeX;
+        const width = Math.max(0, Math.min(PAGE_WIDTH_HIT_AREA, available));
+        const height = Math.min(WIDTH_HANDLE_HEIGHT, markdownPane.clientHeight);
+        const center = Math.round(hoverState.clientY - paneRect.top);
+        const top = Math.max(0, Math.min(center - height / 2, markdownPane.clientHeight - height));
 
-        handle.style.left = `${Math.round(x)}px`;
-        handle.style.top = `${Math.round(y)}px`;
-        handle.dataset.edge = hoverState.edge;
+        // 标题等页边菜单优先，拖动途中则始终保留已抓住的手柄。
+        if (left && !this.pageWidthDragState) {
+            const marker = markdownPane.querySelector('.margin-marker:not([hidden])')?.getBoundingClientRect();
+            const y = paneRect.top + top;
+            if (marker && y < marker.bottom && y + height > marker.top) return this.hidePageWidthHandle();
+        }
+
+        handle.style.left = `${edgeX - (left ? width : 0) + markdownPane.scrollLeft}px`;
+        handle.style.width = `${width}px`;
+        handle.style.top = `${top + markdownPane.scrollTop}px`;
+        handle.style.height = `${height}px`;
         handle.classList.add('is-visible');
     }
 

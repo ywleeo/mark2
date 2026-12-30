@@ -32,21 +32,24 @@ test('Markdown 主副栏默认居中且无工具栏居中按钮', async () => {
 });
 
 /**
- * 验证旧版短手柄只在鼠标靠近正文边沿时出现，并跟随指针的纵坐标。
+ * 页边触发和手势由 markdownPageWidthDrag 测试，工具栏保留左右拖动和滚动定位。
  */
-test('Markdown 页宽恢复靠近边沿显示的短手柄', async () => {
+test('Markdown 页宽使用单色羽毛笔，滚动定位并避让页边菜单', async () => {
     const source = await readFile(
         new URL('../src/components/markdown-toolbar/MarkdownToolbar.js', import.meta.url),
         'utf8',
     );
     const css = await readFile(new URL('../styles/markdown-toolbar.css', import.meta.url), 'utf8');
 
-    assert.match(source, /leftDistance\s*<=\s*rightDistance\s*\?\s*'left'\s*:\s*'right'/);
+    assert.match(source, /setupPageWidthHover\(markdownPane, handle/);
     assert.match(source, /state\.edge\s*===\s*'left'\s*\?\s*-1\s*:\s*1/);
-    assert.match(source, /clientY:\s*event\.clientY/);
-    assert.match(source, /const y = viewportY \+ markdownPane\.scrollTop/);
-    assert.match(css, /\.markdown-page-width-handle\s*\{[^}]*height:\s*72px/);
-    assert.match(css, /\.markdown-page-width-handle\.is-visible/);
+    assert.doesNotMatch(source, /pageWidthHoverState\s*=\s*\{[^}]*clientY:\s*event\.clientY/);
+    assert.match(source, /top \+ markdownPane\.scrollTop/);
+    assert.match(source, /\.margin-marker:not\(\[hidden\]\)/);
+    assert.match(source, /<svg viewBox="0 0 20 52" aria-hidden="true"/);
+    const quill = css.match(/\.markdown-page-width-handle > svg\s*\{([^}]+)\}/)?.[1];
+    assert.match(quill, /stroke:\s*currentColor/);
+    assert.match(quill, /pointer-events:\s*none/);
 });
 
 /**
@@ -58,7 +61,7 @@ test('Markdown 页宽手柄隐藏后不参与滚动高度计算', async () => {
     assert.match(css, /\.markdown-page-width-handle\s*\{[^}]*display:\s*none;/);
     assert.match(
         css,
-        /\.markdown-page-width-handle\.is-visible,\s*\.markdown-page-width-handle\.is-dragging\s*\{[^}]*display:\s*block;/,
+        /\.markdown-page-width-handle:is\(\.is-visible, \.is-dragging\)\s*\{[^}]*display:\s*block;/,
     );
 });
 

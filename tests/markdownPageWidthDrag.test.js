@@ -1,7 +1,7 @@
 /** 页宽手柄的点击、双击、有效拖动及丢失释放事件回归测试。 */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setupPageWidthDrag } from '../src/components/markdown-toolbar/PageWidthDrag.js';
+import { getPageTextEdges, setupPageWidthDrag, setupPageWidthHover } from '../src/components/markdown-toolbar/PageWidthDrag.js';
 
 /** 创建可观察默认行为的指针/鼠标事件。 */
 function dispatch(target, type, overrides = {}) {
@@ -13,6 +13,64 @@ function dispatch(target, type, overrides = {}) {
     target.dispatchEvent(event);
     return event;
 }
+
+test('羽毛笔跟随正文边缘，切换排版后重新计算内边距', t => {
+    const original = globalThis.getComputedStyle;
+    t.after(() => {
+        if (original) globalThis.getComputedStyle = original;
+        else delete globalThis.getComputedStyle;
+    });
+    const editor = { getBoundingClientRect: () => ({ left: 100, right: 700 }) };
+    globalThis.getComputedStyle = () => ({ paddingLeft: '20px', paddingRight: '20px' });
+    assert.deepEqual(getPageTextEdges(editor), { left: 120, right: 680 });
+    globalThis.getComputedStyle = () => ({ paddingLeft: '8px', paddingRight: '8px' });
+    assert.deepEqual(getPageTextEdges(editor), { left: 108, right: 692 });
+    assert.equal(getPageTextEdges(null), null);
+});
+
+test('进入页边立即显示，选字、滚动、输入、离开和卸载时收起', () => {
+    const pane = new EventTarget();
+    const events = new EventTarget();
+    let visible = null;
+    let dragging = false;
+    const cleanup = setupPageWidthHover(pane, { contains: () => false }, {
+        eventTarget: events, getRect: () => ({ left: 100, right: 700 }),
+        show: point => { visible = point; }, hide: () => { visible = null; }, dragging: () => dragging,
+    });
+    const move = (clientX, options) =>
+        dispatch(pane, 'pointermove', { clientX, clientY: 90, buttons: 0, ...options });
+    move(100);
+    assert.deepEqual(visible, { edge: 'left', clientY: 90 });
+    move(100, { buttons: 1 });
+    assert.equal(visible, null);
+    move(100, { pointerType: 'touch' });
+    assert.equal(visible, null);
+    // 左右热区都只占用正文外的 38px。
+    for (const [x, edge] of [[62, 'left'], [738, 'right']]) {
+        move(x);
+        assert.deepEqual(visible, { edge, clientY: 90 });
+    }
+    for (const x of [61, 101, 699, 739]) {
+        move(100);
+        move(x);
+        assert.equal(visible, null);
+    }
+    for (const [target, type] of [[pane, 'wheel'], [pane, 'scroll'], [pane, 'pointerleave'],
+        [pane, 'pointerdown'], [events, 'keydown'], [events, 'blur']]) {
+        move(708);
+        assert.deepEqual(visible, { edge: 'right', clientY: 90 });
+        dispatch(target, type);
+        assert.equal(visible, null);
+    }
+    move(100);
+    dragging = true;
+    move(250, { buttons: 1 });
+    assert.deepEqual(visible, { edge: 'left', clientY: 90 });
+    dragging = false;
+    cleanup();
+    move(100);
+    assert.equal(visible, null);
+});
 
 /** 用真实 EventTarget 驱动手势，记录排版修改次数而不依赖浏览器 DOM。 */
 function harness(t) {

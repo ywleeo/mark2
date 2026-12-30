@@ -2,6 +2,47 @@
 import { addClickHandler } from '../../utils/PointerHelper.js';
 
 const DRAG_THRESHOLD = 5;
+export const PAGE_WIDTH_HIT_AREA = 38;
+
+/** 页边从实际文字列起算；保存页宽时仍按编辑器的完整宽度计算。 */
+export function getPageTextEdges(editor) {
+    if (!editor) return null;
+    const rect = editor.getBoundingClientRect();
+    const style = getComputedStyle(editor);
+    return {
+        left: rect.left + parseFloat(style.paddingLeft),
+        right: rect.right - parseFloat(style.paddingRight),
+    };
+}
+
+/** 羽毛笔只在正文外侧响应，给文字选择和光标定位留出完整的正文区。 */
+export function setupPageWidthHover(pane, handle, { getRect, show, hide, dragging, eventTarget = window }) {
+    const cancel = () => {
+        if (!dragging()) hide();
+    };
+    function move(event) {
+        if (dragging()) return;
+        if (event.buttons || event.pointerType === 'touch') return cancel();
+        if (handle.contains(event.target)) return;
+        const rect = getRect();
+        if (!rect) return cancel();
+        const { clientX, clientY } = event;
+        const edge = clientX < (rect.left + rect.right) / 2 ? 'left' : 'right';
+        const distance = edge === 'left' ? rect.left - clientX : clientX - rect.right;
+        if (distance < 0 || distance > PAGE_WIDTH_HIT_AREA) return cancel();
+        show({ edge, clientY });
+    }
+    const events = [
+        [pane, 'pointermove', move], [pane, 'pointerleave', cancel],
+        [pane, 'pointerdown', cancel], [pane, 'scroll', cancel], [pane, 'wheel', cancel],
+        [eventTarget, 'keydown', cancel], [eventTarget, 'blur', cancel],
+    ];
+    for (const [target, type, fn] of events) target.addEventListener(type, fn, { passive: true });
+    return () => {
+        cancel();
+        for (const [target, type, fn] of events) target.removeEventListener(type, fn);
+    };
+}
 
 /**
  * 绑定页宽拖动的完整指针生命周期，丢失释放事件时也不会继续跟随鼠标。

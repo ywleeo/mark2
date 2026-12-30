@@ -1744,9 +1744,3 @@ input[type="number"]::-webkit-inner-spin-button {
     .ai-providers-layout { flex-direction: column; }
     .ai-providers-list { width: 100%; }
 }
-
-.settings-typography > summary {
-    padding: 12px 0;
-    cursor: pointer;
-    color: var(--settings-field-text);
-}

@@ -2,19 +2,18 @@
 :root[data-workspace-profile="general"] body { --titlebar-height: 36px; }
 :root[data-app-skin="classic"] body {
     --classic-paper: var(--markdown-view-bg, var(--classic-palette-md-paper, #fff));
-    --classic-side: color-mix(in srgb, var(--classic-paper) 96%, #1d3559);
+    --classic-side: var(--classic-palette-sidebar);
     --classic-line: color-mix(in srgb, var(--body-text-color) 9%, transparent);
     --classic-muted: color-mix(in srgb, var(--body-text-color) 66%, transparent);
     --classic-over: color-mix(in srgb, var(--body-text-color) 6%, transparent);
-    --classic-tone: #2267af;
-    --classic-chosen: #347dd51c;
+    --classic-tone: var(--classic-palette-accent);
+    --classic-chosen: var(--classic-palette-accent-soft);
     --classic-sheet: var(--classic-paper);
+    --classic-menu-highlight: var(--classic-palette-settings-primary);
+    --classic-menu-ink: var(--classic-palette-settings-primary-text);
 }
 :root[data-app-skin="classic"][data-theme-appearance="dark"] body {
-    --classic-side: color-mix(in srgb, var(--classic-paper) 94%, #c1cde0);
     --classic-sheet: #ffffff1f;
-    --classic-tone: #a8cfff;
-    --classic-chosen: #489aff30;
 }
 :root[data-workspace-profile="general"] body:not(.is-dual-pane) #paneHeaderRow,
 :root[data-workspace-profile="general"] body #titlebar :is(#paperTitle, #documentSearch) { display: none; }
@@ -322,8 +321,8 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
 }
 .classic-more > button .document-glyph { width: 16px; color: inherit; }
 .classic-more > button:is(:hover, :focus-visible, [aria-expanded=true]) {
-    background: #0874df;
-    color: white;
+    background: var(--classic-menu-highlight, #0874df);
+    color: var(--classic-menu-ink, white);
 }
 .classic-more > button:is(:hover, :focus-visible) kbd { color: inherit; }
 .classic-more > .has-more::after {

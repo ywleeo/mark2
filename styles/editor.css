@@ -62,7 +62,6 @@
     .tiptap-editor > button.section-reveal {
         justify-self: start;
         margin: 0 0 1em;
-        margin-inline-start: calc((100% - var(--m2-line, 100%)) / 2);
         padding: 4px 9px;
         background: color-mix(in srgb, currentColor 6%, transparent);
         color: var(--text-secondary);

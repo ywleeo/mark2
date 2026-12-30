@@ -195,9 +195,43 @@ export class SettingsDialog {
                     <!-- 编辑器设置 -->
                     <section class="settings-body hidden" data-tab-content="editor">
                         <div class="settings-rows">
+                            <label class="settings-row" data-ref="markdownThemeRow">
+                                <span class="settings-row__label">${t('settings.theme')}</span>
+                                <select name="theme" class="settings-row__control">
+                                    <option value="default">GitHub</option>
+                                    <option value="emerald">Emerald</option>
+                                    <option value="notion">Notion</option>
+                                </select>
+                            </label>
+                            <label class="settings-row">
+                                <span class="settings-row__label">${t('settings.font')}</span>
+                                <select name="fontFamily" class="settings-row__control"></select>
+                            </label>
                             <label class="settings-row">
                                 <span class="settings-row__label">${t('settings.fontSize')}</span>
                                 <input type="number" name="fontSize" min="10" max="48" step="1" class="settings-row__control" />
+                            </label>
+                            <label class="settings-row">
+                                <span class="settings-row__label">${t('settings.lineHeight')}</span>
+                                <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.05" class="settings-row__control" />
+                            </label>
+                            <label class="settings-row">
+                                <span class="settings-row__label">${t('settings.letterSpacing')}</span>
+                                <input type="number" name="letterSpacing" min="-2" max="10" step="0.1" class="settings-row__control" />
+                            </label>
+                            <label class="settings-row">
+                                <span class="settings-row__label">${t('settings.fontWeight')}</span>
+                                <select name="fontWeight" class="settings-row__control">
+                                    <option value="100">${t('settings.weightThin')}</option>
+                                    <option value="200">${t('settings.weightExtraLight')}</option>
+                                    <option value="300">${t('settings.weightLight')}</option>
+                                    <option value="400">${t('settings.weightRegular')}</option>
+                                    <option value="500">${t('settings.weightMedium')}</option>
+                                    <option value="600">${t('settings.weightSemibold')}</option>
+                                    <option value="700">${t('settings.weightBold')}</option>
+                                    <option value="800">${t('settings.weightExtraBold')}</option>
+                                    <option value="900">${t('settings.weightBlack')}</option>
+                                </select>
                             </label>
                             <label class="settings-row">
                                 <span class="settings-row__label">${t('settings.readingWidth')}</span>
@@ -207,43 +241,6 @@ export class SettingsDialog {
                                 <span class="settings-row__label">${t('settings.showTocOnOpen')}</span>
                                 <input type="checkbox" name="showTocOnOpen" class="settings-row__control settings-row__control--toggle" />
                             </label>
-                            <details class="settings-typography">
-                                <summary class="settings-row__label">${t('settings.advancedTypography')}</summary>
-                                <label class="settings-row" data-ref="markdownThemeRow">
-                                    <span class="settings-row__label">${t('settings.theme')}</span>
-                                    <select name="theme" class="settings-row__control">
-                                        <option value="default">GitHub</option>
-                                        <option value="emerald">Emerald</option>
-                                        <option value="notion">Notion</option>
-                                    </select>
-                                </label>
-                                <label class="settings-row">
-                                    <span class="settings-row__label">${t('settings.font')}</span>
-                                    <select name="fontFamily" class="settings-row__control"></select>
-                                </label>
-                                <label class="settings-row">
-                                    <span class="settings-row__label">${t('settings.lineHeight')}</span>
-                                    <input type="number" name="lineHeight" min="1.0" max="3.0" step="0.05" class="settings-row__control" />
-                                </label>
-                                <label class="settings-row">
-                                    <span class="settings-row__label">${t('settings.letterSpacing')}</span>
-                                    <input type="number" name="letterSpacing" min="-2" max="10" step="0.1" class="settings-row__control" />
-                                </label>
-                                <label class="settings-row">
-                                    <span class="settings-row__label">${t('settings.fontWeight')}</span>
-                                    <select name="fontWeight" class="settings-row__control">
-                                        <option value="100">${t('settings.weightThin')}</option>
-                                        <option value="200">${t('settings.weightExtraLight')}</option>
-                                        <option value="300">${t('settings.weightLight')}</option>
-                                        <option value="400">${t('settings.weightRegular')}</option>
-                                        <option value="500">${t('settings.weightMedium')}</option>
-                                        <option value="600">${t('settings.weightSemibold')}</option>
-                                        <option value="700">${t('settings.weightBold')}</option>
-                                        <option value="800">${t('settings.weightExtraBold')}</option>
-                                        <option value="900">${t('settings.weightBlack')}</option>
-                                    </select>
-                                </label>
-                            </details>
                             <div class="settings-row">
                                 <button type="button" class="settings-default-app-btn" data-action="reset-typography">${t('settings.resetTypography')}</button>
                             </div>
@@ -689,7 +686,6 @@ export class SettingsDialog {
             this.allowAutoUpdateCheckbox.checked = editorPrefs.allowAutoUpdate !== false;
         }
         this._setTypography(editorPrefs);
-        this.form.querySelector('.settings-typography').open = false;
         this.widthDrafts = new Map();
         this._loadPageWidth(skin);
 

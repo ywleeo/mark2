@@ -1,6 +1,7 @@
 /* Optional illustrated edition, loaded with illustratedEdition only. */
 @media screen {
     :root .tiptap-editor.m2-folio.m2-illustrated {
+        --m2-auto-width: 1060px;
         --m2-ink: var(--m2-light);
         --m2-hairline: color-mix(in srgb, var(--m2-ink) 29%, transparent);
         --m2-spot: var(--m2-rust);
@@ -140,6 +141,6 @@
     .m2-plain .tiptap-editor.m2-folio.m2-illustrated::before { display: none; }
     :root[data-app-skin] .view-pane .m2-plain .tiptap-editor.m2-folio.m2-illustrated > :is(.m2-title,.m2-lead) {
         grid-column: 1 / -1;
-        width: var(--m2-line);
+        width: 100%;
     }
 }

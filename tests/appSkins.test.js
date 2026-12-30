@@ -73,15 +73,25 @@ test('Classic 配色完整覆盖黑白、森绿与鸢尾的明暗变量', async 
 });
 
 /** 设置预览必须反映实际配色，Classic 的 View 与正文保持连续。 */
-test('Classic 有色方案的设置预览与 View 使用相同颜色', async () => {
+test('Classic 三套方案的设置预览与侧栏、View 使用相同颜色', async () => {
     const css = await readFile(new URL('../styles/color-schemes/classic.css', import.meta.url), 'utf8');
+    const navigation = await readFile(new URL('../styles/classic-navigation.css', import.meta.url), 'utf8');
 
-    for (const scheme of ['forest', 'violet']) {
-        const selector = `[data-color-scheme='${scheme}'][data-theme-appearance='light']`;
+    const nav = navigation.split(':root[data-app-skin="classic"] body {')[1].split('}')[0];
+    assert.match(nav, /--classic-side:\s*var\(--classic-palette-sidebar\)/);
+    assert.match(nav, /--classic-tone:\s*var\(--classic-palette-accent\)/);
+    assert.match(nav, /--classic-chosen:\s*var\(--classic-palette-accent-soft\)/);
+    for (const scheme of ['default', 'forest', 'violet']) {
+        const selector = "[data-color-scheme='" + scheme + "'][data-theme-appearance='light']";
         const sidebar = readPaletteHex(css, selector, '--classic-palette-sidebar');
         const content = readPaletteHex(css, selector, '--classic-palette-content');
         const paper = readPaletteHex(css, selector, '--classic-palette-md-paper');
-
+        if (scheme === 'default') {
+            for (const token of ['sidebar', 'ink', 'accent', 'accent-soft']) {
+                const color = readPaletteHex(css, selector, '--classic-palette-' + token);
+                assert.match(color, /^#([a-f0-9]{2})\1\1$/i, token + ' 必须为中性灰');
+            }
+        }
         assert.equal(content, paper, `${scheme} 的 View 与 Markdown 纸面应该连续`);
         const metadata = getAppColorSchemes('classic').find(entry => entry.id === scheme);
         assert.equal(metadata.previewPage, paper, `${scheme} 的设置预览纸面与 View 不一致`);

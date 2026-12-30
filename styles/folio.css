@@ -7,7 +7,9 @@
         --m2-spot: color-mix(in srgb, var(--app-accent, currentColor) 65%, currentColor);
         --m2-zoom: var(--editor-zoom-scale, 1);
         --m2-font: calc(var(--editor-font-size, 16px) * var(--m2-size) / 16 * var(--m2-zoom));
-        --m2-line: min(88%, calc(var(--m2-font) * var(--m2-measure)));
+        /* Measure the page once, at the same border box the resize handle tracks. */
+        --m2-inset: 20px;
+        --m2-auto-width: calc(var(--m2-font) * var(--m2-measure) + 2 * var(--m2-inset));
         --m2-leading-base: 1.6;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -20,7 +22,7 @@
         letter-spacing: calc(var(--editor-letter-spacing, 0px) + .018em);
         overflow-wrap: anywhere;
         line-break: strict;
-        width: min(100%, var(--m2-page, 1060px));
+        width: min(100%, var(--m2-auto-width));
         margin-inline: auto;
     }
     :root[data-app-skin='editorial'] .tiptap-editor.m2-folio {
@@ -35,30 +37,30 @@
         line-height: var(--editor-line-height);
     }
 
-    /* Explicit page width stays under the existing width control. */
+    /* Resolve the fallback on the editor, where the article metrics are defined. */
     :root[data-app-skin] .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
-        --m2-page: var(--markdown-centered-width, 1060px);
-        --markdown-centered-preferred-width: var(--markdown-centered-width, 100%);
         padding-inline: min(4%, 48px);
     }
     :root[data-app-skin='editorial'] .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
-        --m2-page: var(--markdown-editorial-single-width, 1060px);
-        --markdown-centered-preferred-width: var(--markdown-editorial-single-width, 100%);
         padding-top: clamp(16px, 2.4vw, 32px);
     }
-    :root[data-app-skin='editorial'] body.is-dual-pane .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
-        --m2-page: var(--markdown-editorial-dual-width, 1060px);
-        --markdown-centered-preferred-width: var(--markdown-editorial-dual-width, 100%);
+    :root .view-pane.markdown-pane.content-centered .tiptap-editor.m2-folio {
+        --markdown-centered-preferred-width: var(--markdown-centered-width, var(--m2-auto-width));
+        padding-inline: var(--m2-inset);
     }
-    :root[data-app-skin] .view-pane.markdown-pane.content-centered .markdown-content .tiptap-editor.m2-folio {
-        max-width: var(--m2-page, 1060px);
+    :root[data-app-skin='editorial'] .view-pane.markdown-pane.content-centered .tiptap-editor.m2-folio {
+        --markdown-centered-preferred-width: var(--markdown-editorial-single-width, var(--m2-auto-width));
+    }
+    :root[data-app-skin='editorial'] body.is-dual-pane .view-pane.markdown-pane.content-centered .tiptap-editor.m2-folio {
+        --markdown-centered-preferred-width: var(--markdown-editorial-dual-width, var(--m2-auto-width));
+        padding-inline: var(--m2-inset);
     }
     :root .tiptap-editor.m2-folio > * {
         min-width: 0;
         grid-column: 1 / -1;
     }
     :root .tiptap-editor.m2-folio > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6, hr, details, .math-block, .tableWrapper, pre, .mermaid) {
-        width: var(--m2-line);
+        width: 100%;
         margin-inline: auto;
         box-sizing: border-box;
     }
@@ -91,7 +93,6 @@
     /* Use the manuscript's own title and opening. No generated text, cover
        slots or forced line breaks – the first line stays directly editable. */
     :root[data-app-skin] body .view-pane .tiptap-editor.m2-folio > .m2-title {
-        width: var(--m2-line);
         margin: 0 auto .76em;
         padding: .26em 0 0;
         border: 0;
@@ -159,9 +160,6 @@
     @container folio (max-width: 585px) {
         .tiptap-editor.m2-folio > :is(h1,h2,h3,h4,h5,h6,p.m2-title) {
             --heading-step: .13em;
-        }
-        :root .tiptap-editor.m2-folio > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6, hr, details, .math-block, .tableWrapper, pre, .mermaid) {
-            --m2-line: 100%;
         }
     }
 }

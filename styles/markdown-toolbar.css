@@ -987,67 +987,44 @@
     margin-right: auto;
 }
 
+/* 页宽拖动只在页边留出热区，羽毛笔居中，不参与文稿排版。 */
 .markdown-page-width-handle {
     position: absolute;
     z-index: 24;
-    /* 透明手柄仍会撑大滚动范围；隐藏时必须移出布局。 */
     display: none;
-    width: 24px;
-    height: 72px;
+    margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    appearance: none;
     background: transparent;
-    color: rgba(31, 41, 55, 0.28);
+    color: var(--body-text-color);
     cursor: ew-resize;
     touch-action: none;
-    /* 页宽手柄只接受拖动，双击不能建立文本选区。 */
     user-select: none;
     -webkit-user-select: none;
-    opacity: 0;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-    transition: opacity 120ms ease, color 120ms ease;
 }
+.markdown-page-width-handle:is(.is-visible, .is-dragging) { display: block; }
 
-.markdown-page-width-handle::before {
-    content: "";
-    position: absolute;
-    left: 11px;
-    top: 12px;
-    bottom: 12px;
-    width: 2px;
-    border-radius: 999px;
-    background: currentColor;
-    opacity: 0.72;
-    box-shadow: 0 0 8px color-mix(in srgb, currentColor 32%, transparent);
-}
-
-.markdown-page-width-handle.is-visible,
-.markdown-page-width-handle.is-dragging {
+.markdown-page-width-handle > svg {
     display: block;
-    opacity: 1;
-    pointer-events: auto;
+    width: min(20px, 100%);
+    height: 100%;
+    margin: 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    opacity: .58;
 }
 
-.markdown-page-width-handle:hover,
-.markdown-page-width-handle.is-dragging {
-    color: rgba(59, 130, 246, 0.72);
-}
+.markdown-page-width-handle.is-dragging > svg { opacity: 1; }
 
 body.is-resizing-markdown-page,
 body.is-resizing-markdown-page * {
     cursor: ew-resize !important;
     user-select: none !important;
-}
-
-:root[data-theme-appearance='dark'] .markdown-page-width-handle {
-    color: rgba(226, 232, 240, 0.28);
-}
-
-:root[data-theme-appearance='dark'] .markdown-page-width-handle:hover,
-:root[data-theme-appearance='dark'] .markdown-page-width-handle.is-dragging {
-    color: rgba(147, 197, 253, 0.78);
 }
 
 /* 按钮激活状态 */

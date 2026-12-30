@@ -80,7 +80,6 @@
     "statusBar.saveError": "保存失败，请重试保存或另存为。",
     "settings.readingWidth": "阅读宽度（像素）",
     "settings.autoWidth": "自动",
-    "settings.advancedTypography": "高级排版",
     "settings.resetTypography": "恢复推荐排版",
     "cardExport.signature": "随手记",
     "cardExport.reflection": "今日感悟",
