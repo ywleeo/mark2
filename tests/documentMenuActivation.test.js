@@ -132,14 +132,18 @@ test('正文菜单保留按钮接住同一次抬起后的 click，只有 pointer
 
 test('标题角标只接受当前编辑器的标题光标，一次轻点换级并恢复焦点', t => {
     const { editor, panel, tap } = classic(t);
-    const show = source => send(document, 'mark2-heading-level', { detail: { editor: source } });
+    const subscriptions = new EventTarget();
+    editor.on = subscriptions.addEventListener.bind(subscriptions);
+    editor.off = subscriptions.removeEventListener.bind(subscriptions);
+    const show = source => send(document, 'mark2-margin-menu', { detail: { editor: source } });
     document.getBoundingClientRect = () => ({ left: 30, top: 30, bottom: 66 });
     document.setAttribute = () => {};
     show(editor);
     assert.equal(panel.hidden, true);
     const { selection } = editor.state;
     selection.$from.parent = { type: { name: 'heading' }, attrs: { level: 2 } };
-    selection.$cursor = selection.$from;
+    selection.$cursor = { ...selection.$from, depth: 1, before: () => 0 };
+    editor.state.doc.resolve = () => ({ depth: 1 });
     show({ ...editor });
     assert.equal(panel.hidden, true);
 
@@ -162,6 +166,10 @@ test('标题角标只接受当前编辑器的标题光标，一次轻点换级�
     editor.state.doc = { ...editor.state.doc };
     tap(panel.querySelectorAll('button')[0]);
     assert.deepEqual(calls, [4, 'sync']);
+    show(editor);
+    editor.state.doc = { ...editor.state.doc };
+    subscriptions.dispatchEvent(new Event('transaction'));
+    assert.equal(panel.hidden, true);
 });
 
 test('应用单击统一通过 PointerHelper，禁止直接绑定或只放行 click', () => {

@@ -1,4 +1,5 @@
 import { addClickHandler } from '../utils/PointerHelper.js';
+import { revealSection } from './markdown-editor/sectionFolds.js';
 import { t } from '../i18n/index.js';
 import { createStore } from '../services/storage.js';
 
@@ -408,6 +409,7 @@ export class TocPanel {
         }
 
         if (targetElement) {
+            revealSection(this.editor.view, targetElement);
             // 暂时禁用滚动更新，避免冲突
             this.ignoreScrollUpdate = true;
 
@@ -460,6 +462,10 @@ export class TocPanel {
         for (const el of headingElements) {
             const level = parseInt(el.tagName.substring(1));
             if (level <= 4) {
+                if (el.closest?.('.section-hidden')) {
+                    currentIndex++;
+                    continue;
+                }
                 // 计算元素相对于滚动容器的累计偏移
                 let offsetTop = 0;
                 let element = el;

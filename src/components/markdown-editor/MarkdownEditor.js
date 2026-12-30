@@ -18,7 +18,7 @@ import { renderMermaidIn } from '../../utils/mermaidRenderer.js';
 import { ImageModal } from '../ImageModal.js';
 import { listen } from '@tauri-apps/api/event';
 import { attachImageControls } from './ImageControls.js';
-import { attachHeadingMarker } from './HeadingMarker.js';
+import { attachMarginMarker } from './MarginMarker.js';
 import { extractFrontmatter, preprocessMarkdown } from './MarkdownPreprocessor.js';
 import { createEditorExtensions } from './editorExtensions.js';
 import { ContentLoader } from './ContentLoader.js';
@@ -346,6 +346,7 @@ export class MarkdownEditor {
 
         // ── Event handlers ──
         this.linkHandler = new LinkHandler(this.element, {
+            getEditor: () => this.editor,
             getViewElement: () => this.viewElement,
             getCurrentFile: () => this.contentLoader.loadedFilePath,
             getPaneId: () => this.viewElement?.closest?.('.document-pane')?.dataset?.paneId ?? null,
@@ -353,7 +354,7 @@ export class MarkdownEditor {
         this.linkHandler.setup();
 
         this._imageClickCleanup = attachImageControls(this.editor, this.element, this.imageModal);
-        this._headingMarkerCleanup = attachHeadingMarker(this.editor, this.element);
+        this._marginMarkerCleanup = attachMarginMarker(this.editor, this.element);
 
         this.imagePasteHandler = new ImagePasteHandler(
             () => this.editor,
@@ -1016,8 +1017,8 @@ export class MarkdownEditor {
         this.linkHandler = null;
         this._imageClickCleanup?.();
         this._imageClickCleanup = null;
-        this._headingMarkerCleanup?.();
-        this._headingMarkerCleanup = null;
+        this._marginMarkerCleanup?.();
+        this._marginMarkerCleanup = null;
         this.imagePasteHandler?.destroy();
         this.imagePasteHandler = null;
 

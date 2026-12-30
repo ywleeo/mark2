@@ -7,6 +7,9 @@ import { countReadingWords } from '../modules/readingStatus.js';
 import { BUTTON_CONFIG, SELECT_CONFIGS } from './markdown-toolbar/toolbarConfig.js';
 import { editFormula, renderObjectMenu } from './markdown-editor/objectMenu.js';
 import { tableTarget } from './markdown-editor/objectEditing.js';
+import { marginTarget } from './markdown-editor/marginTarget.js';
+import { folded, sectionRange, toggleSection } from './markdown-editor/sectionFolds.js';
+import { beginBlockEdit } from './markdown-editor/blockEditing.js';
 import { captureActionTarget, levels, styles, insertions, currentStyle, changeStyle, insertBlock, slashQuery, matchesAction } from './markdown-editor/documentEditing.js';
 
 const marks = ['bold', 'italic', 'strikethrough', 'code', 'link', 'clearFormatting'];
@@ -43,10 +46,10 @@ export function setupDocumentActions({
         for (const dispose of itemCleanups) dispose();
         itemCleanups.length = 0;
     }
-    let back, restore, mode, frame, menuRelease, classicMenu, levelTrigger;
+    let back, restore, mode, frame, menuRelease, classicMenu, marginTrigger;
     function close(returnFocus = false) {
-        levelTrigger?.setAttribute('aria-expanded', 'false');
-        levelTrigger = null;
+        marginTrigger?.setAttribute('aria-expanded', 'false');
+        marginTrigger = null;
         if (menuRelease != null) cancelAnimationFrame(menuRelease);
         menuRelease = null;
         classicMenu?.dispose();
@@ -68,12 +71,13 @@ export function setupDocumentActions({
         const classicMore = kind === 'more' && classicNavigation?.active;
         if (!rich && kind !== 'more' && !(kind === 'search' && classicNavigation?.active)) return;
         const active = rich && currentStyle(editor);
+        const anchor = object?.margin;
         const selected = rich && !selection.empty;
         const checkTarget = kind === 'object' ? () => {
             if (!sameDocument()) return false;
             if (object.node.type.name === 'table') return restoreCursor();
             return valid();
-        } : kind === 'heading' || kind === 'levels' || (kind === 'text' && !selected) ? restoreCursor : valid;
+        } : kind === 'heading' || anchor || (kind === 'text' && !selected) ? restoreCursor : valid;
         const run = (id, payload) => manager.executeMarkdownAction(id, payload);
         const command = id => () => execute(id);
         const focus = () => {
@@ -105,7 +109,7 @@ export function setupDocumentActions({
                 if (menuRelease != null) return;
                 // 轻点在 pointerup 时已经命中。保留原按钮到本次抬起结束，
                 // 防止后续 mouseup/click 命中菜单下方的编辑区或下一层菜单。
-                if (event.type === 'pointerup' && (classicMore || ['text', 'heading', 'levels', 'blank', 'object', 'slash'].includes(kind))) {
+                if (event.type === 'pointerup' && (classicMore || anchor || ['text', 'heading', 'blank', 'object', 'slash'].includes(kind))) {
                     menuRelease = requestAnimationFrame(() => {
                         menuRelease = null;
                         activate();
@@ -155,6 +159,31 @@ export function setupDocumentActions({
                 item(t('document.search'), () => open('search'), { hint: shortcut });
             }
         }
+        function marginInsert() {
+            panel.append(element('div', '', t('document.insertHere')));
+            for (const id of ['image', 'table', 'mathBlock', 'codeBlock', 'quote']) {
+                const button = item(label(id), () => insert(id, 'here'), { icon: id });
+                if (id === 'mathBlock') button.prepend(element('span', 'document-glyph', '∑'));
+            }
+            item(t('margin.subtitle'), () => changeStyle(editor, 'heading2'), { icon: 'heading2' });
+        }
+        function quoteMenu() {
+            panel.append(element('div', '', t('margin.quoteStyle')));
+            for (const [style, name] of [[null, 'normal'], ['QUOTE', 'excerpt'], ['TIP', 'tip']]) {
+                const button = item(t('margin.' + name), () => {
+                    if (style !== object.node.attrs.quoteStyle) {
+                        const tr = editor.state.tr;
+                        beginBlockEdit({ tr });
+                        editor.view.dispatch(tr.setNodeAttribute(object.pos, 'quoteStyle', style));
+                    }
+                    editor.view.focus();
+                });
+                button.setAttribute('aria-pressed', String(style === object.node.attrs.quoteStyle));
+            }
+            divider();
+            item(t('document.changeTo', { style: label('paragraph') }),
+                () => editor.chain().focus().command(beginBlockEdit).unsetBlockquote().run(), { icon: 'paragraph' });
+        }
         function levelMenu() {
             const current = selection.$cursor.parent.attrs.level;
             const caption = element('div', '', heading(current));
@@ -170,6 +199,11 @@ export function setupDocumentActions({
                 }, { parent: row });
                 button.setAttribute('aria-label', heading(level));
                 button.setAttribute('aria-pressed', String(id === active));
+            }
+            if (sectionRange(doc, object.pos)) {
+                divider();
+                item(t(folded(editor.state, object.pos) ? 'margin.expand' : 'margin.collapse'),
+                    () => toggleSection(editor.view, object.pos));
             }
         }
         function styleMenu() {
@@ -354,6 +388,7 @@ export function setupDocumentActions({
 
         const main = {
             more: moreMenu, heading: styleMenu, levels: levelMenu, text: textMenu, object: objectMenu,
+            marginInsert, quote: quoteMenu,
             blank: () => insertMenu('here'), slash: () => insertMenu('slash'), search: palette,
         }[kind];
         function page(render, name) {
@@ -362,8 +397,17 @@ export function setupDocumentActions({
             restore = focus;
             panel.classList.toggle('is-search', kind === 'search');
             panel.classList.toggle('is-levels', kind === 'levels');
+            panel.classList.toggle('is-margin', Boolean(anchor));
             panel.classList.toggle('classic-more', Boolean(classicMore));
             panel.hidden = false;
+            if (anchor) {
+                marginTrigger = object.trigger;
+                marginTrigger.setAttribute('aria-expanded', 'true');
+                // Opening a different file from Finder bypasses the outside pointer handler.
+                const invalidate = () => { if (!valid()) close(); };
+                editor.on('transaction', invalidate);
+                itemCleanups.push(() => editor.off('transaction', invalidate));
+            }
             if (kind === 'more') trigger.setAttribute('aria-expanded', 'true');
             if (kind === 'search') search.setAttribute('aria-expanded', 'true');
             if (name) {
@@ -375,8 +419,8 @@ export function setupDocumentActions({
             if (panel.hidden) return;
             const left = kind === 'search' ? (innerWidth - panel.offsetWidth) / 2 : kind === 'more' ? x - panel.offsetWidth : x;
             let top = kind === 'search' ? innerHeight * 0.12 : y;
-            if (kind === 'levels' && y + panel.offsetHeight > innerHeight - 6) {
-                top = object.top - panel.offsetHeight - 4;
+            if (anchor && y + panel.offsetHeight > innerHeight - 6) {
+                top = anchor.top - panel.offsetHeight - 4;
             }
             panel.style.left = Math.max(6, Math.min(left, innerWidth - panel.offsetWidth - 6)) + 'px';
             panel.style.top = Math.max(6, Math.min(top, innerHeight - panel.offsetHeight - 6)) + 'px';
@@ -474,17 +518,21 @@ export function setupDocumentActions({
             open($pos.parent.content.size ? 'text' : 'blank', x, y);
         }
     }
-    function headingMenu(event) {
+    function marginMenu(event) {
         const editor = getManager()?.editorInstance;
-        if (editor !== event.detail.editor || !editor?.isEditable || editor.isDestroyed
-            || editor.state.selection.$cursor?.parent.type.name !== 'heading') return;
-        if (event.target === levelTrigger) return close();
-        const rect = event.target.getBoundingClientRect();
-        open('levels', rect.left, rect.bottom + 4, false, rect);
-        if (mode === 'levels') {
-            levelTrigger = event.target;
-            levelTrigger.setAttribute('aria-expanded', 'true');
+        if (editor !== event.detail.editor || !editor?.isEditable || editor.isDestroyed) return;
+        if (event.target === marginTrigger) return close();
+        const target = marginTarget(editor.state);
+        if (!target) return;
+        if (target.kind === 'mathBlock') {
+            close();
+            const { sameDocument } = captureActionTarget(getContext, getManager);
+            editFormula(editor, target.pos, sameDocument).catch(onError);
+            return;
         }
+        const rect = event.target.getBoundingClientRect();
+        const kind = { heading: 'levels', blank: 'marginInsert', quote: 'quote' }[target.kind] || 'object';
+        open(kind, rect.left, rect.bottom + 4, false, { ...target, margin: rect, trigger: event.target });
     }
     function languageMenu(event) {
         const editor = getManager()?.editorInstance;
@@ -592,7 +640,7 @@ export function setupDocumentActions({
     }
     const preserve = event => { if (!event.target.closest('input')) event.preventDefault(); };
     const outside = event => {
-        if (levelTrigger?.contains(event.target)) return;
+        if (marginTrigger?.contains(event.target)) return;
         if (!panel.hidden && !panel.contains(event.target) && !trigger.contains(event.target) && !search.contains(event.target)) close();
     };
     const options = { preventDefault: true };
@@ -620,7 +668,7 @@ export function setupDocumentActions({
         [trigger, 'mousedown', preserve], [panel, 'mousedown', preserve], [search, 'mousedown', preserve], [title, 'mousedown', preserve],
         [document, 'pointerdown', outside, true], [document, 'keydown', keydown, true],
         [document, 'mark2-code-language', languageMenu], [document, 'dblclick', formula],
-        [document, 'mark2-heading-level', headingMenu],
+        [document, 'mark2-margin-menu', marginMenu],
         [document, 'contextmenu', contextMenu], [document, 'input', input],
         [document, 'scroll', event => { if (!panel.hidden && !panel.contains(event.target)) close(); }, true],
         [window, 'resize', () => close()], [window, 'blur', () => close()],

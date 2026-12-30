@@ -1,5 +1,6 @@
 import { createEditorExtensions as baseExtensions } from '@mark2/editor/editorExtensions';
 import { Folio } from '@mark2/editor/folio';
+import { MarginEditing } from './sectionFolds.js';
 import { t } from '../../i18n/index.js';
 import { copyButtonIcon } from '../../icons/uiIcons.js';
 import { SearchExtension } from '../../extensions/SearchExtension.js';
@@ -18,6 +19,7 @@ export function createEditorExtensions(lowlight, copyCode) {
         image: MarkdownImage,
         extraBlocks: [MermaidBlock, VideoBlock, CsvTableNode],
         extensions: [
+            MarginEditing.configure({ expandLabel: () => t('margin.expand') }),
             Folio, SearchExtension, NavigationHighlightExtension, HtmlSpan, HtmlDiv,
             TranslationBlock, HtmlInline, AiEditHighlight,
         ],

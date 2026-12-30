@@ -100,6 +100,23 @@ export function createMarkdownParser(schema, { translationRule, allowHtml = fals
     const origTokenizeParse = tokenizer.parse.bind(tokenizer);
     tokenizer.parse = (src, env) => injectBlankLinePlaceholders(origTokenizeParse(src, env));
     const tokens = createTokenMap(schema);
+    // Only consume a standalone callout line when the host schema can store it.
+    if (schema.nodes.blockquote?.spec.attrs?.quoteStyle) {
+        tokens.blockquote.getAttrs = (tok, all, index) => {
+            const attrs = { sourcepos: getSourcepos(tok) };
+            const inline = all[index + 2];
+            if (all[index + 1]?.type !== 'paragraph_open' || inline?.type !== 'inline') return attrs;
+            const match = /^\[!(TIP|QUOTE)\](?:\n|$)/.exec(inline.content);
+            if (!match || inline.children[0]?.type !== 'text' || inline.children[0].content !== '[!' + match[1] + ']') return attrs;
+            if (inline.children.length === 1) {
+                // A following list or separate paragraph already supplies the body.
+                if (all[index + 4]?.type !== 'blockquote_close') all.splice(index + 1, 3);
+                else inline.children.length = 0;
+            } else if (inline.children[1].type === 'softbreak') inline.children.splice(0, 2);
+            else return attrs;
+            return { ...attrs, quoteStyle: match[1] };
+        };
+    }
     if (!allowHtml) {
         tokens.details.getAttrs = tok => ({ open: Boolean(tok.meta?.attrs?.open), sourcepos: getSourcepos(tok) });
     }
@@ -461,7 +478,13 @@ export function createMarkdownSerializer(schema, { getTranslationBlockFence, get
     void schema;
     const nodes = {
         blockquote(state, node) {
-            state.wrapBlock('> ', null, node, () => state.renderContent(node));
+            state.wrapBlock('> ', null, node, () => {
+                if (['TIP', 'QUOTE'].includes(node.attrs.quoteStyle)) {
+                    state.write('[!' + node.attrs.quoteStyle + ']');
+                    state.ensureNewLine();
+                }
+                state.renderContent(node);
+            });
         },
         paragraph(state, node, parent, index) {
             // 顶层的空段落是 parser 为保留多余空行注入的占位节点：把它写成额外

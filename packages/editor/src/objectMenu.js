@@ -46,7 +46,7 @@ export async function editFormula(editor, pos, valid, { showMathBlockDialog }) {
 
 export function renderObjectMenu({ object, editor, item: menuItem, divider, page, panel, valid, cleanups, chooseImage, type }, ui) {
     const { t, isMac, lineIcon, showCaptionDialog, writeClipboard } = ui;
-    const { node, pos } = object;
+    const { node, pos, margin } = object;
     const id = node.type.name;
     const { view } = editor;
     function item(label, action, { glyph, ...options } = {}) {
@@ -86,6 +86,23 @@ export function renderObjectMenu({ object, editor, item: menuItem, divider, page
         }
         mark();
         heading(t('object.cell', { row: object.top + 1, col: object.left + 1 }));
+        if (margin) {
+            const row = document.createElement('section');
+            row.className = 'object-widths';
+            panel.append(row);
+            const current = editor.state.doc.nodeAt(object.cell).attrs.markdownAlignment || 'left';
+            for (const direction of ['left', 'center', 'right']) {
+                const button = item('', () => operate(direction), { glyph: direction, parent: row });
+                button.setAttribute('aria-label', t('table.' + direction));
+                button.setAttribute('aria-pressed', String(direction === current));
+            }
+            divider();
+            tableItem('addRowAfter');
+            tableItem('addColumnAfter');
+            if (object.top && object.map.height > 2) tableItem('deleteRow');
+            if (object.map.width > 1) tableItem('deleteColumn');
+            return;
+        }
         tableItem('clear');
         tableItem('addRowAfter');
         tableItem('addColumnAfter');
@@ -122,12 +139,26 @@ export function renderObjectMenu({ object, editor, item: menuItem, divider, page
         item(t('object.copyLatex'), () => writeClipboard(node.attrs.latex), { icon: 'copy' });
     }
     if (id === 'image') {
-        item(t('object.zoom'), () => view.nodeDOM(pos)?.dispatchEvent(
+        function widthMenu() {
+            heading(t('object.width'));
+            const widths = document.createElement('section');
+            widths.className = 'object-widths';
+            panel.append(widths);
+            for (const width of [50, 75, 100]) {
+                item(width + '%', () => setImageWidth(view, pos, width), { parent: widths })
+                    .setAttribute('aria-pressed', String(width === (node.attrs.displayWidth || 100)));
+            }
+        }
+        if (margin) {
+            widthMenu();
+            divider();
+        }
+        if (!margin) item(t('object.zoom'), () => view.nodeDOM(pos)?.dispatchEvent(
             new CustomEvent('mark2-preview-image', { bubbles: true })), { glyph: 'zoom', hint: t('object.double') });
         item(t('object.replace'), async () => {
             const image = await chooseImage({ url: node.attrs.dataOriginalSrc || node.attrs.src, alt: node.attrs.alt || '' });
             if (!valid()) return;
-            if (image) update(editor, pos, { ...image.attrs, title: node.attrs.title });
+            if (image) update(editor, pos, { ...image.attrs, title: node.attrs.title, displayWidth: node.attrs.displayWidth });
             else view.focus();
         }, { icon: 'image' });
         item(t('object.caption'), async () => {
@@ -137,19 +168,13 @@ export function renderObjectMenu({ object, editor, item: menuItem, divider, page
             if (result) update(editor, pos, { title: result.caption || null });
             else view.focus();
         }, { glyph: 'caption' });
-        heading(t('object.width'));
-        const widths = document.createElement('section');
-        widths.className = 'object-widths';
-        panel.append(widths);
-        for (const width of [50, 75, 100]) {
-            item(width + '%', () => setImageWidth(view, pos, width), { parent: widths })
-                .setAttribute('aria-pressed', String(width === (node.attrs.displayWidth || 100)));
-        }
+        if (margin) return;
+        widthMenu();
     }
     if (id === 'codeBlock') {
         const edit = (tr, at = pos + 1) => tr.setSelection(TextSelection.create(tr.doc, at));
-        const languageMenu = () => {
-            for (const language of [...Object.keys(languages), 'plaintext']) {
+        const languageMenu = (choices = [...Object.keys(languages), 'plaintext']) => {
+            for (const language of choices) {
                 item(languageLabel(language, t), () => dispatch(tr => {
                     beginBlockEdit({ tr });
                     tr.setNodeAttribute(pos, 'language', language);
@@ -158,11 +183,20 @@ export function renderObjectMenu({ object, editor, item: menuItem, divider, page
             }
         };
         if (object.languages) return languageMenu();
-        item(t('object.writeCode'), () => dispatch(tr => edit(tr, object.caret)), { glyph: 'edit' });
-        group(t('object.language'), languageMenu, languageLabel(node.attrs.language, t), 'codeBlock');
+        if (margin) {
+            heading(t('object.language'));
+            const choices = new Set(['python', 'javascript', 'typescript', 'sql', 'plaintext']);
+            if (node.attrs.language) choices.add(node.attrs.language);
+            languageMenu(choices);
+            divider();
+        } else {
+            item(t('object.writeCode'), () => dispatch(tr => edit(tr, object.caret)), { glyph: 'edit' });
+            group(t('object.language'), languageMenu, languageLabel(node.attrs.language, t), 'codeBlock');
+        }
         item(t('code.copy'), () => writeClipboard(node.textContent.replace(/\u200B/g, '')), { icon: 'copy' });
+        if (margin) return;
     }
     divider();
-    write();
+    if (!margin) write();
     remove();
 }

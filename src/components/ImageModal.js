@@ -12,7 +12,7 @@ export class ImageModal {
 
         // zoom / pan state
         this.scale = 1;
-        this.fitScale = 1;      // scale at which image fits viewport
+        this.autoFit = true;
         this.minScale = 0.1;
         this.maxScale = 10;
         this.offsetX = 0;
@@ -86,17 +86,18 @@ export class ImageModal {
             this.modal.querySelector('[data-action="download"]'),
             () => this._download(),
         ));
-        // click zoom-value → reset to 100%
+        // Toggle between natural size and a centered fit without adding a control.
         this.cleanupHandlers.push(addClickHandler(this.zoomValue, () => {
             this._enableSmoothZoom();
-            this.scale = 1;
+            this.autoFit = this.scale === 1;
             this.offsetX = 0;
             this.offsetY = 0;
-            this._applyTransform();
-            this._updateZoomDisplay();
-            this._updateCursor();
+            this._layoutImage();
             this._disableSmoothZoomDeferred();
         }));
+        this._handleResize = () => {
+            if (this.autoFit) this._layoutImage();
+        };
 
         // block double-click zoom (zoom only via bar buttons)
         this.img.addEventListener('dblclick', (e) => e.preventDefault());
@@ -139,8 +140,7 @@ export class ImageModal {
 
         this.offsetX = 0;
         this.offsetY = 0;
-        this.scale = 1;
-        this.fitScale = 1;
+        this.autoFit = true;
         // SVG data URL → parse exact size from content; otherwise use caller hints
         this._hints = this._parseSvgSize(imgSrc) || hints;
         this.isDragging = false;
@@ -148,37 +148,29 @@ export class ImageModal {
         this.img.classList.remove('smooth-zoom');
         this.img.style.willChange = '';
 
-        const onLoad = () => {
-            this.img.removeEventListener('load', onLoad);
-            this._resolveSize();
-            this._computeFitScale();
-            this._applyTransform();
-            this._updateZoomDisplay();
-            this._updateCursor();
-        };
-
         // Classic SVG 沿用深色反转；Editorial Mermaid 已带主题色时按提示原样保留。
         const isSvg = imgSrc.startsWith('data:image/svg+xml');
         this.img.classList.toggle('is-svg', isSvg);
         this.img.classList.toggle('preserve-svg-colors', isSvg && hints.preserveSvgColors === true);
 
         // force fresh render — clear src first so browser re-decodes the image
+        this.img.onload = null;
         this.img.removeAttribute('src');
         this.img.src = imgSrc;
         this.img.alt = imgAlt;
 
-        // lock dimensions immediately if available, otherwise onLoad will lock
-        this._resolveSize();
-
-        if (this.img.complete && (this.img.naturalWidth > 0 || this._hints?.width)) {
-            this._computeFitScale();
-        } else {
-            this.img.addEventListener('load', onLoad);
+        // A cached image and a fresh WebView decode must use the same initial zoom.
+        const ready = () => {
+            this.img.onload = null;
+            this._resolveSize();
+            this._layoutImage();
+            this.img.style.visibility = '';
+        };
+        if (this.img.complete && (this.img.naturalWidth || this._hints?.width)) ready();
+        else {
+            this.img.style.visibility = 'hidden';
+            this.img.onload = ready;
         }
-
-        this._applyTransform();
-        this._updateZoomDisplay();
-        this._updateCursor();
 
         // trigger entrance animation
         this.modal.classList.remove('is-closing');
@@ -187,6 +179,7 @@ export class ImageModal {
 
         // listeners
         document.addEventListener('keydown', this._handleKeydown);
+        window.addEventListener('resize', this._handleResize);
         this.modal.addEventListener('wheel', this._handleWheel, { passive: false });
         this.modal.addEventListener('mousemove', this._handleMouseMove);
         document.body.style.overflow = 'hidden';
@@ -215,6 +208,8 @@ export class ImageModal {
         }, 250);
 
         // cleanup
+        this.img.onload = null;
+        window.removeEventListener('resize', this._handleResize);
         document.removeEventListener('keydown', this._handleKeydown);
         this.modal.removeEventListener('wheel', this._handleWheel);
         this.modal.removeEventListener('mousemove', this._handleMouseMove);
@@ -255,11 +250,18 @@ export class ImageModal {
         return { nw: this._cachedW || 1, nh: this._cachedH || 1 };
     }
 
-    _computeFitScale() {
-        const vw = window.innerWidth * 0.92;
-        const vh = window.innerHeight * 0.92;
+    _layoutImage() {
         const { nw, nh } = this._getNaturalSize();
-        this.fitScale = Math.min(vw / nw, vh / nh, 1);
+        // WebKit can report 300 × 90 for a wide SVG with only a viewBox.
+        // Allow enlargement as well as reduction, independently of the manuscript width.
+        const fit = 0.92 * Math.min(this.modal.clientWidth / nw, this.modal.clientHeight / nh);
+        // The manual zoom range must always include the fit, even for icons and large scans.
+        this.minScale = Math.min(0.1, fit);
+        this.maxScale = Math.max(10, fit * 2);
+        this.scale = this.autoFit ? fit : 1;
+        this._applyTransform();
+        this._updateZoomDisplay();
+        this._updateCursor();
     }
 
     /** Multiply current scale by `factor`, optionally animate */
@@ -273,6 +275,7 @@ export class ImageModal {
     _zoomTo(newScale) {
         newScale = Math.max(this.minScale, Math.min(this.maxScale, newScale));
         if (newScale === this.scale) return;
+        this.autoFit = false;
         this.scale = newScale;
         this._applyTransform();
         this._updateZoomDisplay();
@@ -301,7 +304,7 @@ export class ImageModal {
     }
 
     _updateZoomDisplay() {
-        const pct = Math.round(this.scale * 100);
+        const pct = this.scale < 0.1 ? Number((this.scale * 100).toPrecision(2)) : Math.round(this.scale * 100);
         this.zoomValue.textContent = `${pct}%`;
     }
 
@@ -313,7 +316,7 @@ export class ImageModal {
     // ── Drag / Pan ─────────────────────────────────────
 
     _startDrag(e) {
-        // 首次打开的 100% 状态也允许拖拽，无需先触发缩放来解锁平移。
+        // 初始适屏状态也允许直接拖拽。
         this._dragPending = true;
         this.isDragging = false;
         this.dragStartX = e.clientX;
@@ -332,6 +335,7 @@ export class ImageModal {
             const dy = Math.abs(e.clientY - this.dragStartY);
             if (dx < 5 && dy < 5) return;
             this.isDragging = true;
+            this.autoFit = false;
             this._dragPending = false;
             this.img.style.cursor = 'grabbing';
             this.img.style.willChange = 'transform';

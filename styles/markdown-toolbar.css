@@ -1296,6 +1296,8 @@ body.is-resizing-markdown-page * {
 .document-actions .level-options button { justify-content: center; padding: 0; min-height: 34px; font-size: 15px; }
 .document-actions .level-options [aria-pressed=true] { color: var(--app-accent, currentColor); font-weight: 650; }
 .document-actions .level-options [aria-pressed=true]::after { display: none; }
+.document-actions.is-margin { width: min(248px, calc(100vw - 12px)); }
+.document-actions.is-margin > div { color: var(--text-secondary); }
 .document-actions kbd { color: var(--text-secondary); font: inherit; font-size: 12px; }
 .document-actions .danger { color: #cf5250; }
 .document-actions .object-widths { display: flex; gap: 4px; padding: 1px 5px 4px; }

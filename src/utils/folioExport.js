@@ -1,7 +1,8 @@
 // The paper is a live reading surface. Export clones retain the original
 // document blocks without the CSS cover slot, local blob URL or reading labels.
 export function stripFolio(clone) {
-    clone.querySelectorAll?.('button.heading-marker').forEach(button => button.remove());
+    clone.querySelectorAll?.('button.margin-marker, button.section-reveal').forEach(button => button.remove());
+    clone.querySelectorAll?.('.section-hidden').forEach(node => node.classList.remove('section-hidden'));
     const paper = clone.matches?.('.tiptap-editor.m2-folio') ? clone
         : clone.querySelector?.('.tiptap-editor.m2-folio');
     if (!paper) return clone;

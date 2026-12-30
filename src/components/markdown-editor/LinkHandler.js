@@ -1,5 +1,6 @@
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { normalizeFsPath } from '../../utils/pathUtils.js';
+import { revealSection } from './sectionFolds.js';
 
 /**
  * 处理编辑器中的链接点击行为：
@@ -8,7 +9,8 @@ import { normalizeFsPath } from '../../utils/pathUtils.js';
  * - 相对路径触发 open-file 事件
  */
 export class LinkHandler {
-    constructor(element, { getViewElement, getCurrentFile, getPaneId }) {
+    constructor(element, { getViewElement, getCurrentFile, getPaneId, getEditor }) {
+        this.getEditor = getEditor;
         this.element = element;
         this.getViewElement = getViewElement;
         this.getCurrentFile = getCurrentFile;
@@ -58,6 +60,7 @@ export class LinkHandler {
         const headings = editorEl.querySelectorAll('h1, h2, h3, h4, h5, h6');
         for (const heading of headings) {
             if (heading.textContent.toLowerCase().trim() === anchor) {
+                if (this.getEditor) revealSection(this.getEditor().view, heading);
                 const scrollContainer = viewElement;
                 const containerRect = scrollContainer.getBoundingClientRect();
                 const headingRect = heading.getBoundingClientRect();
