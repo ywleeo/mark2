@@ -145,6 +145,20 @@ export function createMarkdownTokenizer({ translationRule } = {}) {
     return md;
 }
 
+// Standalone $$ delimiters contribute line breaks that aren't part of the formula.
+// Preserve indentation and blank lines inside multiline LaTeX.
+export function blockLatex(value = '') {
+    const lines = value.split(/\r\n?|\n/);
+    let start = 0, end = lines.length;
+    while (start < end && !lines[start].trim()) start++;
+    while (end > start && !lines[end - 1].trim()) end--;
+    return lines.slice(start, end).join('\n');
+}
+
+function mathBlockAttrs(tok) {
+    return { latex: blockLatex(tok.content), sourcepos: getSourcepos(tok) };
+}
+
 export function createTokenMap(schema) {
     const hasMark = (name) => Boolean(schema.marks && schema.marks[name]);
     const tokens = {
@@ -234,21 +248,9 @@ export function createTokenMap(schema) {
         html_block: { ignore: true, noCloseToken: true },
 
         math_inline: { node: 'mathInline', noCloseToken: true, getAttrs: tok => ({ latex: tok.content || '' }) },
-        math_inline_double: {
-            node: 'mathBlock',
-            noCloseToken: true,
-            getAttrs: tok => ({ latex: tok.content || '', sourcepos: getSourcepos(tok) }),
-        },
-        math_block: {
-            node: 'mathBlock',
-            noCloseToken: true,
-            getAttrs: tok => ({ latex: tok.content || '', sourcepos: getSourcepos(tok) }),
-        },
-        math_block_eqno: {
-            node: 'mathBlock',
-            noCloseToken: true,
-            getAttrs: tok => ({ latex: tok.content || '', sourcepos: getSourcepos(tok) }),
-        },
+        math_inline_double: { node: 'mathBlock', noCloseToken: true, getAttrs: mathBlockAttrs },
+        math_block: { node: 'mathBlock', noCloseToken: true, getAttrs: mathBlockAttrs },
+        math_block_eqno: { node: 'mathBlock', noCloseToken: true, getAttrs: mathBlockAttrs },
         details: {
             block: 'detailsBlock',
             getAttrs: tok => ({

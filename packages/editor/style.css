@@ -29,7 +29,7 @@
 .mark2-editor dialog { width: min(28rem, 80vw); padding: 1.4em; }
 .mark2-editor dialog label, .mark2-editor dialog output { display: block; margin: 1em 0; overflow: auto; }
 .mark2-editor dialog :is(input,textarea,img) { box-sizing: border-box; width: 100%; margin-top: .5em; }
-.mark2-editor dialog textarea { min-height: 6em; }
+.mark2-editor dialog textarea { field-sizing: content; max-height: 14em; resize: none; }
 .mark2-editor dialog footer { display: flex; justify-content: flex-end; gap: .5em; }
 .mark2-editor dialog footer button:last-child { background: var(--mark2-accent, #3871b8); color: white; }
 .mark2-editor.resizing-image img.ProseMirror-selectednode { width: var(--preview-image-width) !important; }

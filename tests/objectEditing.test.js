@@ -11,6 +11,7 @@ import { SourcePos } from '../src/extensions/SourcePos.js';
 import { createBlockEditingPlugin } from '../src/components/markdown-editor/blockEditing.js';
 import { insertBlock } from '../src/components/markdown-editor/documentEditing.js';
 import { editTable, handleObjectKey, tableTarget } from '../src/components/markdown-editor/objectEditing.js';
+import { editFormula } from '@mark2/editor/objectMenu';
 import { createMarkdownParser, createMarkdownSerializer } from '../src/modules/markdownPipeline.js';
 import { createMarkdownTestSchema } from './helpers/markdownRoundTripHarness.js';
 
@@ -34,6 +35,36 @@ function fixture(markdown) {
     editor.destroy();
     return { view, model, select, press, edit, serialize };
 }
+
+test('公式编辑不含分隔符换行，直接确认不修改文稿或创建撤销记录', async () => {
+    const latex = 't_{n} = t_{0} \\times 2^{n}';
+    for (const suffix of ['', '\n\n## 下一节', '\n\n正文']) {
+        const { model, view } = fixture('$$\n' + latex + '\n$$' + suffix);
+        const original = view.state.doc;
+        view.nodeDOM = () => null;
+        view.focus = () => {};
+        await editFormula(model, 0, () => true, {
+            showMathBlockDialog: async initial => {
+                assert.equal(initial.latex, latex);
+                return { latex: initial.latex };
+            },
+        });
+        assert.ok(view.state.doc.eq(original));
+        assert.equal(undo(view.state), false);
+    }
+});
+
+test('块公式反复保存不增加空行，保留内部换行、缩进和行内公式', () => {
+    const body = '  a + b \\\\\n\n    + c';
+    const source = '$$\n' + body + '\n$$\n\n行内 $x$';
+    let current = '$$\n \n' + body + '\n\n$$\n\n行内 $x$';
+    for (let i = 0; i < 3; i++) {
+        const { view, serialize } = fixture(current);
+        assert.equal(view.state.doc.firstChild.attrs.latex, body);
+        current = serialize();
+        assert.equal(current, source);
+    }
+});
 
 test('行首按级回退，正文、非空选区、快捷键与组合输入不拦截', () => {
     const { view, select, press } = fixture('~~~python\nprint(1)\n~~~\n\n继续');

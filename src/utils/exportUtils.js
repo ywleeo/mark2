@@ -1,3 +1,4 @@
+import { stripFolio } from './folioExport.js';
 import { desktopDir, join } from '@tauri-apps/api/path';
 import { getBundledStyles, getThemeStyles } from '../config/bundled-styles.js';
 import { detectMimeType, resolveImagePath } from './imageResolver.js';
@@ -264,7 +265,7 @@ export async function captureViewContent(options = {}) {
     wrapper.style.pointerEvents = 'none';
     wrapper.style.zIndex = '-1';
 
-    const clone = captureElement.cloneNode(true);
+    const clone = stripFolio(captureElement.cloneNode(true));
     await embedImagesAsBase64(clone);
     clone.style.paddingBottom = '0px';
     clone.style.marginBottom = '0px';
@@ -355,7 +356,7 @@ export async function collectContentForPdf(activeViewMode, options = {}) {
     await renderMermaidIn(contentElement, { eager: true });
     const cssContent = await collectAllStyles(options);
 
-    const clone = sanitizeExportNode(contentElement.cloneNode(true));
+    const clone = sanitizeExportNode(stripFolio(contentElement.cloneNode(true)));
     await embedImagesAsBase64(clone);
 
     let htmlContent;

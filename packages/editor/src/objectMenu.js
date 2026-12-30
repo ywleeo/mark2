@@ -1,4 +1,5 @@
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { blockLatex } from '@mark2/renderer/model';
 import { beginBlockEdit, continueAfter, deleteObject } from './blockEditing.js';
 import { editTable, highlightCells } from './objectEditing.js';
 import { languages, languageLabel } from './CodeBlockView.js';
@@ -28,14 +29,16 @@ function update(editor, pos, attrs, after = false) {
 export async function editFormula(editor, pos, valid, { showMathBlockDialog }) {
     const node = editor.state.doc.nodeAt(pos);
     if (!valid()) return;
-    const result = await showMathBlockDialog({ latex: node.attrs.latex, anchor: editor.view.nodeDOM(pos) });
+    const original = blockLatex(node.attrs.latex);
+    const result = await showMathBlockDialog({ latex: original, anchor: editor.view.nodeDOM(pos) });
     if (!valid()) return;
-    if (result?.latex && result.latex !== node.attrs.latex) update(editor, pos, { latex: result.latex }, true);
+    const latex = blockLatex(result?.latex);
+    if (latex && latex !== original) update(editor, pos, { latex }, true);
     else {
         if (result) {
             const tr = editor.state.tr;
-            continueAfter(tr, pos, true);
-            editor.view.dispatch(tr);
+            // An unchanged confirmation may move the caret, never insert a paragraph.
+            if (continueAfter(tr, pos, true) && !tr.docChanged) editor.view.dispatch(tr);
         }
         editor.view.focus();
     }

@@ -17,7 +17,10 @@
     "./model": "./src/model.js",
     "./style.css": "./style.css",
     "./pointer": "./src/PointerHelper.js",
-    "./resources": "./src/resources.js"
+    "./resources": "./src/resources.js",
+    "./folio/illustrated": "./src/folio/illustrated.js",
+    "./folio": "./src/folio/layout.js",
+    "./folio/plate": "./src/folio/plate.js"
   },
   "dependencies": {
     "markdown-it": "^14.1.0",

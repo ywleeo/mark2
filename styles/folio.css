@@ -1,0 +1,167 @@
+/* The paper lives entirely in the view. Keep the original
+   ProseMirror blocks in order so selection and heading navigation still work. */
+@media screen {
+    :root .tiptap-editor.m2-folio {
+        --m2-face: 'Iowan Old Style', Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', SimSun, serif;
+        --m2-ink: currentColor;
+        --m2-spot: color-mix(in srgb, var(--app-accent, currentColor) 65%, currentColor);
+        --m2-zoom: var(--editor-zoom-scale, 1);
+        --m2-font: calc(var(--editor-font-size, 16px) * var(--m2-size) / 16 * var(--m2-zoom));
+        --m2-line: min(88%, calc(var(--m2-font) * var(--m2-measure)));
+        --m2-leading-base: 1.6;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: auto;
+        align-content: start;
+        container: folio / inline-size;
+        font-family: var(--m2-face);
+        font-size: var(--m2-font);
+        line-height: calc(var(--editor-line-height, 1.6) + var(--m2-leading) - var(--m2-leading-base));
+        letter-spacing: calc(var(--editor-letter-spacing, 0px) + .018em);
+        overflow-wrap: anywhere;
+        line-break: strict;
+        width: min(100%, var(--m2-page, 1060px));
+        margin-inline: auto;
+    }
+    :root[data-app-skin='editorial'] .tiptap-editor.m2-folio {
+        --m2-leading-base: 1.85;
+        --m2-font: calc(var(--editor-font-size, 15px) * var(--m2-size) / 15 * var(--m2-zoom));
+    }
+    :root[style*="--editor-font-family:"] .tiptap-editor.m2-folio { --m2-face: var(--editor-font-family); }
+    :root .markdown-content[style*="--editor-font-size:"] .tiptap-editor.m2-folio {
+        --m2-font: calc(var(--editor-font-size) * var(--m2-zoom));
+    }
+    :root .markdown-content[style*="--editor-line-height:"] .tiptap-editor.m2-folio {
+        line-height: var(--editor-line-height);
+    }
+
+    /* Explicit page width stays under the existing width control. */
+    :root[data-app-skin] .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
+        --m2-page: var(--markdown-centered-width, 1060px);
+        --markdown-centered-preferred-width: var(--markdown-centered-width, 100%);
+        padding-inline: min(4%, 48px);
+    }
+    :root[data-app-skin='editorial'] .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
+        --m2-page: var(--markdown-editorial-single-width, 1060px);
+        --markdown-centered-preferred-width: var(--markdown-editorial-single-width, 100%);
+        padding-top: clamp(16px, 2.4vw, 32px);
+    }
+    :root[data-app-skin='editorial'] body.is-dual-pane .view-pane.markdown-pane.content-centered .markdown-content:has(.m2-folio) {
+        --m2-page: var(--markdown-editorial-dual-width, 1060px);
+        --markdown-centered-preferred-width: var(--markdown-editorial-dual-width, 100%);
+    }
+    :root[data-app-skin] .view-pane.markdown-pane.content-centered .markdown-content .tiptap-editor.m2-folio {
+        max-width: var(--m2-page, 1060px);
+    }
+    :root .tiptap-editor.m2-folio > * {
+        min-width: 0;
+        grid-column: 1 / -1;
+    }
+    :root .tiptap-editor.m2-folio > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6, hr, details, .math-block, .tableWrapper, pre, .mermaid) {
+        width: var(--m2-line);
+        margin-inline: auto;
+        box-sizing: border-box;
+    }
+    /* A shared six-step scale, including short documents and every H1 after the first.
+       Resolve em against the editor text, independently of any cover decoration. */
+    .tiptap-editor > :is(h1, p.m2-title) { --heading-steps: 5; --heading-weight: 800; }
+    .tiptap-editor > h2 { --heading-steps: 4; --heading-weight: 800; }
+    .tiptap-editor > h3 { --heading-steps: 3; }
+    .tiptap-editor > h4 { --heading-steps: 2; }
+    .tiptap-editor > h5 { --heading-steps: 1; }
+    .tiptap-editor > h6 { --heading-steps: 0; }
+    :root[data-app-skin] body .view-pane .tiptap-editor > :is(h1,h2,h3,h4,h5,h6,p.m2-title) {
+        font-size: calc(1.15em + var(--heading-steps) * var(--heading-step, .16em));
+        font-weight: var(--heading-weight, 700);
+        font-family: inherit;
+        line-height: 1.38;
+        text-wrap: balance;
+        margin-block: 1.18em .5em;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor > :is(h1,h2,h3,h4,h5,h6) strong {
+        font-weight: inherit;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor > :is(p,ul,ol,blockquote):not(.m2-title) strong {
+        font-weight: 600;
+    }
+    :root[data-app-skin] body .view-pane .tiptap-editor:not(.m2-folio) > :is(h1,h2,h3,h4,h5,h6):first-child {
+        margin-top: .24em;
+    }
+
+    /* Use the manuscript's own title and opening. No generated text, cover
+       slots or forced line breaks – the first line stays directly editable. */
+    :root[data-app-skin] body .view-pane .tiptap-editor.m2-folio > .m2-title {
+        width: var(--m2-line);
+        margin: 0 auto .76em;
+        padding: .26em 0 0;
+        border: 0;
+        letter-spacing: .006em;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-with-lead > .m2-title {
+        margin-bottom: .42em;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio > .m2-lead {
+        margin: 0 auto 1.36em;
+        padding: 0 0 1.12em;
+        border: 0;
+        border-bottom: 1px solid color-mix(in srgb, currentColor 19%, transparent);
+        background: none;
+        color: color-mix(in srgb, currentColor 84%, transparent);
+        font: 500 1.12em/1.77 var(--m2-face);
+        text-wrap: pretty;
+        letter-spacing: .01em;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio:not(.m2-illustrated)
+    > .m2-lead:has(+ :is(hr, .image-paragraph, .image-row)) {
+        border-bottom: 0;
+        padding-bottom: 0;
+        margin-bottom: .6em;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio > .m2-meta > p {
+        margin: 0;
+        font: 450 .78em/1.8 system-ui, sans-serif;
+        color: inherit;
+    }
+    :root .tiptap-editor.m2-folio > p:not(.m2-title,.m2-lead,.image-paragraph,.image-row) {
+        margin-block: 0 1.06em;
+        text-align: justify;
+        text-wrap: pretty;
+    }
+    :root .tiptap-editor.m2-folio > .m2-intro { font-size: 1.055em; line-height: 1.96; }
+    :root[data-app-skin] body .view-pane .tiptap-editor.m2-folio > .m2-section {
+        position: relative;
+        margin: .85em auto .46em;
+        letter-spacing: .005em;
+        text-wrap: pretty;
+        border: 0;
+        padding: 0;
+    }
+    :root[data-app-skin] body .view-pane .tiptap-editor.m2-folio > .m2-section.m2-first { margin-top: 0; }
+    :root .tiptap-editor.m2-folio > blockquote:not(.m2-meta) {
+        padding: .15em 1.15em;
+        margin-block: .25em 1.4em;
+        border-left: 2px solid var(--m2-spot);
+        color: var(--m2-ink);
+        background: none;
+        line-height: 1.85;
+    }
+    :root .tiptap-editor.m2-folio > blockquote:not(.m2-meta) > p { margin-block: .45em; color: inherit; }
+    .tiptap-editor.m2-folio li::marker { color: var(--m2-spot); font: 600 .88em system-ui; }
+    :root .tiptap-editor.m2-folio > :is(ul,ol) { margin-block: 0 1.1em; }
+    :root .tiptap-editor.m2-folio > :is(ul,ol) > li { margin-block: .35em; }
+    :root .tiptap-editor.m2-folio .tableWrapper th {
+        background: color-mix(in srgb, var(--m2-ink) 8%, transparent);
+        color: var(--m2-ink);
+        border-top: 1.5px solid var(--m2-ink);
+    }
+    @container folio (max-width: 585px) {
+        .tiptap-editor.m2-folio > :is(h1,h2,h3,h4,h5,h6,p.m2-title) {
+            --heading-step: .13em;
+        }
+        :root .tiptap-editor.m2-folio > :is(p, blockquote, ul, ol, h1, h2, h3, h4, h5, h6, hr, details, .math-block, .tableWrapper, pre, .mermaid) {
+            --m2-line: 100%;
+        }
+    }
+}

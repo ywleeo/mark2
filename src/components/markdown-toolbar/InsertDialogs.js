@@ -6,6 +6,7 @@
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
 import katex from 'katex';
+import { blockLatex } from '@mark2/renderer/model';
 
 /** 支持选择的本地图片扩展名 */
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif'];
@@ -105,7 +106,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
 
             const input = document.createElement(math ? 'textarea' : 'input');
             if (math) {
-                input.rows = 3;
+                input.rows = 1;
                 input.spellcheck = false;
             } else input.type = 'text';
             input.setAttribute('aria-label', field.label);
@@ -152,7 +153,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
         const collect = () => {
             const result = {};
             for (const key of Object.keys(inputs)) {
-                result[key] = inputs[key].value.trim();
+                result[key] = math ? blockLatex(inputs[key].value) : inputs[key].value.trim();
             }
             return result;
         };
@@ -212,6 +213,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
             preview.setAttribute('aria-live', 'polite');
             actions.before(preview);
             const render = () => {
+                inputs.latex.rows = Math.min(8, inputs.latex.value.split('\n').length);
                 const latex = inputs.latex.value.trim();
                 confirmBtn.disabled = !latex;
                 try {

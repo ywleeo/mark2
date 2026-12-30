@@ -43,8 +43,10 @@ export function setupDocumentActions({
         for (const dispose of itemCleanups) dispose();
         itemCleanups.length = 0;
     }
-    let back, restore, mode, frame, menuRelease, classicMenu;
+    let back, restore, mode, frame, menuRelease, classicMenu, levelTrigger;
     function close(returnFocus = false) {
+        levelTrigger?.setAttribute('aria-expanded', 'false');
+        levelTrigger = null;
         if (menuRelease != null) cancelAnimationFrame(menuRelease);
         menuRelease = null;
         classicMenu?.dispose();
@@ -71,7 +73,7 @@ export function setupDocumentActions({
             if (!sameDocument()) return false;
             if (object.node.type.name === 'table') return restoreCursor();
             return valid();
-        } : kind === 'heading' || (kind === 'text' && !selected) ? restoreCursor : valid;
+        } : kind === 'heading' || kind === 'levels' || (kind === 'text' && !selected) ? restoreCursor : valid;
         const run = (id, payload) => manager.executeMarkdownAction(id, payload);
         const command = id => () => execute(id);
         const focus = () => {
@@ -103,7 +105,7 @@ export function setupDocumentActions({
                 if (menuRelease != null) return;
                 // 轻点在 pointerup 时已经命中。保留原按钮到本次抬起结束，
                 // 防止后续 mouseup/click 命中菜单下方的编辑区或下一层菜单。
-                if (event.type === 'pointerup' && (classicMore || ['text', 'heading', 'blank', 'object', 'slash'].includes(kind))) {
+                if (event.type === 'pointerup' && (classicMore || ['text', 'heading', 'levels', 'blank', 'object', 'slash'].includes(kind))) {
                     menuRelease = requestAnimationFrame(() => {
                         menuRelease = null;
                         activate();
@@ -151,6 +153,23 @@ export function setupDocumentActions({
                 divider();
                 item(t('menu.paste'), command(CMD.EDITOR_PASTE));
                 item(t('document.search'), () => open('search'), { hint: shortcut });
+            }
+        }
+        function levelMenu() {
+            const current = selection.$cursor.parent.attrs.level;
+            const caption = element('div', '', heading(current));
+            caption.append(element('kbd', '', (isMac ? '⌘ ' : 'Ctrl + ') + current));
+            const row = element('section', 'level-options');
+            panel.append(caption, row);
+            for (const level of levels) {
+                const id = 'heading' + level;
+                const button = item(String(level), () => {
+                    changeStyle(editor, id);
+                    // 换级会替换标题 DOM。把编辑器保留的光标同步回 WebView。
+                    editor.view.focus();
+                }, { parent: row });
+                button.setAttribute('aria-label', heading(level));
+                button.setAttribute('aria-pressed', String(id === active));
             }
         }
         function styleMenu() {
@@ -334,7 +353,7 @@ export function setupDocumentActions({
         }
 
         const main = {
-            more: moreMenu, heading: styleMenu, text: textMenu, object: objectMenu,
+            more: moreMenu, heading: styleMenu, levels: levelMenu, text: textMenu, object: objectMenu,
             blank: () => insertMenu('here'), slash: () => insertMenu('slash'), search: palette,
         }[kind];
         function page(render, name) {
@@ -342,6 +361,7 @@ export function setupDocumentActions({
             mode = kind;
             restore = focus;
             panel.classList.toggle('is-search', kind === 'search');
+            panel.classList.toggle('is-levels', kind === 'levels');
             panel.classList.toggle('classic-more', Boolean(classicMore));
             panel.hidden = false;
             if (kind === 'more') trigger.setAttribute('aria-expanded', 'true');
@@ -354,7 +374,10 @@ export function setupDocumentActions({
             render();
             if (panel.hidden) return;
             const left = kind === 'search' ? (innerWidth - panel.offsetWidth) / 2 : kind === 'more' ? x - panel.offsetWidth : x;
-            const top = kind === 'search' ? innerHeight * 0.12 : y;
+            let top = kind === 'search' ? innerHeight * 0.12 : y;
+            if (kind === 'levels' && y + panel.offsetHeight > innerHeight - 6) {
+                top = object.top - panel.offsetHeight - 4;
+            }
             panel.style.left = Math.max(6, Math.min(left, innerWidth - panel.offsetWidth - 6)) + 'px';
             panel.style.top = Math.max(6, Math.min(top, innerHeight - panel.offsetHeight - 6)) + 'px';
             panel.scrollTop = 0;
@@ -451,6 +474,18 @@ export function setupDocumentActions({
             open($pos.parent.content.size ? 'text' : 'blank', x, y);
         }
     }
+    function headingMenu(event) {
+        const editor = getManager()?.editorInstance;
+        if (editor !== event.detail.editor || !editor?.isEditable || editor.isDestroyed
+            || editor.state.selection.$cursor?.parent.type.name !== 'heading') return;
+        if (event.target === levelTrigger) return close();
+        const rect = event.target.getBoundingClientRect();
+        open('levels', rect.left, rect.bottom + 4, false, rect);
+        if (mode === 'levels') {
+            levelTrigger = event.target;
+            levelTrigger.setAttribute('aria-expanded', 'true');
+        }
+    }
     function languageMenu(event) {
         const editor = getManager()?.editorInstance;
         if (!editor?.isEditable || editor.isDestroyed || !editor.view.dom.contains(event.target)) return;
@@ -531,11 +566,13 @@ export function setupDocumentActions({
         if (key === 'Escape' || (key === 'ArrowLeft' && back)) {
             if (key === 'ArrowLeft') back();
             else close(true);
-        } else if (buttons.length && ['ArrowDown', 'ArrowUp'].includes(key)) {
-            const index = buttons.indexOf(hot || document.activeElement);
-            const offset = key === 'ArrowDown' ? 1 : -1;
+        } else if (buttons.length && (['ArrowDown', 'ArrowUp'].includes(key)
+            || (mode === 'levels' && ['ArrowLeft', 'ArrowRight'].includes(key)))) {
+            const current = mode === 'levels' ? panel.querySelector('[aria-pressed=true]') : null;
+            const index = buttons.indexOf(hot || current || document.activeElement);
+            const offset = key === 'ArrowDown' || key === 'ArrowRight' ? 1 : -1;
             const next = buttons[(index < 0 ? (offset > 0 ? 0 : buttons.length - 1) : index + offset + buttons.length) % buttons.length];
-            if (mode === 'search' || mode === 'slash') {
+            if (mode === 'search' || mode === 'slash' || mode === 'levels') {
                 hot?.classList.remove('hot');
                 next.classList.add('hot');
                 next.scrollIntoView({ block: 'nearest' });
@@ -555,6 +592,7 @@ export function setupDocumentActions({
     }
     const preserve = event => { if (!event.target.closest('input')) event.preventDefault(); };
     const outside = event => {
+        if (levelTrigger?.contains(event.target)) return;
         if (!panel.hidden && !panel.contains(event.target) && !trigger.contains(event.target) && !search.contains(event.target)) close();
     };
     const options = { preventDefault: true };
@@ -582,6 +620,7 @@ export function setupDocumentActions({
         [trigger, 'mousedown', preserve], [panel, 'mousedown', preserve], [search, 'mousedown', preserve], [title, 'mousedown', preserve],
         [document, 'pointerdown', outside, true], [document, 'keydown', keydown, true],
         [document, 'mark2-code-language', languageMenu], [document, 'dblclick', formula],
+        [document, 'mark2-heading-level', headingMenu],
         [document, 'contextmenu', contextMenu], [document, 'input', input],
         [document, 'scroll', event => { if (!panel.hidden && !panel.contains(event.target)) close(); }, true],
         [window, 'resize', () => close()], [window, 'blur', () => close()],

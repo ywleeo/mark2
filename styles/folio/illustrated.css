@@ -1,0 +1,145 @@
+/* Optional illustrated edition, loaded with illustratedEdition only. */
+@media screen {
+    :root .tiptap-editor.m2-folio.m2-illustrated {
+        --m2-ink: var(--m2-light);
+        --m2-hairline: color-mix(in srgb, var(--m2-ink) 29%, transparent);
+        --m2-spot: var(--m2-rust);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :root[data-theme-appearance='dark'] .tiptap-editor.m2-folio.m2-illustrated {
+        --m2-ink: var(--m2-dark);
+        --m2-spot: var(--m2-apricot);
+    }
+    /* A stable slot reserves the illustration before the two local sheets decode. */
+    .tiptap-editor.m2-folio.m2-illustrated::before {
+        content: '';
+        grid-column: 2;
+        grid-row: var(--m2-start) / span 2;
+        width: 100%;
+        aspect-ratio: 84/51;
+        align-self: center;
+        background: var(--m2-plate, none) center / contain no-repeat;
+        margin-block: 1em .75em;
+        pointer-events: none;
+    }
+    .tiptap-editor.m2-folio.m2-illustrated::after {
+        content: '';
+        grid-column: 1 / -1;
+        grid-row: calc(var(--m2-start) + 2);
+        height: 26px;
+        margin: .45em 2% 1.4em;
+        background: url('./swallow.svg') center / 32px 24px no-repeat,
+            linear-gradient(to right, var(--m2-hairline) calc(50% - 29px), transparent calc(50% - 29px),
+                transparent calc(50% + 29px), var(--m2-hairline) calc(50% + 29px)) center / 100% 1px no-repeat;
+        pointer-events: none;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-title {
+        grid-column: 1;
+        grid-row: var(--m2-start) / span 2;
+        align-self: center;
+        width: 94%;
+        margin: 0 auto;
+        padding: .55em 0 .45em;
+        border: 0;
+        font: 900 clamp(1.55em, calc(var(--m2-title) * 1cqw * var(--m2-zoom)), 3.45em)/1.29 var(--m2-face);
+        color: inherit;
+        letter-spacing: .005em;
+        text-wrap: balance;
+        text-align: start;
+        overflow-wrap: anywhere;
+    }
+    :root .tiptap-editor.m2-folio.m2-illustrated > .m2-title::before {
+        display: block;
+        content: 'Mark2   ──   ' attr(data-m2-reading);
+        color: var(--m2-ink);
+        font: 500 clamp(12px, 1.52cqw, 14px)/1.6 Georgia, 'PingFang SC', system-ui, sans-serif;
+        letter-spacing: .04em;
+        margin-bottom: clamp(10px, 1.8cqw, 20px);
+        user-select: none;
+        -webkit-user-select: none;
+        pointer-events: none;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-title :is(a,code,strong) {
+        font: inherit;
+        color: inherit;
+        background: none;
+        padding: 0;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated.m2-with-lead > .m2-title {
+        grid-row: var(--m2-start);
+        align-self: end;
+        padding-bottom: 0;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-lead {
+        grid-column: 1;
+        grid-row: calc(var(--m2-start) + 1);
+        align-self: start;
+        width: 94%;
+        margin: 0 auto;
+        padding: .86em 0 1.35em;
+        font: 400 clamp(.88em, 2.1cqw, 1.05em)/1.78 var(--m2-face);
+        letter-spacing: .015em;
+        text-wrap: balance;
+        text-align: start;
+        border: 0;
+        background: none;
+        color: inherit;
+    }
+    :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-meta > p {
+        margin: 0;
+        font: 450 .82em/1.8 system-ui, sans-serif;
+        text-wrap: balance;
+        color: color-mix(in srgb, currentColor 76%, transparent);
+    }
+    :root .tiptap-editor.m2-folio.m2-illustrated > .m2-drop::first-letter {
+        float: left;
+        font: 800 3.5em/1 var(--m2-face);
+        padding: .08em .125em 0 0;
+        color: var(--m2-spot);
+    }
+    .tiptap-editor.m2-folio.m2-illustrated > [data-m2-ordinal]::before {
+        content: attr(data-m2-ordinal);
+        white-space: nowrap;
+        width: max-content;
+        position: absolute;
+        right: calc(100% + .82em);
+        top: .36em;
+        font: italic 500 .74em/1.4 Georgia, serif;
+        letter-spacing: .015em;
+        color: var(--m2-spot);
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    @container folio (max-width: 585px) {
+        :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > :is(.m2-title,.m2-lead) {
+            grid-column: 1 / -1;
+            width: 100%;
+            text-align: center;
+        }
+        :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-title {
+            font-size: clamp(1.5em, calc(var(--m2-title) * 1.8cqw * var(--m2-zoom)), 2.35em);
+        }
+        :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-lead { padding-bottom: .25em; }
+        .tiptap-editor.m2-folio.m2-illustrated::before {
+            grid-column: 1 / -1;
+            grid-row: calc(var(--m2-start) + 2);
+            justify-self: center;
+            width: min(88%, 330px);
+            margin-block: .25em;
+        }
+        .tiptap-editor.m2-folio.m2-illustrated::after { grid-row: calc(var(--m2-start) + 3); margin: .25em 0 1em; }
+    }
+    @container folio (max-width: 42em) or (max-width: 585px) {
+        .tiptap-editor.m2-folio.m2-illustrated > [data-m2-ordinal]::before {
+            display: inline-block;
+            position: static;
+            margin-right: .65em;
+        }
+    }
+    .m2-plain .tiptap-editor.m2-folio.m2-illustrated::before { display: none; }
+    :root[data-app-skin] .view-pane .m2-plain .tiptap-editor.m2-folio.m2-illustrated > :is(.m2-title,.m2-lead) {
+        grid-column: 1 / -1;
+        width: var(--m2-line);
+    }
+}

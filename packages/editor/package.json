@@ -31,6 +31,8 @@
     "./markdownPipeline": "./src/markdownPipeline.js",
     "./MarkdownImage": "./src/MarkdownImage.js",
     "./editorExtensions": "./src/editorExtensions.js",
+    "./illustratedEdition": "./src/illustratedEdition.js",
+    "./folio": "./src/folio.js",
     "./objectMenu": "./src/objectMenu.js"
   },
   "dependencies": {

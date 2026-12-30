@@ -1290,6 +1290,12 @@ body.is-resizing-markdown-page * {
 }
 .document-actions :is(.has-more, [aria-pressed=true])::after, .document-actions kbd { margin-left: auto; }
 .document-actions [aria-pressed=true]::after { content: '✓'; }
+.document-actions.is-levels { width: min(244px, calc(100vw - 12px)); padding: 7px; }
+.document-actions.is-levels > div { display: flex; padding: 3px 7px 8px; color: var(--text-secondary); }
+.document-actions .level-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.document-actions .level-options button { justify-content: center; padding: 0; min-height: 34px; font-size: 15px; }
+.document-actions .level-options [aria-pressed=true] { color: var(--app-accent, currentColor); font-weight: 650; }
+.document-actions .level-options [aria-pressed=true]::after { display: none; }
 .document-actions kbd { color: var(--text-secondary); font: inherit; font-size: 12px; }
 .document-actions .danger { color: #cf5250; }
 .document-actions .object-widths { display: flex; gap: 4px; padding: 1px 5px 4px; }
@@ -1311,7 +1317,7 @@ body.is-resizing-markdown-page * {
 .object-popover .tb-dialog__title { margin-bottom: 9px; }
 .object-popover .tb-dialog__field { margin-bottom: 6px; }
 .object-popover .tb-dialog__input { width: 100%; }
-.object-popover textarea { font: 13px/1.5 var(--code-font-family, monospace); resize: vertical; }
+.tb-dialog textarea { font: 13px/1.5 var(--code-font-family, monospace); field-sizing: content; max-height: 14em; resize: none; }
 .object-popover .tb-dialog__input:focus {
     border-color: var(--editorial-accent, var(--classic-palette-accent, #4285d4));
     box-shadow: none;

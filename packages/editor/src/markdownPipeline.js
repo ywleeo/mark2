@@ -3,7 +3,7 @@ import { MarkdownParser, MarkdownSerializer, MarkdownSerializerState } from 'pro
 import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import {
     createMarkdownTokenizer, createTokenMap, getSourcepos, listIsTight,
-    withoutTrailingNewline, injectBlankLinePlaceholders,
+    withoutTrailingNewline, injectBlankLinePlaceholders, blockLatex,
 } from '@mark2/renderer/model';
 function getTaskItemChecked(tokens, index) {
     for (let i = index + 1; i < tokens.length; i += 1) {
@@ -556,7 +556,7 @@ export function createMarkdownSerializer(schema, { getTranslationBlockFence, get
             state.closeBlock(node);
         },
         mathBlock(state, node) {
-            const latex = node.attrs?.latex || '';
+            const latex = blockLatex(node.attrs?.latex || '');
             state.write('$$\n');
             state.text(latex, false);
             state.write('\n$$');

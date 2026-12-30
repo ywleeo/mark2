@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { blockLatex } from '@mark2/renderer/model';
 import { addClickHandler } from '@mark2/renderer/pointer';
 import { attachImageControls } from './ImageControls.js';
 import { tableTarget } from './objectEditing.js';
@@ -61,7 +62,8 @@ export function createControls(root, host, locale) {
             }
             if (fields.length) action('common.cancel', dismiss);
             action(fields.length ? 'confirm' : 'common.close', () => {
-                finish(Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value])));
+                finish(Object.fromEntries(Object.entries(inputs).map(([k, el]) =>
+                    [k, k === 'latex' ? blockLatex(el.value) : el.value])));
             });
             box.showModal();
         });
@@ -82,6 +84,7 @@ export function createControls(root, host, locale) {
             [['latex', t('toolbar.mathBlockDialogLatex'), latex]], (box, { latex: field }) => {
                 const preview = element(box, 'output');
                 field.oninput = () => {
+                    field.rows = Math.min(8, field.value.split('\n').length);
                     try { katex.render(field.value, preview, { displayMode: true, trust: false }); }
                     catch { preview.textContent = t('object.invalid'); }
                 };

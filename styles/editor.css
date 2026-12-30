@@ -14,6 +14,47 @@
     flex: 1 1 auto;
 }
 
+.markdown-content > [data-markdown-editor-host] { position: relative; }
+.heading-marker { display: none; }
+@media screen {
+    .heading-marker:not([hidden]) {
+        --rule-color: #bb805a;
+        position: absolute;
+        z-index: 3;
+        transform: translate(-100%, -50%);
+        box-sizing: border-box;
+        width: 36px;
+        height: 36px;
+        padding: 6px 0 0 10px;
+        display: flex;
+        align-items: flex-start;
+        border: 0;
+        background: transparent;
+        color: #9b5938;
+        font: italic 600 12px/1 Baskerville, 'Times New Roman', serif;
+        font-variant-numeric: lining-nums;
+        cursor: pointer;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    .heading-marker::after {
+        content: '';
+        position: absolute;
+        top: 7px;
+        right: 13px;
+        width: 2px;
+        height: 23px;
+        border-radius: 2px;
+        background: linear-gradient(var(--rule-color) 60%, color-mix(in srgb, var(--rule-color) 46%, transparent));
+    }
+    :root[data-theme-appearance="dark"] .heading-marker:not([hidden]) {
+        --rule-color: #ce916f;
+        color: #daa17e;
+    }
+    .heading-marker:is(:hover, [aria-expanded=true])::after { --rule-color: currentColor; }
+}
+
 :root {
     /* Checkbox 结构性默认值 */
     --task-checkbox-size: 1.15em;

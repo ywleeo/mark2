@@ -130,6 +130,40 @@ test('正文菜单保留按钮接住同一次抬起后的 click，只有 pointer
     }
 });
 
+test('标题角标只接受当前编辑器的标题光标，一次轻点换级并恢复焦点', t => {
+    const { editor, panel, tap } = classic(t);
+    const show = source => send(document, 'mark2-heading-level', { detail: { editor: source } });
+    document.getBoundingClientRect = () => ({ left: 30, top: 30, bottom: 66 });
+    document.setAttribute = () => {};
+    show(editor);
+    assert.equal(panel.hidden, true);
+    const { selection } = editor.state;
+    selection.$from.parent = { type: { name: 'heading' }, attrs: { level: 2 } };
+    selection.$cursor = selection.$from;
+    show({ ...editor });
+    assert.equal(panel.hidden, true);
+
+    const calls = [];
+    editor.isActive = name => name === 'heading';
+    editor.chain = () => ({
+        focus() { return this; }, command() { return this; },
+        setHeading({ level }) { calls.push(level); return this; }, run() {},
+    });
+    editor.view.focus = () => calls.push('sync');
+    show(editor);
+    const buttons = panel.querySelectorAll('button');
+    assert.equal(buttons.length, 6);
+    assert.equal(buttons[1]['aria-pressed'], 'true');
+    tap(buttons[3]);
+    assert.deepEqual(calls, [4, 'sync']);
+    assert.equal(panel.hidden, true);
+
+    show(editor);
+    editor.state.doc = { ...editor.state.doc };
+    tap(panel.querySelectorAll('button')[0]);
+    assert.deepEqual(calls, [4, 'sync']);
+});
+
 test('应用单击统一通过 PointerHelper，禁止直接绑定或只放行 click', () => {
     const root = new URL('../src/', import.meta.url);
     for (const file of readdirSync(root, { recursive: true })) {
