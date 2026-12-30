@@ -584,6 +584,7 @@ export class SettingsDialog {
             const schemeId = resolveAppColorScheme(skin, this.colorSchemePreferences);
             const scheme = getAppColorSchemes(skin).find(item => item.id === schemeId);
             if (!preview || !scheme) continue;
+            preview.dataset.colorScheme = scheme.id;
             preview.style.setProperty('--skin-preview-rail', scheme.preview[0]);
             preview.style.setProperty('--skin-preview-page', scheme.previewPage || scheme.preview[0]);
             preview.style.setProperty('--skin-preview-heading', scheme.preview[1]);

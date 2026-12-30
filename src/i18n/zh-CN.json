@@ -342,7 +342,7 @@
     "settings.skinEditorial": "编辑部",
     "settings.skinEditorialDetail": "一体化的手稿与阅读工作台",
     "settings.appColorScheme": "应用配色",
-    "settings.appColorSchemeDescription": "配色只改变颜色；每个皮肤会独立记住你的选择。",
+    "settings.appColorSchemeDescription": "配色决定侧栏和文稿的色调与装饰。每款皮肤会记住各自的选择。",
     "settings.colorSchemeClassicDefault": "默认",
     "settings.colorSchemeClassicBlackWhite": "黑白",
     "settings.colorSchemeClassicBlue": "经典蓝",

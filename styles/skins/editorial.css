@@ -282,6 +282,11 @@
     background: var(--editorial-accent);
     pointer-events: none;
 }
+/* 大纲首级文字从第 10px 起排，选中线留在左侧空隙，不改变各级缩进。 */
+:root[data-app-skin='editorial'] #sidebar .toc-panel__item--active::after {
+    left: 1px;
+    top: calc(50% - 8.5px);
+}
 :root[data-app-skin='editorial'] .classic-more > button:is(:hover, :focus-visible, [aria-expanded=true]) {
     background: var(--editorial-accent);
     color: var(--editorial-paper);

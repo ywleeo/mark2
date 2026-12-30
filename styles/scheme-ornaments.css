@@ -1,0 +1,55 @@
+/* 配色是唯一入口。图案只参与屏幕绘制，文稿与导出的主题不包含这些资源。 */
+@media screen {
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="default"],
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="terracotta"] {
+        --scheme-head: none;
+        --scheme-tail: none;
+    }
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="forest"] {
+        --scheme-head: url("./ornaments/river.svg");
+        --scheme-tail: url("./ornaments/river-end.svg");
+    }
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="violet"] {
+        --scheme-head: url("./ornaments/stars.svg");
+        --scheme-tail: url("./ornaments/stars-end.svg");
+        --scheme-texture: url("./ornaments/stardust.svg");
+    }
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="pine"] {
+        --scheme-head: url("./ornaments/bamboo.svg");
+        --scheme-tail: url("./ornaments/bamboo-end.svg");
+    }
+    :is(:root, .settings-skin-card__preview)[data-color-scheme="indigo"] {
+        --scheme-head: url("./ornaments/compass.svg");
+        --scheme-tail: url("./ornaments/compass-end.svg");
+        --scheme-texture: url("./ornaments/grid.svg");
+    }
+
+    /* 侧栏沿用皮肤的底色和选中态。首尾装饰与纹理只绘在文稿自身，
+       让它们与文字共用同一次原生滚动，不在滚动容器上混用固定和局部背景。 */
+    :root:is([data-color-scheme="forest"], [data-color-scheme="violet"], [data-color-scheme="pine"], [data-color-scheme="indigo"])
+        .markdown-pane.is-active:not(.csv-table-mode) > .markdown-content {
+        flex-shrink: 0;
+        min-height: 100%;
+        --fade-in: linear-gradient(var(--classic-paper), transparent 38px);
+        --veil: color-mix(in srgb, var(--classic-paper) 91%, transparent);
+        --quiet-center: linear-gradient(to right, transparent, var(--veil) min(19%, 240px),
+            var(--veil) max(81%, 100% - 240px), transparent);
+        background:
+            var(--fade-in) top / 100% 38px no-repeat,
+            var(--quiet-center) center / 100% 100% no-repeat,
+            var(--scheme-head) right top / min(40%, 365px) auto no-repeat,
+            var(--scheme-tail) left bottom / min(34%, 305px) auto no-repeat,
+            var(--scheme-texture, url("./ornaments/grain.svg")) repeat var(--classic-paper);
+    }
+    :root:is([data-color-scheme="forest"], [data-color-scheme="violet"], [data-color-scheme="pine"], [data-color-scheme="indigo"])
+        .markdown-pane.is-active:not(.csv-table-mode) .tiptap-editor {
+        background: transparent;
+    }
+
+    .settings-skin-card__preview[data-color-scheme] .settings-skin-card__page {
+        background-image: var(--scheme-head);
+        background-position: right top;
+        background-repeat: no-repeat;
+        background-size: 43% auto;
+    }
+}

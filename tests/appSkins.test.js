@@ -12,6 +12,32 @@ import {
     resolveWorkspaceProfile,
 } from '../src/config/appSkins.js';
 
+test('配色预览和正文共用装饰，黑白和红陶保持素面，图案随滚动内容定位', async () => {
+    const css = await readFile(new URL('../styles/scheme-ornaments.css', import.meta.url), 'utf8');
+    const ids = ['classic', 'editorial'].flatMap(skin => getAppColorSchemes(skin).map(({ id }) => id));
+    for (const id of ids) {
+        const selector = ':is(:root, .settings-skin-card__preview)[data-color-scheme="' + id + '"]';
+        const block = css.split(selector)[1]?.split('}')[0];
+        assert.ok(block, id);
+        for (const position of ['head', 'tail']) {
+            const value = block.split('--scheme-' + position + ':')[1]?.split(';')[0].trim();
+            if (id === 'default' || id === 'terracotta') assert.equal(value, 'none');
+            else assert.match(value, /^url\(/);
+        }
+    }
+    for (const [, path] of css.matchAll(/url\("([^"]+)"\)/g)) {
+        const svg = await readFile(new URL('../styles/' + path, import.meta.url), 'utf8');
+        assert.match(svg, /^<svg /);
+    }
+    assert.doesNotMatch(css, /background-attachment:|#sidebar/);
+    const decorated = [...css.matchAll(/([^{}]+)\{[^{}]*var\(--scheme-tail\)[^{}]*\}/g)];
+    assert.ok(decorated.length > 0);
+    for (const [, selector] of decorated) {
+        assert.match(selector, /> \.markdown-content\s*$/);
+        assert.doesNotMatch(selector, /data-color-scheme="(?:default|terracotta)"/);
+    }
+});
+
 /** 从单个配色选择器块中读取十六进制颜色变量。 */
 function readPaletteHex(css, selector, variable) {
     const start = css.indexOf(selector);

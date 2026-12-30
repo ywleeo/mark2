@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 245">
+<g transform="translate(312 245) rotate(180)">
+<defs>
+  <path id="leaf" d="M0 0 Q24 -9 43 -5 T98 8 C63 5 37 11 0 0"/>
+  <g id="spray" fill="#7c995b">
+    <path fill="none" stroke="#7c995b" stroke-width="1.6" d="M-10 0 Q74 93 243 116 M82 68 Q145 67 205 32 M133 91 Q177 125 189 166 M46 46 Q65 96 66 133 M177 103 Q219 99 244 79"/>
+    <use href="#leaf" transform="translate(56 64) rotate(87)"/>
+    <use href="#leaf" transform="translate(65 103) rotate(67)"/>
+    <use href="#leaf" transform="translate(66 129) rotate(44) scale(.73)"/>
+    <use href="#leaf" transform="translate(126 63) rotate(-7)"/>
+    <use href="#leaf" transform="translate(165 52) rotate(-37)"/>
+    <use href="#leaf" transform="translate(186 41) rotate(-5)"/>
+    <use href="#leaf" transform="translate(157 111) rotate(71)"/>
+    <use href="#leaf" transform="translate(176 137) rotate(64)"/>
+    <use href="#leaf" transform="translate(185 154) rotate(38)"/>
+    <use href="#leaf" transform="translate(199 99) rotate(-22)"/>
+    <use href="#leaf" transform="translate(207 108) rotate(8) scale(1.2)"/>
+    <use href="#leaf" transform="translate(221 112) rotate(24) scale(.83)"/>
+  </g>
+</defs>
+<use href="#spray" opacity=".17" transform="translate(350 -67) rotate(-9) scale(-.94 .94)"/>
+<use href="#spray" opacity=".39" transform="translate(344 -24) rotate(6) scale(-1 1)"/>
+</g>
+</svg>

@@ -70,11 +70,11 @@ fn html_preview_backgrounds(query: Option<&str>) -> Option<(&'static str, &'stat
 
     Some(match (skin, color_scheme) {
         ("editorial", "pine") => ("#faf9f6", "#1c1e1d"),
-        ("editorial", "indigo") => ("#faf9f7", "#1d1c1f"),
+        ("editorial", "indigo") => ("#f5f9ff", "#192637"),
         ("editorial", _) => ("#f3eee4", "#252a26"),
-        ("classic", "forest") => ("#faf9f6", "#1c1e1d"),
-        ("classic", "violet") => ("#faf9f7", "#18151c"),
-        _ => ("#fdfdfd", "#151515"),
+        ("classic", "forest") => ("#f7faf6", "#192522"),
+        ("classic", "violet") => ("#fbf9fd", "#19181d"),
+        _ => ("#ffffff", "#151515"),
     })
 }
 
@@ -324,10 +324,10 @@ mod tests {
         let cases = [
             ("editorial", "terracotta", ("#f3eee4", "#252a26")),
             ("editorial", "pine", ("#faf9f6", "#1c1e1d")),
-            ("editorial", "indigo", ("#faf9f7", "#1d1c1f")),
-            ("classic", "default", ("#fdfdfd", "#151515")),
-            ("classic", "forest", ("#faf9f6", "#1c1e1d")),
-            ("classic", "violet", ("#faf9f7", "#18151c")),
+            ("editorial", "indigo", ("#f5f9ff", "#192637")),
+            ("classic", "default", ("#ffffff", "#151515")),
+            ("classic", "forest", ("#f7faf6", "#192522")),
+            ("classic", "violet", ("#fbf9fd", "#19181d")),
         ];
         for (skin, scheme, expected) in cases {
             let query = format!("mark2-preview-skin={skin}&mark2-preview-color-scheme={scheme}");
@@ -335,7 +335,7 @@ mod tests {
         }
         assert_eq!(
             html_preview_backgrounds(Some("mark2-preview-skin=classic")),
-            Some(("#fdfdfd", "#151515"))
+            Some(("#ffffff", "#151515"))
         );
         assert_eq!(
             html_preview_backgrounds(Some("mark2-preview-skin=unknown")),

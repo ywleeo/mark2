@@ -1,5 +1,5 @@
 /**
- * 应用皮肤注册表：两套皮肤共用文稿工作区，配色方案负责颜色。
+ * 应用皮肤注册表：两套皮肤共用文稿工作区，配色方案决定颜色与装饰。
  * 经典皮肤保留用户既有的 Markdown 主题设置，避免升级后改变原有外观。
  */
 export const APP_SKINS = Object.freeze({
@@ -47,8 +47,8 @@ export const APP_SKINS = Object.freeze({
             Object.freeze({
                 id: 'indigo',
                 labelKey: 'settings.colorSchemeEditorialIndigo',
-                preview: Object.freeze(['#f2f1ee', '#211e24', '#5a416f']),
-                previewPage: '#faf9f7',
+                preview: Object.freeze(['#e8eff8', '#203650', '#295788']),
+                previewPage: '#f5f9ff',
             }),
         ]),
     }),

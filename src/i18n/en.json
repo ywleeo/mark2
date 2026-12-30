@@ -342,7 +342,7 @@
     "settings.skinEditorial": "Editorial",
     "settings.skinEditorialDetail": "A unified writing and reading desk",
     "settings.appColorScheme": "App Colors",
-    "settings.appColorSchemeDescription": "Colors change independently, and each skin remembers its selection.",
+    "settings.appColorSchemeDescription": "Each scheme sets the colors and details of the sidebar and document. Each skin remembers your choice.",
     "settings.colorSchemeClassicDefault": "Default",
     "settings.colorSchemeClassicBlackWhite": "Black & White",
     "settings.colorSchemeClassicBlue": "Classic Blue",

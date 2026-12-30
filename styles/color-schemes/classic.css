@@ -169,11 +169,11 @@
     --classic-palette-chart-series: #2f7d5a, #477b96, #94752e, #7b5c88, #4b966f, #5e91a8, #aa8b42, #91729a, #6f8a7a;
 }
 
-/* 炭灰松针：近中性炭灰表面，绿色仅用于强调。 */
+/* 森绿深色：墨绿色侧栏与水纹相接。 */
 :root[data-app-skin='classic'][data-color-scheme='forest'][data-theme-appearance='dark'] {
-    --classic-palette-sidebar: #161817;
-    --classic-palette-content: #1c1e1d;
-    --classic-palette-md-paper: #1c1e1d;
+    --classic-palette-sidebar: #141e1b;
+    --classic-palette-content: #192522;
+    --classic-palette-md-paper: #192522;
     --classic-palette-ink: #edeeea;
     --classic-palette-muted: #b5b9b5;
     --classic-palette-rule: #343733;
@@ -187,7 +187,7 @@
     --classic-palette-blockquote-border: #a5c6ac;
     --classic-palette-hr: #343733;
     --classic-palette-checkbox-checked: #a5c6ac;
-    --classic-palette-checkmark: #161817;
+    --classic-palette-checkmark: #141e1b;
     --classic-palette-syntax-bg: #262826;
     --classic-palette-syntax-ink: #edeeea;
     --classic-palette-syntax-comment: #b5b9b5;
@@ -196,10 +196,10 @@
     --classic-palette-syntax-string: #a8d794;
     --classic-palette-syntax-title: #d3b4f0;
     --classic-palette-syntax-deletion: #ffb0b6;
-    --classic-palette-settings-surface: #1c1e1d;
+    --classic-palette-settings-surface: #192522;
     --classic-palette-settings-primary: #a5c6ac;
     --classic-palette-settings-primary-hover: #bfd7c4;
-    --classic-palette-settings-primary-text: #161817;
+    --classic-palette-settings-primary-text: #141e1b;
     --classic-palette-chart-theme-primary: #e8f5ed;
     --classic-palette-chart-theme-secondary: #eaf2f6;
     --classic-palette-chart-theme-tertiary: #f5f0df;
@@ -275,11 +275,11 @@
     --classic-palette-chart-series: #7656a8, #4d7399, #4f7f5d, #9a7a35, #9270bd, #6388ad, #6c946f, #ad8c4b, #80748d;
 }
 
-/* 鸢尾深色以炭灰区分正文、侧栏和控件，淡紫用于链接和交互状态。 */
+/* 鸢尾深色：夜空与微紫的侧栏。 */
 :root[data-app-skin='classic'][data-color-scheme='violet'][data-theme-appearance='dark'] {
-    --classic-palette-sidebar: #1e1f22;
-    --classic-palette-content: #17181b;
-    --classic-palette-md-paper: #17181b;
+    --classic-palette-sidebar: #201e23;
+    --classic-palette-content: #19181d;
+    --classic-palette-md-paper: #19181d;
     --classic-palette-ink: #eae9eb;
     --classic-palette-muted: #b8b7be;
     --classic-palette-rule: #3b3c42;

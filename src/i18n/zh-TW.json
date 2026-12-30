@@ -341,7 +341,7 @@
   "settings.skinEditorial": "編輯部",
   "settings.skinEditorialDetail": "一體化的手稿與閱讀工作台",
   "settings.appColorScheme": "應用配色",
-  "settings.appColorSchemeDescription": "配色只改變顏色；每個外觀會分別記住你的選擇。",
+  "settings.appColorSchemeDescription": "配色決定側邊欄與文件的色調和裝飾。每個外觀會分別記住你的選擇。",
   "settings.colorSchemeClassicDefault": "預設",
   "settings.colorSchemeClassicBlackWhite": "黑白",
   "settings.colorSchemeClassicBlue": "經典藍",

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282 198">
+<g transform="translate(282 198) rotate(180)">
+<defs>
+  <path id="flare" fill="#c49450" d="M0 -7Q.4 -.7 5 0Q.4 .7 0 7Q-.4 .7 -5 0Q-.4 -.7 0 -7"/>
+</defs>
+<g fill="#9f96db">
+  <path fill="none" stroke="#958dd2" stroke-width="1" opacity=".68" d="M46 51 103 36 143 58 181 57 213 106 224 169 254 142 213 106"/>
+  <circle cx="46" cy="51" r="1.8"/><circle cx="143" cy="58" r="2.2"/>
+  <circle cx="213" cy="106" r="2.1"/><circle cx="254" cy="142" r="1.9"/>
+  <circle cx="101" cy="82" r="1.4"/><circle cx="232" cy="27" r="1.5"/>
+  <use href="#flare" x="103" y="36"/><use href="#flare" x="181" y="57"/>
+  <use href="#flare" x="224" y="169"/><use href="#flare" transform="translate(153 105) scale(.58)"/>
+</g>
+</g>
+</svg>

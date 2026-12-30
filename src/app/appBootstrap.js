@@ -788,7 +788,8 @@ export function createAppBootstrap({
         codeEditor.applyPreferences?.(loadedSettings);
         saveEditorSettings(loadedSettings);
 
-        setupTitlebarControls();
+        const stopTitlebarDrag = setupTitlebarControls();
+        if (stopTitlebarDrag) appState.setCleanupFunction('titlebarDrag', stopTitlebarDrag);
         setupThemeToggle(appState);
 
         const settingsDialog = new coreModules.SettingsDialog({ onSubmit: handleSettingsSubmit });

@@ -2,9 +2,11 @@
  * 窗口控制相关功能
  */
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { PhysicalPosition } from '@tauri-apps/api/dpi';
+import { setupTitlebarDrag } from '../utils/titlebarDrag.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { applyEditorSettings, saveEditorSettings } from '../utils/editorSettings.js';
-import { isWindows } from '../utils/platform.js';
+import { isMac, isWindows } from '../utils/platform.js';
 
 /**
  * 更新最大化按钮状态（根据当前窗口状态显示最大化或还原图标）
@@ -53,6 +55,11 @@ export function setupTitlebarControls() {
     if (isWindows) {
         appWindow.onResized(() => updateMaximizeButtonState());
         updateMaximizeButtonState();
+    }
+
+    if (isMac) {
+        return setupTitlebarDrag(document.getElementById('titlebar'), appWindow,
+            (x, y) => appWindow.setPosition(new PhysicalPosition(x, y)));
     }
 }
 

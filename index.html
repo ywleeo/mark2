@@ -75,12 +75,13 @@
     <!-- 写作模式最后加载，确保打字机留白不被皮肤排版规则覆盖。 -->
     <link rel="stylesheet" href="/styles/classic-navigation.css">
     <link rel="stylesheet" href="/styles/writing-modes.css">
+    <link rel="stylesheet" href="/styles/scheme-ornaments.css">
 </head>
 <body>
     <!-- 自定义标题栏 -->
     <div id="titlebar" data-tauri-drag-region>
         <!-- Windows only: logo + 汉堡菜单按钮 -->
-        <div class="titlebar-left windows-only">
+        <div class="titlebar-left windows-only" data-tauri-drag-region>
             <img id="titlebar-logo" class="titlebar-logo" src="/icon.svg" alt="Mark2">
             <button id="titlebar-menu" class="titlebar-btn titlebar-menu" aria-label="菜单">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -90,20 +91,20 @@
                 </svg>
             </button>
         </div>
-        <div class="titlebar-navigation">
+        <div class="titlebar-navigation" data-tauri-drag-region>
             <button id="sidebarToggle" type="button" class="titlebar-btn" aria-controls="sidebar" aria-expanded="true">
                 <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
                     <rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M7 3v12"/>
                 </svg>
             </button>
-            <div id="documentHistoryControls" class="document-history-controls"></div>
+            <div id="documentHistoryControls" class="document-history-controls" data-tauri-drag-region></div>
         </div>
         <!-- 拖拽区域 -->
         <div class="titlebar-title" data-tauri-drag-region></div>
         <button id="paperTitle" class="titlebar-btn" type="button" hidden>
             <span></span>
         </button>
-        <div class="titlebar-right">
+        <div class="titlebar-right" data-tauri-drag-region>
             <button id="documentSearch" type="button" class="titlebar-btn" hidden aria-expanded="false">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/>
