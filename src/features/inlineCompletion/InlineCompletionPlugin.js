@@ -3,11 +3,13 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { t } from '../../i18n/index.js';
 import { aiService } from '../../modules/ai-assistant/aiService.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
+import { Dropdown } from '../../components/Dropdown.js';
 import { createAiWorkStatus } from '../../components/AiWorkStatus.js';
 
 export const inlineCompletionPluginKey = new PluginKey('inlineCompletion');
 
 let activeSettingsEl = null;
+let preferences = [];
 
 function saveInlineCompletionPreference(key, value) {
     const config = aiService.getConfig();
@@ -22,6 +24,8 @@ function saveInlineCompletionPreference(key, value) {
 
 function closeInlineCompletionSettings() {
     if (activeSettingsEl) {
+        for (const dropdown of preferences) dropdown.destroy();
+        preferences = [];
         activeSettingsEl.remove();
         activeSettingsEl = null;
     }
@@ -30,13 +34,17 @@ function closeInlineCompletionSettings() {
 }
 
 function closeInlineCompletionSettingsOnOutside(event) {
+    if (preferences.some(option => option.isOpen)) return;
     if (activeSettingsEl && !activeSettingsEl.contains(event.target)) {
         closeInlineCompletionSettings();
     }
 }
 
 function closeInlineCompletionSettingsOnEscape(event) {
-    if (event.key === 'Escape') closeInlineCompletionSettings();
+    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || preferences.some(option => option.isOpen)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeInlineCompletionSettings();
 }
 
 function createPreferenceSelect(labelKey, value, options, onChange) {
@@ -56,7 +64,9 @@ function createPreferenceSelect(labelKey, value, options, onChange) {
     });
     select.addEventListener('change', () => onChange(select.value));
 
+    select.setAttribute('aria-label', text.textContent);
     label.append(text, select);
+    preferences.push(new Dropdown(select));
     return label;
 }
 
@@ -95,6 +105,7 @@ function showInlineCompletionSettings(anchor) {
     panel.style.top = `${top}px`;
 
     setTimeout(() => {
+        if (panel !== activeSettingsEl) return;
         document.addEventListener('mousedown', closeInlineCompletionSettingsOnOutside, true);
         document.addEventListener('keydown', closeInlineCompletionSettingsOnEscape, true);
     }, 0);

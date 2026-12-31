@@ -1,0 +1,259 @@
+/* 一张纸 · 公共控件。颜色和投影与菜单同源，字号与文稿解耦。 */
+body {
+    --ui-font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --ui-height: 32px;
+    --ui-icon-size: 30px;
+    --ui-field: color-mix(in srgb, var(--menu-ink) 4%, var(--menu-surface));
+    --ui-hover: color-mix(in srgb, var(--menu-ink) 8%, var(--menu-surface));
+    --ui-on-accent: white;
+    --ui-scrim: #12141629;
+    --ui-transition: color 90ms, background-color 90ms, border-color 90ms, box-shadow 90ms;
+}
+:root[data-theme-appearance="dark"] body {
+    --ui-on-accent: #161616;
+    --ui-scrim: #0007;
+}
+@media (pointer: coarse) {
+    body { --ui-height: 44px; --ui-icon-size: 44px; }
+}
+
+/* 只给模态窗口遮罩。局部编辑框下面仍能看清原内容。 */
+body :is(.settings-modal, .vault-modal, .about-overlay, .licenses-overlay, .recovery-dialog-overlay,
+    .tb-dialog-overlay:not(.object-popover), .card-export-flow__backdrop),
+.classic-picker::backdrop,
+.document-library__rename-dialog::backdrop {
+    background: var(--ui-scrim);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+body :is(.settings-modal, .vault-modal) {
+    align-items: center;
+    box-sizing: border-box;
+    padding: 16px;
+}
+
+body :is(.settings-dialog, .vault-panel, .tb-dialog, .recovery-dialog, .about-dialog, .licenses-dialog,
+    .classic-picker, .document-library__rename-dialog, .card-export-flow__panel, .dropdown__panel,
+    .inline-completion-settings, .markdown-toolbar-emoji-picker) {
+    --settings-surface: var(--menu-surface);
+    --settings-surface-contrast: var(--menu-ink);
+    --settings-field-text: var(--menu-ink);
+    --settings-muted: var(--menu-muted);
+    --settings-divider: var(--menu-rule);
+    --settings-field-bg: var(--ui-field);
+    --settings-primary: var(--menu-accent);
+    --settings-primary-text: var(--ui-on-accent);
+    --settings-danger: var(--menu-alert);
+    --settings-tab-bar-bg: var(--ui-field);
+    --settings-tab-active-bg: var(--menu-surface);
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
+    font: var(--ui-font);
+    letter-spacing: normal;
+    color: var(--menu-ink);
+    background: var(--menu-surface);
+    border: 1px solid var(--menu-rule);
+    border-radius: 16px;
+    box-shadow: var(--menu-shadow);
+    outline: none;
+    overscroll-behavior: contain;
+    -webkit-app-region: no-drag;
+}
+body :is(.settings-dialog, .vault-panel) { max-height: min(740px, calc(100vh - clamp(32px, 16vh, 128px))); }
+body .settings-dialog { width: 624px; }
+body .recovery-dialog {
+    --text-color: var(--menu-ink);
+    --secondary-text-color: var(--menu-muted);
+    --border-color: var(--menu-rule);
+    --app-accent: var(--menu-accent);
+}
+body .image-modal[role="dialog"] { outline: none; }
+body .markdown-toolbar-emoji-picker { max-height: calc(100vh - 16px); }
+body .card-export-flow__panel { max-width: 100%; border-radius: 16px 16px 0 0; }
+body :is(.object-popover .tb-dialog, .dropdown__panel, .inline-completion-settings, .markdown-toolbar-emoji-picker) {
+    max-width: calc(100vw - 16px);
+    border-radius: 12px;
+}
+body :is(.settings-header h2, .vault-title, .tb-dialog__title, .recovery-dialog__header h2,
+    .licenses-title, .document-library__rename-dialog label, .card-export-flow__title) {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--menu-ink);
+    letter-spacing: normal;
+}
+body .object-popover .tb-dialog__title { font-size: 14px; }
+:is(.settings-footer, .tb-dialog__actions, .recovery-dialog__footer, .vault-head__actions,
+    .document-library__rename-dialog form > div, .ai-add-form__actions) {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.settings-footer { padding-block: 12px 16px; }
+.settings-row:has(input[type="checkbox"]) { min-height: var(--ui-height); }
+.settings-tab, .vault-tab {
+    flex-shrink: 0;
+    min-height: var(--ui-height);
+    font: var(--ui-font);
+    border-radius: 7px;
+    color: var(--menu-muted);
+    transition: var(--ui-transition);
+}
+.settings-tab.active, .vault-tab.is-active { font-weight: 500; color: var(--menu-accent); }
+.vault-tab.is-active { background: var(--menu-highlight); }
+.settings-tabs { padding: 4px; gap: 2px; border-radius: 10px; }
+.settings-tab { flex: 1 0 auto; }
+.settings-tab:hover:not(.active) { background: var(--ui-hover); }
+.settings-dialog .settings-tab:focus-visible { outline-offset: -2px; }
+.settings-link-button.ui-plain { margin-inline-start: -6px; }
+.inline-completion-settings__field .dropdown__trigger { min-width: 98px; }
+body .dropdown__trigger:focus-visible:not(.is-open) { outline: 2px solid var(--menu-accent); outline-offset: 1px; }
+
+/* 操作按钮；不改动文件行、主题样张、文稿内工具或卡片画布。 */
+.ui-button {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: var(--ui-height);
+    padding: 5px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--menu-rule);
+    background: var(--ui-field);
+    color: var(--menu-ink);
+    font: var(--ui-font);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: default;
+    transition: var(--ui-transition);
+}
+.ui-button > svg { flex: none; pointer-events: none; }
+.ui-button[hidden] { display: none; }
+.ui-button.ui-plain, .ui-button.ui-icon-button {
+    background: transparent;
+    border-color: transparent;
+    color: var(--menu-muted);
+    padding-inline: 6px;
+}
+.ui-button.ui-plain { color: var(--menu-accent); }
+.ui-button.ui-icon-button {
+    flex: none;
+    width: var(--ui-icon-size);
+    min-height: var(--ui-icon-size);
+    height: var(--ui-icon-size);
+    padding: 0;
+}
+:is(.settings-footer, .tb-dialog__actions, .document-library__rename-dialog) .ui-button { min-width: 72px; }
+.ui-button:enabled:hover { background-color: var(--ui-hover); color: var(--menu-ink); }
+.ui-button:enabled:active { background-color: var(--menu-highlight); }
+.ui-button.ui-danger { color: var(--menu-alert); }
+.ui-button.ui-danger:enabled:hover {
+    color: var(--menu-alert);
+    background-color: color-mix(in srgb, var(--menu-alert) 10%, transparent);
+}
+.ui-button.ui-primary {
+    border-color: transparent;
+    color: var(--ui-on-accent);
+    background: var(--menu-accent);
+}
+.ui-button.ui-primary:enabled:hover {
+    color: var(--ui-on-accent);
+    background-color: color-mix(in srgb, var(--menu-accent) 88%, var(--menu-ink));
+}
+.ui-button.ui-primary:enabled:active {
+    background-color: color-mix(in srgb, var(--menu-accent) 72%, var(--menu-ink));
+}
+
+/* 输入和选择器共用边线，预留焦点环，不改变布局。 */
+body :is(.ui-field, .dropdown__trigger, .dropdown__search, .licenses-search, .tb-dialog__input,
+    .document-library__rename-dialog input, .vault-search, .vault-input, .emoji-picker-search-input,
+    .settings-dialog input:not([type="checkbox"], [type="radio"], [type="range"]), .settings-dialog textarea) {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: var(--ui-height);
+    padding: 5px 10px;
+    border: 1px solid var(--menu-rule);
+    border-radius: 7px;
+    font: var(--ui-font);
+    color: var(--menu-ink);
+    background: var(--ui-field);
+    box-shadow: none;
+    outline: none;
+    transition: var(--ui-transition);
+}
+body .tb-dialog textarea.tb-dialog__input { font: 13px/1.5 var(--code-font-family, monospace); }
+body :is(.ui-field, .dropdown__trigger, .dropdown__search, .licenses-search, .tb-dialog__input,
+    .document-library__rename-dialog input, .vault-search, .vault-input, .emoji-picker-search-input,
+    .settings-dialog input:not([type="checkbox"], [type="radio"], [type="range"]), .settings-dialog textarea):is(:focus, .is-open) {
+    border-color: var(--menu-accent);
+    box-shadow: 0 0 0 2px var(--menu-highlight);
+}
+body .settings-dialog input[aria-invalid="true"] { border-color: var(--menu-alert); }
+body :is(.ui-button, [role="dialog"] button:not(.dropdown__trigger), [role="dialog"] a,
+    .settings-dialog input[type="checkbox"], .inline-completion-settings button):focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 1px;
+}
+body :is(.ui-button, .dropdown__trigger, [role="dialog"] button, [role="dialog"] input):disabled {
+    cursor: default;
+    opacity: .45;
+}
+
+/* 下拉列表。单独的透明层接住外部轻点，选项列表独立滚动。 */
+.dropdown__trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: start;
+    cursor: default;
+}
+.dropdown__trigger-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown__arrow { flex: none; width: 16px; height: 16px; color: var(--menu-muted); }
+.dropdown__trigger.is-open .dropdown__arrow { transform: rotate(180deg); }
+body .dropdown__trigger:enabled:hover { background-color: var(--ui-hover); }
+.dropdown__shield { position: fixed; inset: 0; z-index: 10070; -webkit-app-region: no-drag; }
+.dropdown__panel {
+    position: fixed;
+    z-index: 10071;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: min(320px, calc(100vh - 16px));
+    padding: 5px;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.dropdown__panel.is-open { display: flex; }
+.dropdown__panel--searchable { width: min(320px, calc(100vw - 16px)); }
+.dropdown__panel > [role="listbox"] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dropdown__search { flex: none; width: 100%; margin-bottom: 4px; }
+.dropdown__empty, .dropdown__group-label { padding: 6px 10px; font-size: 12px; color: var(--menu-muted); }
+.dropdown__group-label { font-weight: 600; }
+.dropdown__option {
+    position: relative;
+    box-sizing: border-box;
+    min-height: var(--ui-height);
+    padding: calc((var(--ui-height) - 18px) / 2) 34px calc((var(--ui-height) - 18px) / 2) 10px;
+    line-height: 18px;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+    cursor: default;
+    transition: background-color 90ms;
+}
+.dropdown__option.is-selected { color: var(--menu-accent); }
+.dropdown__option.is-selected::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: calc(50% - 4px);
+    width: 9px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 0 1.6px 1.6px;
+    transform: rotate(-45deg);
+}
+.dropdown__option[aria-disabled] { opacity: .45; }
+.dropdown__option.is-highlighted {
+    background-color: var(--menu-highlight);
+}

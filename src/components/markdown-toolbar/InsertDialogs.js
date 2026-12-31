@@ -1,3 +1,4 @@
+import { mountDialog } from '../dialogSurface.js';
 /**
  * 链接 / 图片 / 视频 / 数学块插入对话框
  * 用友好的输入界面替代「往文档塞 Markdown 骨架让用户改占位符」。
@@ -109,6 +110,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
                 input.rows = 1;
                 input.spellcheck = false;
             } else input.type = 'text';
+            input.id = label.htmlFor = 'insert-dialog-' + field.key;
             input.setAttribute('aria-label', field.label);
             input.className = 'tb-dialog__input';
             input.value = field.value || '';
@@ -119,7 +121,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
             if (field.button) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'tb-dialog__browse';
+                btn.className = 'tb-dialog__browse ui-button';
                 btn.textContent = field.button.label;
                 addClickHandler(btn, async () => {
                     await field.button.onClick((val) => {
@@ -139,12 +141,12 @@ function showInputDialog({ title, fields, anchor, math = false }) {
 
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
-        cancelBtn.className = 'tb-dialog__btn tb-dialog__btn--cancel';
+        cancelBtn.className = 'tb-dialog__btn tb-dialog__btn--cancel ui-button';
         cancelBtn.textContent = t('toolbar.dialogCancel');
 
         const confirmBtn = document.createElement('button');
         confirmBtn.type = 'button';
-        confirmBtn.className = 'tb-dialog__btn tb-dialog__btn--confirm';
+        confirmBtn.className = 'tb-dialog__btn tb-dialog__btn--confirm ui-button ui-primary';
         confirmBtn.textContent = t('toolbar.dialogOk');
 
         actions.append(cancelBtn, confirmBtn);
@@ -159,7 +161,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
         };
 
         const cleanup = () => {
-            document.removeEventListener('keydown', onKeydown, true);
+            releaseDialog();
             window.removeEventListener('resize', position);
             overlay.remove();
         };
@@ -169,11 +171,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
         };
         function onKeydown(e) {
             if (e.isComposing || e.keyCode === 229) return;
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                done(null);
-            } else if (e.key === 'Enter' && !e.shiftKey && !e.target.closest('button')) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.target.closest('button')) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (!confirmBtn.disabled) done(collect());
@@ -188,10 +186,14 @@ function showInputDialog({ title, fields, anchor, math = false }) {
         addClickHandler(overlay, (e) => {
             if (e.target === overlay) finish(null);
         });
-        document.addEventListener('keydown', onKeydown, true);
+        dialog.addEventListener('keydown', onKeydown);
 
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
+        const firstInput = inputs[fields[0]?.key];
+        const releaseDialog = mountDialog(dialog, {
+            label: title, initialFocus: firstInput, dismiss: () => done(null),
+        });
 
         function position() {
             if (!anchor) return;
@@ -228,11 +230,7 @@ function showInputDialog({ title, fields, anchor, math = false }) {
             inputs.latex.addEventListener('input', render);
             render();
         }
-        const firstInput = inputs[fields[0]?.key];
-        if (firstInput) {
-            firstInput.focus();
-            firstInput.select();
-        }
+        firstInput?.select();
     });
 }
 

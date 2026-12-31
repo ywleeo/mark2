@@ -90,35 +90,7 @@
 .document-library__rename-dialog {
     width: min(360px, calc(100vw - 48px));
     padding: 20px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--floating-panel-radius, 14px);
-    background: var(--content-bg);
-    color: var(--text-color);
-    font: inherit;
-    box-shadow: 0 12px 40px #0004;
 }
-.document-library__rename-dialog::backdrop { background: #0005; }
-.document-library__rename-dialog label { display: block; font-size: 14px; }
-.document-library__rename-dialog input {
-    box-sizing: border-box;
-    width: 100%;
-    margin: 12px 0 20px;
-    padding: 8px;
-    border: 1px solid var(--border-color);
-    border-radius: 5px;
-    background: var(--bg-color);
-    color: inherit;
-    font: inherit;
-}
-.document-library__rename-dialog input:focus { outline: 1px solid var(--app-accent); }
+.document-library__rename-dialog label { display: block; }
+.document-library__rename-dialog input { width: 100%; margin: 12px 0 20px; }
 .document-library__rename-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
-.document-library__rename-dialog button {
-    padding: 6px 14px;
-    border: 1px solid var(--border-color);
-    border-radius: 5px;
-    background: var(--bg-color);
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-}
-.document-library__rename-dialog button[type="submit"] { color: var(--app-accent); }

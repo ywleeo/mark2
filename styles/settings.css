@@ -63,16 +63,7 @@
     align-items: flex-start;
     justify-content: center;
     padding: 72px 24px 24px;
-    background: var(--settings-backdrop);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
     z-index: 1000;
-    animation: settings-fade-in 0.18s ease;
-}
-
-@keyframes settings-fade-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
 }
 
 .settings-modal,
@@ -92,24 +83,15 @@
 
 .settings-dialog {
     width: 576px;
-    max-width: 96vw;
-    max-height: 80vh;
     display: flex;
     flex-direction: column;
-    background: var(--settings-surface);
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow:
-        0 0 0 0.5px var(--settings-divider),
-        0 20px 60px rgba(0, 0, 0, 0.07),
-        0 2px 8px rgba(0, 0, 0, 0.03);
     overflow: hidden;
-    color: var(--settings-field-text);
-    animation: settings-dialog-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes settings-dialog-in {
-    from { opacity: 0; transform: translateY(10px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+.settings-form {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 /* ── Header ─────────────────────────────── */
@@ -184,9 +166,9 @@
     flex-direction: column;
     gap: 0;
     overflow-y: auto;
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
-    max-height: calc(80vh - 170px);
+    overscroll-behavior: contain;
 }
 
 .settings-body::-webkit-scrollbar { width: 4px; }
@@ -245,7 +227,7 @@
 
 .settings-skin-card:has(input:checked) {
     border-color: var(--settings-focus-border, var(--settings-primary));
-    box-shadow: 0 0 0 1px var(--settings-focus-border, var(--settings-primary));
+    background-color: color-mix(in srgb, var(--menu-accent) 5%, transparent);
 }
 
 .settings-skin-card:has(input:focus-visible) {
@@ -368,7 +350,7 @@
 
 .settings-color-scheme-option:has(input:checked) {
     border-color: var(--settings-focus-border, var(--settings-primary));
-    box-shadow: 0 0 0 1px var(--settings-focus-border, var(--settings-primary));
+    background-color: color-mix(in srgb, var(--menu-accent) 5%, transparent);
 }
 
 .settings-color-scheme-option:has(input:focus-visible) {
@@ -446,36 +428,14 @@
     margin-top: 8px;
 }
 
-.settings-link-button {
-    align-self: flex-start;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--settings-primary);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.settings-link-button:hover {
-    text-decoration: underline;
-}
+.settings-link-button { align-self: flex-start; }
 
 .settings-row__label {
     font-size: 13px;
     font-weight: 400;
     color: var(--settings-field-text);
-    flex-shrink: 0;
-}
-
-.settings-row__label::before {
-    content: '##';
-    margin-right: 5px;
-    font-size: 11px;
-    font-weight: 700;
-    font-family: 'SF Mono', ui-monospace, monospace;
-    color: var(--settings-muted);
-    opacity: 0.5;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .settings-row__control {
@@ -588,60 +548,7 @@
     font-size: 10px;
 }
 
-.settings-default-app-btn {
-    flex: 0 0 auto;
-    min-width: 110px;
-    padding: 5px 14px;
-    border: none;
-    border-radius: 6px;
-    background: var(--settings-field-bg);
-    color: var(--settings-field-text);
-    font-size: 12.5px;
-    font-family: inherit;
-    cursor: pointer;
-    transition: background 0.12s ease, opacity 0.12s ease;
-}
-
-.settings-default-app-btn:hover:not(:disabled) {
-    background: var(--settings-secondary-hover);
-}
-
-.settings-default-app-btn:active:not(:disabled) {
-    transform: scale(0.98);
-}
-
-.settings-default-app-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
-/* ── 表单控件 — 极简 ─────────────────────────────── */
-
-.settings-row__control,
-.settings-field input,
-.settings-field select,
-.settings-field textarea {
-    border: none;
-    border-radius: 6px;
-    padding: 5px 8px;
-    font-size: 13px;
-    color: var(--settings-field-text);
-    background: var(--settings-field-bg);
-    outline: none;
-    transition: box-shadow 0.12s ease;
-    font-family: inherit;
-    box-sizing: border-box;
-}
-
-select.settings-row__control {
-    appearance: none;
-    background-image: var(--settings-select-icon);
-    background-repeat: no-repeat;
-    background-position: right 6px center;
-    background-size: 13px 13px;
-    padding-right: 24px;
-    cursor: pointer;
-}
+.settings-default-app-btn { flex: 0 0 auto; }
 
 input[type="number"].settings-row__control {
     appearance: textfield;
@@ -651,209 +558,6 @@ input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
     margin: 0;
     -webkit-appearance: none;
-}
-
-.settings-row__control:focus,
-.settings-field input:focus,
-.settings-field select:focus,
-.settings-field textarea:focus {
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.06);
-}
-
-:root[data-theme-appearance='dark'] .settings-row__control:focus,
-:root[data-theme-appearance='dark'] .settings-field input:focus,
-:root[data-theme-appearance='dark'] .settings-field select:focus {
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.06);
-}
-
-/* ── 自定义 Dropdown ─────────────────────────────
-   规避 Windows WebView2 原生 <select> popup 无法响应 color-scheme 的限制，
-   用纯 DOM 渲染的下拉组件替代原生控件 */
-.dropdown__trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 5px 8px;
-    font-size: 13px;
-    font-family: inherit;
-    color: var(--settings-field-text);
-    background: var(--settings-field-bg);
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    outline: none;
-    text-align: left;
-    transition: box-shadow 0.12s ease;
-}
-
-.settings-row .dropdown__trigger {
-    flex: 0 0 160px;
-    width: 160px;
-    min-height: 27px;
-    box-sizing: border-box;
-}
-
-.dropdown__trigger-label {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.dropdown__arrow {
-    flex: 0 0 auto;
-    color: var(--settings-muted);
-    transition: transform 0.12s ease;
-}
-
-.dropdown__trigger.is-open .dropdown__arrow {
-    transform: rotate(180deg);
-}
-
-.dropdown__trigger:focus-visible {
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
-}
-
-:root[data-theme-appearance='dark'] .dropdown__trigger:focus-visible {
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
-}
-
-.dropdown__panel {
-    position: fixed;
-    z-index: 10001;
-    display: none;
-    max-height: 260px;
-    overflow-y: auto;
-    padding: 4px;
-    background: var(--settings-surface);
-    color: var(--settings-field-text);
-    border: 1px solid var(--settings-divider);
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    font-size: 13px;
-    box-sizing: border-box;
-}
-
-.dropdown__panel::-webkit-scrollbar {
-    width: 8px;
-}
-
-.dropdown__panel::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.dropdown__panel::-webkit-scrollbar-thumb {
-    background: rgba(128, 128, 128, 0.35);
-    border-radius: 4px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-}
-
-.dropdown__panel::-webkit-scrollbar-thumb:hover {
-    background: rgba(128, 128, 128, 0.55);
-    background-clip: padding-box;
-}
-
-.dropdown__panel.is-open {
-    display: block;
-}
-
-/* 搜索区和空状态固定，只有候选列表滚动。 */
-.dropdown__panel--searchable {
-    width: min(320px, calc(100vw - 16px));
-    overflow: hidden;
-}
-
-.dropdown__panel--searchable.is-open {
-    display: flex;
-    flex-direction: column;
-}
-
-.dropdown__panel--searchable > [role='listbox'] {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-.dropdown__search {
-    flex: 0 0 auto;
-    width: 100%;
-    margin-bottom: 4px;
-    padding: 7px 9px;
-    box-sizing: border-box;
-    color: var(--settings-field-text);
-    background: var(--settings-field-bg);
-    border: 1px solid var(--settings-divider);
-    border-radius: 6px;
-    font: inherit;
-}
-
-.dropdown__search::placeholder,
-.dropdown__empty {
-    color: var(--settings-muted);
-}
-
-.dropdown__empty {
-    flex: 0 0 auto;
-    padding: 8px 10px;
-}
-
-.dropdown__option {
-    padding: 6px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.dropdown__option.is-highlighted,
-.dropdown__option:not([aria-disabled="true"]):hover {
-    background: var(--settings-secondary-hover);
-}
-
-.dropdown__option[aria-disabled="true"] {
-    cursor: default;
-    color: var(--settings-muted);
-}
-
-.dropdown__option.is-selected {
-    color: var(--settings-field-text);
-    font-weight: 500;
-}
-
-.dropdown__option.is-selected::before {
-    content: '✓';
-    display: inline-block;
-    width: 14px;
-    margin-right: 4px;
-    margin-left: -4px;
-    color: var(--settings-muted);
-    font-size: 11px;
-}
-
-.dropdown__group {
-    padding-top: 4px;
-}
-
-.dropdown__group:first-child {
-    padding-top: 0;
-}
-
-.dropdown__group-label {
-    padding: 6px 10px 4px;
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--settings-muted);
-}
-
-:root[data-theme-appearance='dark'] .dropdown__panel {
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 /* Legacy .settings-field (used in AI provider editor) */
@@ -870,7 +574,9 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 .settings-field textarea {
-    resize: vertical;
+    resize: none;
+    field-sizing: content;
+    max-height: 12em;
     min-height: 40px;
     line-height: 1.5;
     text-align: left;
@@ -917,36 +623,6 @@ input[type="number"]::-webkit-inner-spin-button {
     flex-shrink: 0;
 }
 
-.settings-footer .btn {
-    min-width: 60px;
-    padding: 6px 16px;
-    border-radius: 7px;
-    font-size: 12.5px;
-    font-weight: 500;
-    border: none;
-    cursor: pointer;
-    transition: all 0.12s ease;
-    font-family: inherit;
-}
-
-.settings-footer .btn:active { transform: scale(0.97); }
-
-.settings-footer .btn.primary {
-    background: var(--settings-primary);
-    color: var(--settings-primary-text);
-}
-.settings-footer .btn.primary:hover {
-    background: var(--settings-primary-hover);
-}
-
-.settings-footer .btn.secondary {
-    background: transparent;
-    color: var(--settings-secondary-text);
-}
-.settings-footer .btn.secondary:hover {
-    background: var(--settings-secondary-hover);
-}
-
 /* ── Input with action ─────────────────────────────── */
 
 .settings-input-with-action {
@@ -956,26 +632,6 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 .settings-input-with-action input { flex: 1; }
-
-.settings-footer .btn,
-.settings-input-with-action .btn {
-    font-family: inherit;
-}
-
-.settings-input-with-action .btn.tertiary {
-    min-width: auto;
-    padding: 5px 10px;
-    border-radius: 6px;
-    background: var(--settings-ghost-bg);
-    color: var(--settings-secondary-text);
-    border: none;
-    cursor: pointer;
-    font-size: 12px;
-    transition: background 0.12s ease;
-}
-.settings-input-with-action .btn.tertiary:hover {
-    background: var(--settings-ghost-hover-bg);
-}
 
 .settings-hint {
     font-size: 11px;
@@ -1329,34 +985,6 @@ input[type="number"]::-webkit-inner-spin-button {
     border-color: var(--settings-focus-border, #2563eb);
 }
 
-.ai-key-row__fetch {
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: none;
-    border-radius: 4px;
-    color: var(--settings-muted);
-    cursor: pointer;
-    font-size: 13px;
-    padding: 0;
-    line-height: 1;
-    transition: color 0.12s, background 0.12s;
-}
-
-.ai-key-row__fetch:hover {
-    color: var(--settings-secondary-text);
-    background: var(--settings-ghost-hover-bg);
-}
-
-.ai-key-row__fetch:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
 /* ── Provider card (自定义 provider) ─────────────────────────────── */
 
 .ai-provider-card {
@@ -1407,29 +1035,6 @@ input[type="number"]::-webkit-inner-spin-button {
     letter-spacing: 0.04em;
 }
 
-.ai-provider-card__remove {
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: none;
-    border-radius: 4px;
-    color: var(--settings-muted);
-    cursor: pointer;
-    font-size: 11px;
-    padding: 0;
-    line-height: 1;
-    transition: color 0.12s, background 0.12s;
-}
-
-.ai-provider-card__remove:hover {
-    color: var(--settings-danger);
-    background: var(--settings-danger-ghost-bg);
-}
-
 .ai-provider-card__input {
     width: 100%;
     box-sizing: border-box;
@@ -1466,22 +1071,6 @@ input[type="number"]::-webkit-inner-spin-button {
     margin-top: 4px;
 }
 
-.ai-provider-card__fetch {
-    padding: 4px 8px;
-    border: 1px solid var(--settings-ghost-border);
-    border-radius: 5px;
-    background: var(--settings-field-bg);
-    color: var(--settings-secondary-text);
-    font: inherit;
-    font-size: 11px;
-    cursor: pointer;
-}
-
-.ai-provider-card__fetch:disabled {
-    opacity: 0.5;
-    cursor: wait;
-}
-
 .ai-provider-card__status {
     font-size: 11px;
     color: var(--settings-muted);
@@ -1493,24 +1082,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
 /* ── Add Provider 按钮 ─────────────────────────────── */
 
-.ai-add-provider-btn {
-    width: 100%;
-    padding: 6px 12px;
-    background: none;
-    border: 1px dashed var(--settings-ghost-border);
-    border-radius: 6px;
-    font-size: 12px;
-    color: var(--settings-muted);
-    cursor: pointer;
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
-    font-family: inherit;
-}
-
-.ai-add-provider-btn:hover {
-    border-color: var(--settings-ghost-hover-border);
-    color: var(--settings-secondary-text);
-    background: var(--settings-ghost-hover-bg);
-}
+.ai-add-provider-btn { width: 100%; }
 
 /* ── Add Provider 内联表单 ─────────────────────────────── */
 
@@ -1569,35 +1141,6 @@ input[type="number"]::-webkit-inner-spin-button {
     margin-top: 2px;
 }
 
-.ai-add-form__btn {
-    padding: 4px 12px;
-    font-size: 12px;
-    font-weight: 500;
-    border-radius: 6px;
-    border: none;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.12s;
-}
-
-.ai-add-form__btn--primary {
-    background: var(--settings-primary);
-    color: var(--settings-primary-text);
-}
-
-.ai-add-form__btn--primary:hover {
-    background: var(--settings-primary-hover);
-}
-
-.ai-add-form__btn--secondary {
-    background: transparent;
-    color: var(--settings-secondary-text);
-}
-
-.ai-add-form__btn--secondary:hover {
-    background: var(--settings-secondary-hover);
-}
-
 /* ── 快捷键设置 ─────────────────────────────── */
 
 .keybindings-header {
@@ -1613,22 +1156,6 @@ input[type="number"]::-webkit-inner-spin-button {
     color: var(--settings-muted);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-}
-
-.keybindings-reset-btn {
-    border: none;
-    background: none;
-    font-size: 11px;
-    color: var(--settings-muted);
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-    transition: all 0.15s ease;
-}
-
-.keybindings-reset-btn:hover {
-    color: var(--settings-danger);
-    background: var(--settings-danger-ghost-bg);
 }
 
 .keybindings-list {
@@ -1716,23 +1243,6 @@ input[type="number"]::-webkit-inner-spin-button {
     50% { opacity: 0.6; }
 }
 
-.keybindings-row__reset {
-    border: none;
-    background: none;
-    font-size: 14px;
-    color: var(--settings-muted);
-    cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 4px;
-    line-height: 1;
-    transition: all 0.15s ease;
-}
-
-.keybindings-row__reset:hover {
-    color: var(--settings-field-text);
-    background: var(--settings-ghost-hover-bg);
-}
-
 /* ── 响应式 ─────────────────────────────── */
 
 @media (max-width: 580px) {
@@ -1740,7 +1250,7 @@ input[type="number"]::-webkit-inner-spin-button {
     .settings-grid { grid-template-columns: 1fr; }
     .settings-color-scheme-picker__options { grid-template-columns: 1fr; }
     .settings-row { flex-direction: column; align-items: flex-start; gap: 4px; }
-    .settings-row__control { flex: 1 1 auto; width: auto; }
+    .settings-row__control:not([type="checkbox"]) { flex: none; width: 100%; }
     .ai-providers-layout { flex-direction: column; }
     .ai-providers-list { width: 100%; }
 }

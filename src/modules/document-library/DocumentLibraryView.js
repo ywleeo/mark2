@@ -104,9 +104,11 @@ export class DocumentLibraryView {
             const buttons = document.createElement('div');
             const cancel = document.createElement('button');
             cancel.type = 'button';
+            cancel.className = 'ui-button';
             cancel.textContent = t('common.cancel');
             const confirm = document.createElement('button');
             confirm.type = 'submit';
+            confirm.className = 'ui-button ui-primary';
             confirm.textContent = t('toolbar.dialogOk');
             buttons.append(cancel, confirm);
             form.append(label, buttons);

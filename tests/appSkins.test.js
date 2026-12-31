@@ -219,7 +219,9 @@ test('编辑部外壳样式只在整体皮肤标记下生效', async () => {
     assert.match(css, /data-app-skin='editorial'/);
     assert.match(css, /\.sidebar/);
     assert.match(css, /\.markdown-toolbar/);
-    assert.match(css, /\.settings-dialog/);
+    const controls = await readFile(new URL('../styles/controls.css', import.meta.url), 'utf8');
+    assert.match(controls, /\.settings-dialog/);
+    assert.doesNotMatch(css, /\.settings-dialog/);
     assert.match(css, /\.view-pane\.markdown-pane/);
     // 书脊仍消费配色的语义分隔色，顶部过渡不限定为贯穿整栏的实体边框。
     assert.match(css, /var\(--editorial-seam\)/);

@@ -1,3 +1,4 @@
+import { mountDialog } from '../../components/dialogSurface.js';
 /** 将选中文字通过真实模板渲染为可导出的卡片。 */
 import { save, message } from '@tauri-apps/plugin-dialog';
 import { join } from '@tauri-apps/api/path';
@@ -45,34 +46,34 @@ export class CardExportFlow {
             <div class="card-export-flow__panel">
                 <div class="card-export-flow__header">
                     <div class="card-export-flow__header-left">
-                        <button type="button" class="card-export-flow__back-btn" aria-label="${t('cardExport.back')}" style="display:none">
+                        <button type="button" class="card-export-flow__back-btn ui-button ui-icon-button" aria-label="${t('cardExport.back')}" style="display:none">
                             ${cardExportIcons.back()}
                         </button>
                         <span class="card-export-flow__title">${t('cardExport.title')}</span>
                     </div>
                     <div class="card-export-flow__header-actions">
                         <div class="cef-normal-actions">
-                            <button type="button" class="card-export-flow__expand-btn" aria-label="${t('cardExport.expand')}" disabled>
+                            <button type="button" class="card-export-flow__expand-btn ui-button ui-icon-button" aria-label="${t('cardExport.expand')}" disabled>
                                 ${cardExportIcons.multiCard()}
                             </button>
-                            <button type="button" class="card-export-flow__export-btn" aria-label="${t('cardExport.exportPng')}" disabled>
+                            <button type="button" class="card-export-flow__export-btn ui-button ui-icon-button" aria-label="${t('cardExport.exportPng')}" disabled>
                                 ${cardExportIcons.download()}
                             </button>
-                            <button type="button" class="card-export-flow__close" aria-label="${t('common.close')}">
+                            <button type="button" class="card-export-flow__close ui-button ui-icon-button" aria-label="${t('common.close')}">
                                 ${cardExportIcons.close()}
                             </button>
                         </div>
                         <div class="cef-expand-actions" style="display:none">
-                            <button type="button" class="card-export-flow__font-down-btn" aria-label="${t('cardExport.fontDown')}">
+                            <button type="button" class="card-export-flow__font-down-btn ui-button ui-icon-button" aria-label="${t('cardExport.fontDown')}">
                                 ${cardExportIcons.fontDecrease()}
                             </button>
-                            <button type="button" class="card-export-flow__font-up-btn" aria-label="${t('cardExport.fontUp')}">
+                            <button type="button" class="card-export-flow__font-up-btn ui-button ui-icon-button" aria-label="${t('cardExport.fontUp')}">
                                 ${cardExportIcons.fontIncrease()}
                             </button>
-                            <button type="button" class="card-export-flow__download-all-btn" aria-label="${t('cardExport.downloadAll')}">
+                            <button type="button" class="card-export-flow__download-all-btn ui-button ui-icon-button" aria-label="${t('cardExport.downloadAll')}">
                                 ${cardExportIcons.downloadAll()}
                             </button>
-                            <button type="button" class="card-export-flow__close" aria-label="${t('common.close')}">
+                            <button type="button" class="card-export-flow__close ui-button ui-icon-button" aria-label="${t('common.close')}">
                                 ${cardExportIcons.close()}
                             </button>
                         </div>
@@ -102,9 +103,6 @@ export class CardExportFlow {
 
         document.body.appendChild(el);
 
-        const onKeydown = (e) => { if (e.key === 'Escape') this.hide(); };
-        window.addEventListener('keydown', onKeydown);
-
         this._cleanups.push(
             addClickHandler(this._expandBtn, () => this._handleExpandClick()),
             addClickHandler(this._exportBtn, () => { if (this._selectedItem) this._handleExport(this._selectedItem); }),
@@ -116,7 +114,6 @@ export class CardExportFlow {
                 addClickHandler(btn, () => this.hide())
             ),
             addClickHandler(el.querySelector('.card-export-flow__backdrop'), () => this.hide()),
-            () => window.removeEventListener('keydown', onKeydown),
         );
     }
 
@@ -245,11 +242,17 @@ export class CardExportFlow {
 
         this._updateNormalButtons();
         this.element.classList.remove('hidden');
+        this.releaseDialog ??= mountDialog(this.element.querySelector('.card-export-flow__panel'), {
+            label: t('cardExport.title'), dismiss: () => this.hide(),
+            initialFocus: this.element.querySelector('.card-export-flow__close'),
+        });
     }
 
     hide() {
         if (this._expandMode) this._exitExpandMode();
         this.element?.classList.add('hidden');
+        this.releaseDialog?.();
+        this.releaseDialog = null;
     }
 
     // ── Selection & button state ──────────────────────────────
@@ -577,6 +580,7 @@ export class CardExportFlow {
     }
 
     destroy() {
+        this.hide();
         this._cleanups.forEach(fn => fn?.());
         this._cleanups = [];
         this.element?.remove();

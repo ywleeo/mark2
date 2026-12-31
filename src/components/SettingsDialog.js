@@ -1,3 +1,5 @@
+import { actionIcon } from '../icons/uiIcons.js';
+import { mountDialog } from './dialogSurface.js';
 /** 应用设置对话框，负责偏好展示与表单提交。 */
 import { pageWidthKey, readPageWidth, savePageWidth } from './markdown-toolbar/pageWidth.js';
 import { defaultEditorSettings, editorialTypography } from '../utils/editorSettings.js';
@@ -180,7 +182,7 @@ export class SettingsDialog {
                                 <span class="settings-row__label">${t('settings.defaultApp')}</span>
                                 <div class="settings-default-app-actions">
                                     <div class="settings-default-app-exts" data-ref="defaultAppExts"></div>
-                                    <button type="button" class="settings-default-app-btn" data-ref="defaultAppBtn">…</button>
+                                    <button type="button" class="settings-default-app-btn ui-button" data-ref="defaultAppBtn">…</button>
                                 </div>
                             </div>
                             ` : ''}
@@ -242,7 +244,7 @@ export class SettingsDialog {
                                 <input type="checkbox" name="showTocOnOpen" class="settings-row__control settings-row__control--toggle" />
                             </label>
                             <div class="settings-row">
-                                <button type="button" class="settings-default-app-btn" data-action="reset-typography">${t('settings.resetTypography')}</button>
+                                <button type="button" class="settings-default-app-btn ui-button" data-action="reset-typography">${t('settings.resetTypography')}</button>
                             </div>
                         </div>
                     </section>
@@ -297,8 +299,8 @@ export class SettingsDialog {
                     ${renderSettingsFileExclusionsSection()}
 
                     <footer class="settings-footer">
-                        <button type="button" class="btn secondary" data-action="cancel">${t('settings.cancel')}</button>
-                        <button type="submit" class="btn primary">${t('settings.save')}</button>
+                        <button type="button" class="btn secondary ui-button" data-action="cancel">${t('settings.cancel')}</button>
+                        <button type="submit" class="btn primary ui-button ui-primary">${t('settings.save')}</button>
                     </footer>
                 </form>
             </div>
@@ -413,7 +415,6 @@ export class SettingsDialog {
         this.saveButton = this.form.querySelector('button[type="submit"]');
 
         this.handleSubmit = this.handleSubmit.bind(this);
-        this.handleKeydown = this.handleKeydown.bind(this);
 
         this.form.addEventListener('submit', this.handleSubmit);
 
@@ -463,7 +464,7 @@ export class SettingsDialog {
         if (this.saveButton) {
             const cleanup2 = addClickHandler(this.saveButton, () => {
                 this.form.requestSubmit();
-            });
+            }, { preventDefault: true });
             this.cleanupFunctions.push(cleanup2);
         }
 
@@ -492,7 +493,9 @@ export class SettingsDialog {
     _wrapSettingsSelects() {
         for (const el of this._settingsSelectElements()) {
             if (!this._dropdownMap.has(el)) {
-                this._dropdownMap.set(el, new Dropdown(el));
+                const search = el === this.fontFamilySelect || el === this.codeFontFamilySelect
+                    ? { placeholder: t('search.find'), empty: t('search.noMatches') } : null;
+                this._dropdownMap.set(el, new Dropdown(el, { search }));
             }
         }
     }
@@ -597,6 +600,7 @@ export class SettingsDialog {
 
         // 更新 tab 按钮状态
         this.tabButtons.forEach(tab => {
+            tab.setAttribute('aria-pressed', String(tab.dataset.tab === tabName));
             if (tab.dataset.tab === tabName) {
                 tab.classList.add('active');
             } else {
@@ -728,11 +732,11 @@ export class SettingsDialog {
         // 等待服务商和模型列表渲染完毕，再定位到调用方指定的设置页。
         this.switchTab(tab);
 
-        if (!this.isOpen) {
-            document.addEventListener('keydown', this.handleKeydown);
-        }
-
         this.root.classList.remove('hidden');
+        this.releaseDialog ??= mountDialog(this.root.querySelector('.settings-dialog'), {
+            dismiss: () => this.close(true),
+            initialFocus: this.root.querySelector('.settings-tab.active'),
+        });
         this.isOpen = true;
         if (tab === 'share') {
             this.gistApiKeyInput?.focus();
@@ -830,9 +834,11 @@ export class SettingsDialog {
             this.keybindingsSettings = null;
         }
 
+        this._disposeProviderDropdown();
         this.root.classList.add('hidden');
         for (const dropdown of this._dropdownMap.values()) dropdown.close();
-        document.removeEventListener('keydown', this.handleKeydown);
+        this.releaseDialog?.();
+        this.releaseDialog = null;
         this.isOpen = false;
 
         if (triggerCancel && this.onCancel) {
@@ -988,12 +994,6 @@ export class SettingsDialog {
         }
     }
 
-    handleKeydown(event) {
-        if (event.key === 'Escape') {
-            this.close(true);
-        }
-    }
-
     syncFontSelection(fontFamily) {
         const value = typeof fontFamily === 'string' ? fontFamily.trim() : '';
 
@@ -1120,6 +1120,7 @@ export class SettingsDialog {
 
     _renderAiKeysList() {
         if (!this.aiKeysListEl) return;
+        this._disposeProviderDropdown();
         this.aiKeysListEl.innerHTML = '';
 
         this.aiConfiguredProviders.forEach((provider, index) => {
@@ -1128,7 +1129,7 @@ export class SettingsDialog {
 
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
-        addBtn.className = 'ai-add-provider-btn';
+        addBtn.className = 'ai-add-provider-btn ui-button';
         addBtn.textContent = t('settings.addProvider');
         const cleanup = addClickHandler(addBtn, () => this._showAddProviderForm(addBtn));
         this.cleanupFunctions.push(cleanup);
@@ -1170,6 +1171,7 @@ export class SettingsDialog {
         input.type = 'password';
         input.className = 'ai-key-row__input';
         input.placeholder = 'API Key';
+        input.setAttribute('aria-label', label.textContent + ' API Key');
         input.value = provider.apiKey || '';
         input.autocomplete = 'off';
         input.addEventListener('input', () => {
@@ -1181,9 +1183,10 @@ export class SettingsDialog {
 
         const fetchBtn = document.createElement('button');
         fetchBtn.type = 'button';
-        fetchBtn.className = 'ai-key-row__fetch';
+        fetchBtn.className = 'ai-key-row__fetch ui-button ui-icon-button';
         fetchBtn.title = t('settings.fetchList');
-        fetchBtn.textContent = '↻';
+        fetchBtn.setAttribute('aria-label', fetchBtn.title);
+        fetchBtn.innerHTML = actionIcon('refresh');
         fetchBtn.dataset.fetchIndex = String(index);
         const cf = addClickHandler(fetchBtn, () => this._fetchProviderModels(index));
         this.cleanupFunctions.push(cf);
@@ -1191,8 +1194,10 @@ export class SettingsDialog {
 
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
-        removeBtn.className = 'ai-provider-card__remove';
-        removeBtn.textContent = '✕';
+        removeBtn.className = 'ai-provider-card__remove ui-button ui-danger ui-icon-button';
+        removeBtn.title = t('settings.delete');
+        removeBtn.setAttribute('aria-label', removeBtn.title + ' ' + label.textContent);
+        removeBtn.innerHTML = actionIcon('trash');
         const c = addClickHandler(removeBtn, () => {
             this.aiConfiguredProviders.splice(index, 1);
             this._renderAiKeysList();
@@ -1206,9 +1211,14 @@ export class SettingsDialog {
         return group;
     }
 
+    _disposeProviderDropdown() {
+        this.providerDropdown?.destroy();
+        this.providerDropdown = null;
+    }
+
     _showAddProviderForm(addBtn) {
         const existing = this.aiKeysListEl.querySelector('.ai-add-form');
-        if (existing) { existing.remove(); return; }
+        if (existing) { this._disposeProviderDropdown(); existing.remove(); return; }
 
         const addedIds = new Set(this.aiConfiguredProviders.map(p => p.id));
         // 预置 Provider 按稳定 ID 去重，避免重复添加。
@@ -1219,6 +1229,7 @@ export class SettingsDialog {
 
         const providerSelect = document.createElement('select');
         providerSelect.className = 'ai-add-form__select';
+        providerSelect.setAttribute('aria-label', t('settings.addProvider'));
 
         const blankOpt = document.createElement('option');
         blankOpt.value = '';
@@ -1238,7 +1249,7 @@ export class SettingsDialog {
         providerSelect.appendChild(customOpt);
 
         form.appendChild(providerSelect);
-        const providerDropdown = new Dropdown(providerSelect);
+        this.providerDropdown = new Dropdown(providerSelect);
 
         const fieldsEl = document.createElement('div');
         fieldsEl.className = 'ai-add-form__fields';
@@ -1249,14 +1260,14 @@ export class SettingsDialog {
 
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
-        cancelBtn.className = 'ai-add-form__btn ai-add-form__btn--secondary';
+        cancelBtn.className = 'ai-add-form__btn ai-add-form__btn--secondary ui-button';
         cancelBtn.textContent = t('settings.cancel');
-        const c1 = addClickHandler(cancelBtn, () => { providerDropdown.destroy(); form.remove(); });
+        const c1 = addClickHandler(cancelBtn, () => { this._disposeProviderDropdown(); form.remove(); addBtn.focus(); });
         this.cleanupFunctions.push(c1);
 
         const confirmBtn = document.createElement('button');
         confirmBtn.type = 'button';
-        confirmBtn.className = 'ai-add-form__btn ai-add-form__btn--primary';
+        confirmBtn.className = 'ai-add-form__btn ai-add-form__btn--primary ui-button';
         confirmBtn.textContent = t('settings.add');
 
         actions.appendChild(cancelBtn);
@@ -1339,20 +1350,19 @@ export class SettingsDialog {
             } else {
                 const apiKey = getField('apiKey');
                 this.aiConfiguredProviders.push({ id: selectedId, apiKey });
-                providerDropdown.destroy();
                 this._renderAiKeysList();
                 this._refreshModelSelects();
                 if (apiKey) this._fetchProviderModels(this.aiConfiguredProviders.length - 1);
                 return;
             }
 
-            providerDropdown.destroy();
             this._renderAiKeysList();
             this._refreshModelSelects();
         });
         this.cleanupFunctions.push(c2);
 
         addBtn.parentNode.insertBefore(form, addBtn);
+        this.providerDropdown.trigger.focus();
     }
 
     /** 为四种 AI 用途构建可按模型名或供应商筛选的候选列表。 */
@@ -1441,7 +1451,7 @@ export class SettingsDialog {
         const btn = this.aiKeysListEl?.querySelector(`[data-fetch-index="${index}"]`);
         if (btn?.disabled) return;
         const status = this.aiKeysListEl?.querySelector(`[data-fetch-status="${index}"]`);
-        const originalLabel = btn?.textContent;
+        const originalLabel = btn ? [...btn.childNodes] : [];
         if (btn) {
             btn.textContent = provider.isCustom ? t('settings.fetching') : '…';
             btn.disabled = true;
@@ -1451,7 +1461,7 @@ export class SettingsDialog {
             fetchModels: async request => (await getAiService()).fetchModels(request),
             isCurrent: candidate => this.isOpen && this.aiConfiguredProviders.includes(candidate),
         });
-        if (btn) { btn.textContent = originalLabel; btn.disabled = false; }
+        if (btn) { btn.replaceChildren(...originalLabel); btn.disabled = false; }
         if (result.status === 'stale') return;
         if (result.status === 'success') {
             const input = btn?.closest('.ai-provider-card')?.querySelector('[data-field="models"]');
@@ -1474,6 +1484,7 @@ export class SettingsDialog {
     }
 
     dispose() {
+        this.close(true);
         this.fileExclusionsSection.dispose();
         this._destroySettingsSelects();
 

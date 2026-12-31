@@ -438,10 +438,7 @@
     border-radius: 2px;
 }
 
-:root[data-app-skin='editorial'] .search-box,
-:root[data-app-skin='editorial'] .settings-dialog,
-:root[data-app-skin='editorial'] .vault-panel,
-:root[data-app-skin='editorial'] .card-export-flow__panel {
+:root[data-app-skin='editorial'] .search-box {
     border-color: var(--editorial-rule);
     border-radius: var(--floating-panel-radius, 14px);
     background: var(--editorial-paper);

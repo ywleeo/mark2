@@ -1,3 +1,5 @@
+import { mountDialog } from './dialogSurface.js';
+import { actionIcon } from '../icons/uiIcons.js';
 /** 随应用分发的第三方许可与署名面板。 */
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { invoke } from '@tauri-apps/api/core';
@@ -40,7 +42,7 @@ export async function openLicensesDialog() {
     dialog.innerHTML = `
         <div class="licenses-header">
             <div class="licenses-title">${t('licenses.title')}</div>
-            <button type="button" class="licenses-close" aria-label="${t('licenses.close')}">×</button>
+            <button type="button" class="licenses-close ui-button ui-icon-button" aria-label="${t('licenses.close')}">${actionIcon('close')}</button>
         </div>
         <div class="licenses-note">${t('licenses.note')}</div>
         <input class="licenses-search" type="search" autocomplete="off" spellcheck="false"
@@ -60,23 +62,19 @@ export async function openLicensesDialog() {
     const list = dialog.querySelector('.licenses-list');
     const countLabel = dialog.querySelector('.licenses-count');
 
-    /** 支持用 Escape 关闭许可面板。 */
-    const onKeydown = (event) => {
-        if (event.key === 'Escape') close();
-    };
-
-    /** 移除面板并释放全局键盘监听。 */
     const close = () => {
+        releaseDialog();
         overlay.remove();
-        document.removeEventListener('keydown', onKeydown);
     };
+    const releaseDialog = mountDialog(dialog, {
+        label: t('licenses.title'), initialFocus: searchInput, dismiss: close,
+    });
 
     addClickHandler(closeButton, close);
     addClickHandler(overlay, (event) => {
         if (event.target === overlay) close();
     });
     openInBrowser(dialog.querySelector('.licenses-credit-link'));
-    document.addEventListener('keydown', onKeydown);
 
     let data;
     try {
@@ -162,5 +160,4 @@ export async function openLicensesDialog() {
         updateCount();
     });
 
-    searchInput.focus();
 }

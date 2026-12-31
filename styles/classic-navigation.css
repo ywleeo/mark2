@@ -231,14 +231,7 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
     width: min(480px, 78vw);
     padding: 0;
     margin: 12vh auto auto;
-    border: 1px solid var(--classic-line);
-    border-radius: 15px;
-    background: var(--classic-paper);
-    box-shadow: 0 14px 55px #0003;
-    color: var(--body-text-color);
-    font: 14px/1.5 -apple-system, system-ui, sans-serif;
 }
-.classic-picker::backdrop { background: #0001; }
 .classic-picker > input, .classic-picker .workspace-search__input {
     color: inherit;
     font: inherit;

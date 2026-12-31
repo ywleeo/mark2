@@ -1,3 +1,4 @@
+import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t } from '../i18n/index.js';
 import { Dropdown } from './Dropdown.js';
@@ -108,7 +109,6 @@ export class VaultPanel {
         this.bodyEl = this.root.querySelector('[data-ref="body"]');
         this.toastEl = this.root.querySelector('[data-ref="toast"]');
 
-        this._onKeydown = this._onKeydown.bind(this);
         this.cleanupFns.push(addClickHandler(this.backdropEl, () => this.close()));
 
         document.body.appendChild(this.root);
@@ -119,8 +119,10 @@ export class VaultPanel {
         this.isOpen = true;
         this.mode = 'list';
         this.search = '';
-        document.addEventListener('keydown', this._onKeydown);
         this.root.classList.remove('hidden');
+        this.releaseDialog = mountDialog(this.root.querySelector('.vault-panel'), {
+            dismiss: () => this.mode === 'edit' ? this._cancelEdit() : this.close(),
+        });
         await this._reload();
     }
 
@@ -130,7 +132,8 @@ export class VaultPanel {
         // 退出时主动清空编辑态中的明文，避免驻留内存
         this.editing = null;
         this._editReveal = new Set();
-        document.removeEventListener('keydown', this._onKeydown);
+        this.releaseDialog?.();
+        this.releaseDialog = null;
         this.root.classList.add('hidden');
         this._clearToast();
     }
@@ -146,14 +149,6 @@ export class VaultPanel {
         this.cleanupFns = [];
         this._disposeDynamic();
         this.root.remove();
-    }
-
-    _onKeydown(event) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            if (this.mode === 'edit') this._cancelEdit();
-            else this.close();
-        }
     }
 
     async _reload() {
@@ -199,7 +194,7 @@ export class VaultPanel {
         this.bodyEl.innerHTML = `
             <header class="vault-head">
                 <h2 id="vaultTitle" class="vault-title">${t('vault.title')}</h2>
-                <button type="button" class="vault-btn vault-btn--primary" data-ref="newBtn">+ ${t('vault.new')}</button>
+                <button type="button" class="vault-btn vault-btn--primary ui-button ui-primary" data-ref="newBtn">+ ${t('vault.new')}</button>
             </header>
             <div class="vault-tabs" role="tablist">${tabsHtml}</div>
             <div class="vault-search-row">
@@ -264,7 +259,7 @@ export class VaultPanel {
                     <div class="vault-entry__name">${escapeHtml(entry.name)}</div>
                     <span class="vault-entry__kind">${escapeHtml(kindLabel)}</span>
                     <div class="vault-entry__actions">
-                        <button type="button" class="vault-btn vault-btn--icon" data-action="edit" title="${t('vault.edit')}">${ICON_EDIT}</button>
+                        <button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="edit" title="${t('vault.edit')}">${ICON_EDIT}</button>
                     </div>
                 </div>
                 <div class="vault-entry__fields">${fieldsHtml}</div>
@@ -377,7 +372,7 @@ export class VaultPanel {
 
         const deleteSection = e.id
             ? `<div class="vault-edit-footer">
-                   <button type="button" class="vault-btn vault-btn--danger-ghost" data-ref="deleteBtn">${t('vault.delete')}</button>
+                   <button type="button" class="vault-btn vault-btn--danger-ghost ui-button ui-danger" data-ref="deleteBtn">${t('vault.delete')}</button>
                </div>`
             : '';
 
@@ -385,8 +380,8 @@ export class VaultPanel {
             <header class="vault-head">
                 <h2 class="vault-title">${e.id ? t('vault.edit') : t('vault.new')}</h2>
                 <div class="vault-head__actions">
-                    <button type="button" class="vault-btn" data-ref="cancelBtn">${t('vault.cancel')}</button>
-                    <button type="button" class="vault-btn vault-btn--primary" data-ref="saveBtn">${t('vault.save')}</button>
+                    <button type="button" class="vault-btn ui-button" data-ref="cancelBtn">${t('vault.cancel')}</button>
+                    <button type="button" class="vault-btn vault-btn--primary ui-button ui-primary" data-ref="saveBtn">${t('vault.save')}</button>
                 </div>
             </header>
             <div class="vault-edit">
@@ -409,10 +404,10 @@ export class VaultPanel {
     _editRow(canonicalLabel, formKey, value, { secret, generator }) {
         const revealed = this._editReveal.has(formKey);
         const eyeBtn = secret
-            ? `<button type="button" class="vault-btn vault-btn--icon" data-action="toggle-reveal" data-form-key="${formKey}" title="${revealed ? t('vault.hide') : t('vault.reveal')}">${revealed ? ICON_EYE_OFF : ICON_EYE}</button>`
+            ? `<button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="toggle-reveal" data-form-key="${formKey}" title="${revealed ? t('vault.hide') : t('vault.reveal')}">${revealed ? ICON_EYE_OFF : ICON_EYE}</button>`
             : '';
         const genBtn = generator
-            ? `<button type="button" class="vault-btn vault-btn--ghost" data-action="gen" data-form-key="${formKey}">${t('vault.generate')}</button>`
+            ? `<button type="button" class="vault-btn vault-btn--ghost ui-button ui-plain" data-action="gen" data-form-key="${formKey}">${t('vault.generate')}</button>`
             : '';
         const inputType = secret && !revealed ? 'password' : 'text';
         return `

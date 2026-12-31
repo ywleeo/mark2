@@ -1,3 +1,5 @@
+import { mountDialog } from '../components/dialogSurface.js';
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 窗口生命周期控制器
  * 管理窗口标题、对话框、字体加载、清理和文件打开事件
@@ -140,6 +142,7 @@ export function createWindowLifecycle({
         const dialog = document.createElement('div');
         dialog.className = 'about-dialog';
         dialog.innerHTML = `
+            <button type="button" class="about-close ui-button ui-icon-button" aria-label="${t('common.close')}">${actionIcon('close')}</button>
             <img class="about-icon" src="/icon.png" alt="Mark2" />
             <div class="about-app-name">Mark2</div>
             <div class="about-version">${t('about.version', { version })}</div>
@@ -147,7 +150,7 @@ export function createWindowLifecycle({
             <div class="about-links">
                 ${DISTRIBUTION === 'github' ? '<a class="about-link" href="https://github.com/ywleeo/mark2">GitHub</a>' : ''}
                 <a class="about-link" href="${websiteUrl}">Website</a>
-                <button type="button" class="about-link about-link-button about-licenses-link">${t('about.licenses')}</button>
+                <button type="button" class="about-link about-link-button about-licenses-link ui-button ui-plain">${t('about.licenses')}</button>
             </div>
             <div class="about-icons">Uicons by <a class="about-icons-link" href="https://www.flaticon.com/uicons">Flaticon</a></div>
             <div class="about-divider"></div>
@@ -157,16 +160,15 @@ export function createWindowLifecycle({
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
-        /** 关闭对话框时同时清理其全局键盘监听。 */
         const closeDialog = () => {
+            releaseDialog();
             overlay.remove();
-            document.removeEventListener('keydown', onKeydown);
         };
-
-        /** 支持用 Escape 关闭关于对话框。 */
-        const onKeydown = (event) => {
-            if (event.key === 'Escape') closeDialog();
-        };
+        const closeButton = dialog.querySelector('.about-close');
+        const releaseDialog = mountDialog(dialog, {
+            label: 'Mark2', initialFocus: closeButton, dismiss: closeDialog,
+        });
+        addClickHandler(closeButton, closeDialog);
 
         // 点击链接用系统浏览器打开
         dialog.querySelectorAll('a[href]').forEach(link => {
@@ -184,8 +186,6 @@ export function createWindowLifecycle({
         addClickHandler(overlay, (e) => {
             if (e.target === overlay) closeDialog();
         });
-
-        document.addEventListener('keydown', onKeydown);
     }
 
     // ========== 文件打开事件 ==========

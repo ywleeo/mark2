@@ -679,141 +679,20 @@ body.is-resizing-markdown-page * {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(15, 23, 42, 0.35);
 }
 
 .tb-dialog {
     width: 380px;
-    max-width: calc(100vw - 32px);
-    box-sizing: border-box;
-    padding: 18px;
-    background: #ffffff;
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.25);
-    color: #1f2937;
+    max-height: calc(100vh - 32px);
+    padding: 20px;
+    overflow: auto;
 }
-
-.tb-dialog__title {
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 14px;
-}
-
-.tb-dialog__field {
-    margin-bottom: 12px;
-}
-
-.tb-dialog__label {
-    display: block;
-    font-size: 12px;
-    margin-bottom: 5px;
-    color: #64748b;
-}
-
-.tb-dialog__input-row {
-    display: flex;
-    gap: 6px;
-}
-
-.tb-dialog__input {
-    flex: 1 1 auto;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 7px 9px;
-    font-size: 13px;
-    border: 1px solid rgba(15, 23, 42, 0.18);
-    border-radius: 6px;
-    background: #ffffff;
-    color: inherit;
-    outline: none;
-}
-
-.tb-dialog__input:focus {
-    border-color: #6be275;
-    box-shadow: 0 0 0 2px rgba(107, 226, 117, 0.25);
-}
-
-.tb-dialog__browse {
-    flex: 0 0 auto;
-    padding: 0 12px;
-    font-size: 12px;
-    border: 1px solid rgba(15, 23, 42, 0.18);
-    border-radius: 6px;
-    background: #f1f5f9;
-    color: inherit;
-    cursor: pointer;
-}
-
-.tb-dialog__browse:hover {
-    background: #e2e8f0;
-}
-
-.tb-dialog__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 16px;
-}
-
-.tb-dialog__btn {
-    padding: 6px 16px;
-    font-size: 13px;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    cursor: pointer;
-}
-
-.tb-dialog__btn--cancel {
-    background: transparent;
-    border-color: rgba(15, 23, 42, 0.18);
-    color: inherit;
-}
-
-.tb-dialog__btn--cancel:hover {
-    background: rgba(15, 23, 42, 0.05);
-}
-
-.tb-dialog__btn--confirm {
-    background: #6be275;
-    color: #0f172a;
-    font-weight: 600;
-}
-
-.tb-dialog__btn--confirm:hover {
-    background: #57d063;
-}
-
-/* 对话框深色模式 */
-:root[data-theme-appearance='dark'] .tb-dialog {
-    background: #2a2a2e;
-    color: #e4e4e7;
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__label {
-    color: #94a3b8;
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__input {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.14);
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__browse {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.14);
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__browse:hover {
-    background: rgba(255, 255, 255, 0.14);
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__btn--cancel {
-    border-color: rgba(255, 255, 255, 0.18);
-}
-
-:root[data-theme-appearance='dark'] .tb-dialog__btn--cancel:hover {
-    background: rgba(255, 255, 255, 0.08);
-}
+.tb-dialog__title { margin-bottom: 16px; }
+.tb-dialog__field { margin-bottom: 12px; }
+.tb-dialog__label { display: block; margin-bottom: 4px; color: var(--menu-muted); }
+.tb-dialog__input-row { display: flex; gap: 8px; }
+.tb-dialog__input { flex: 1 1 auto; min-width: 0; }
+.tb-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* Translation languages are a second view of the existing AI menu. */
 /* 标题栏和正文右键共用的按需菜单 */
@@ -828,24 +707,13 @@ body.is-resizing-markdown-page * {
     position: fixed;
     max-height: calc(100vh - 16px);
     overflow: auto;
-    padding: 14px;
-    background: var(--content-bg);
-    color: var(--body-text-color);
-    border: 1px solid var(--border-color, #8883);
-    border-radius: 12px;
-    box-shadow: 0 10px 34px #0002, 0 2px 6px #0001;
+    padding: 16px;
 }
 .object-popover .tb-dialog__title { margin-bottom: 9px; }
 .object-popover .tb-dialog__field { margin-bottom: 6px; }
 .object-popover .tb-dialog__input { width: 100%; }
 .tb-dialog textarea { font: 13px/1.5 var(--code-font-family, monospace); field-sizing: content; max-height: 14em; resize: none; }
-.object-popover .tb-dialog__input:focus {
-    border-color: var(--editorial-accent, var(--classic-palette-accent, #4285d4));
-    box-shadow: none;
-}
-.object-popover .tb-dialog__actions { margin-top: 8px; }
-.object-popover .tb-dialog__btn--confirm { color: var(--content-bg); background: var(--body-text-color); }
-.object-popover .tb-dialog__btn:disabled { opacity: .4; cursor: default; }
+.object-popover .tb-dialog__actions { margin-top: 12px; }
 .object-equation-preview {
     overflow: auto;
     max-height: 150px;

@@ -331,15 +331,6 @@
     font-weight: 500;
 }
 
-.inline-completion-settings__field select {
-    min-width: 72px;
-    height: 24px;
-    border: 1px solid rgba(31, 36, 44, 0.12);
-    border-radius: 6px;
-    background: rgba(31, 36, 44, 0.04);
-    color: inherit;
-    font: inherit;
-}
 
 .ai-writing-menu {
     position: fixed;
@@ -720,18 +711,6 @@
 :root[data-theme-appearance='dark'] .inline-completion-settings-button:hover {
     background: rgba(226, 232, 240, 0.10);
     color: rgba(226, 232, 240, 0.64);
-}
-
-:root[data-theme-appearance='dark'] .inline-completion-settings {
-    border-color: rgba(226, 232, 240, 0.12);
-    background: rgba(27, 29, 31, 0.96);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36), 0 2px 8px rgba(0, 0, 0, 0.22);
-    color: rgba(226, 232, 240, 0.82);
-}
-
-:root[data-theme-appearance='dark'] .inline-completion-settings__field select {
-    border-color: rgba(226, 232, 240, 0.14);
-    background: rgba(226, 232, 240, 0.07);
 }
 
 :root[data-theme-appearance='dark'] .ai-writing-menu {

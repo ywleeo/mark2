@@ -11,10 +11,6 @@
     align-items: flex-start;
     justify-content: center;
     padding: 72px 24px 24px;
-    background: var(--settings-backdrop);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
-    animation: vault-fade-in 0.18s ease;
 }
 .vault-modal.hidden { display: none; }
 
@@ -22,11 +18,6 @@
 .vault-modal * {
     -webkit-app-region: no-drag;
     box-sizing: border-box;
-}
-
-@keyframes vault-fade-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
 }
 
 .vault-backdrop {
@@ -37,31 +28,9 @@
 .vault-panel {
     position: relative;
     width: 560px;
-    max-width: 96vw;
-    max-height: 80vh;
-    background: var(--settings-surface);
-    color: var(--settings-field-text);
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow:
-        0 0 0 0.5px var(--settings-divider),
-        0 20px 60px rgba(0, 0, 0, 0.07),
-        0 2px 8px rgba(0, 0, 0, 0.03);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: vault-dialog-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-:root[data-theme-appearance='dark'] .vault-panel {
-    box-shadow:
-        0 0 0 0.5px var(--settings-divider),
-        0 20px 60px rgba(0, 0, 0, 0.5),
-        0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-@keyframes vault-dialog-in {
-    from { opacity: 0; transform: translateY(10px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .vault-body {
@@ -281,94 +250,6 @@
     color: var(--settings-muted);
 }
 
-/* ── 按钮（对齐 settings-footer .btn / ai-provider-btn） ─────────── */
-
-.vault-btn {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--settings-secondary-text);
-    padding: 6px 16px;
-    border-radius: 7px;
-    cursor: pointer;
-    font-size: 12.5px;
-    font-weight: 500;
-    font-family: inherit;
-    line-height: 1.4;
-    transition: background 0.12s ease, color 0.12s ease;
-}
-.vault-btn:hover {
-    background: var(--settings-secondary-hover);
-}
-.vault-btn:active {
-    transform: scale(0.97);
-}
-
-.vault-btn--primary {
-    background: var(--settings-primary);
-    color: var(--settings-primary-text);
-}
-.vault-btn--primary:hover {
-    background: var(--settings-primary-hover);
-    color: var(--settings-primary-text);
-}
-
-/* 小图标按钮（编辑 / 删除 / 显示 / 复制 / 生成） */
-.vault-btn--icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 24px;
-    height: 24px;
-    padding: 0 6px;
-    border-radius: 5px;
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--settings-muted);
-    background: transparent;
-}
-.vault-btn--icon:hover {
-    background: var(--settings-ghost-hover-bg);
-    color: var(--settings-field-text);
-}
-
-.vault-btn--danger:hover {
-    color: var(--settings-danger);
-    background: var(--settings-danger-ghost-bg);
-}
-
-/* 删除条目按钮（对齐 ai-role-manager__btn.danger） */
-.vault-btn--danger-ghost {
-    border: 1px solid var(--settings-danger-ghost-border);
-    background: var(--settings-danger-ghost-bg);
-    color: var(--settings-danger);
-    padding: 4px 12px;
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 6px;
-}
-.vault-btn--danger-ghost:hover {
-    border-color: var(--settings-danger-ghost-hover-border);
-    background: var(--settings-danger-ghost-hover-bg);
-    color: var(--settings-danger);
-}
-
-/* 生成密码 ghost 按钮（对齐 ai-provider-btn） */
-.vault-btn--ghost {
-    padding: 4px 10px;
-    font-size: 11px;
-    font-weight: 500;
-    border: 1px solid var(--settings-ghost-border);
-    background: var(--settings-ghost-bg);
-    color: var(--settings-secondary-text);
-    border-radius: 6px;
-}
-.vault-btn--ghost:hover {
-    border-color: var(--settings-ghost-hover-border);
-    background: var(--settings-ghost-hover-bg);
-    color: var(--settings-secondary-text);
-}
-
 /* ── 编辑视图 ─────────────────────────────── */
 
 .vault-edit {
@@ -457,12 +338,7 @@ select.vault-input {
 }
 
 /* Dropdown trigger 在 vault 上下文中的宽度（全宽） */
-.vault-edit-row .dropdown__trigger {
-    width: 100%;
-    min-height: 29px;
-    padding: 6px 10px;
-    font-size: 13px;
-}
+.vault-edit-row .dropdown__trigger { width: 100%; }
 
 /* ── Toast ─────────────────────────────── */
 

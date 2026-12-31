@@ -1,3 +1,4 @@
+import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { basename } from '../utils/pathUtils.js';
 import { t } from '../i18n/index.js';
@@ -99,15 +100,15 @@ export class RecoveryDialog {
 
             const later = document.createElement('button');
             later.type = 'button';
-            later.className = 'recovery-dialog__button';
+            later.className = 'recovery-dialog__button ui-button';
             later.textContent = t('recovery.later');
             const discard = document.createElement('button');
             discard.type = 'button';
-            discard.className = 'recovery-dialog__button recovery-dialog__button--danger';
+            discard.className = 'recovery-dialog__button recovery-dialog__button--danger ui-button ui-danger';
             discard.textContent = t('recovery.discardAll');
             const restore = document.createElement('button');
             restore.type = 'button';
-            restore.className = 'recovery-dialog__button recovery-dialog__button--primary';
+            restore.className = 'recovery-dialog__button recovery-dialog__button--primary ui-button ui-primary';
             restore.textContent = t('recovery.restoreSelected');
             shell.footer.append(later, discard, restore);
 
@@ -138,12 +139,10 @@ export class RecoveryDialog {
             cleanups.push(addClickHandler(later, () => finish({ action: 'later', selectedIds: [] })));
             cleanups.push(addClickHandler(discard, () => finish({ action: 'discard', selectedIds: entries.map(entry => entry.id) })));
             cleanups.push(addClickHandler(restore, () => finish({ action: 'restore', selectedIds: Array.from(selectedIds) })));
-            const handleKeydown = event => {
-                if (event.key === 'Escape') finish({ action: 'later', selectedIds: [] });
-            };
-            document.addEventListener('keydown', handleKeydown);
-            cleanups.push(() => document.removeEventListener('keydown', handleKeydown));
-            restore.focus();
+            cleanups.push(mountDialog(shell.dialog, {
+                initialFocus: later,
+                dismiss: () => finish({ action: 'later', selectedIds: [] }),
+            }));
         });
     }
 
@@ -170,11 +169,11 @@ export class RecoveryDialog {
 
             const close = document.createElement('button');
             close.type = 'button';
-            close.className = 'recovery-dialog__button';
+            close.className = 'recovery-dialog__button ui-button';
             close.textContent = t('common.close');
             const restore = document.createElement('button');
             restore.type = 'button';
-            restore.className = 'recovery-dialog__button recovery-dialog__button--primary';
+            restore.className = 'recovery-dialog__button recovery-dialog__button--primary ui-button ui-primary';
             restore.textContent = t('recovery.restoreVersion');
             shell.footer.append(close, restore);
 
@@ -199,12 +198,10 @@ export class RecoveryDialog {
             }, { shouldHandle: event => Boolean(event.target.closest('.recovery-dialog__entry')) }));
             cleanups.push(addClickHandler(close, () => finish(null)));
             cleanups.push(addClickHandler(restore, () => finish(selected)));
-            const handleKeydown = event => {
-                if (event.key === 'Escape') finish(null);
-            };
-            document.addEventListener('keydown', handleKeydown);
-            cleanups.push(() => document.removeEventListener('keydown', handleKeydown));
-            restore.focus();
+            cleanups.push(mountDialog(shell.dialog, {
+                initialFocus: close,
+                dismiss: () => finish(null),
+            }));
         });
     }
 }

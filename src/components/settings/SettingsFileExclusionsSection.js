@@ -20,13 +20,13 @@ export function renderSettingsFileExclusionsSection() {
             <p class="settings-section-desc settings-section-desc--compact">${t('fileExclusions.searchHint')}</p>
             <div class="file-exclusions__heading">
                 <h3>${t('fileExclusions.rules')}</h3>
-                <button type="button" class="file-exclusions__add" data-exclusion-action="add">${t('fileExclusions.add')}</button>
+                <button type="button" class="file-exclusions__add ui-button" data-exclusion-action="add">${t('fileExclusions.add')}</button>
             </div>
             <p class="settings-section-desc">${t('fileExclusions.examples')}</p>
             <div class="file-exclusions__rules" data-ref="exclusionsRules"></div>
             <p class="file-exclusions__error" data-ref="exclusionsError" role="alert" hidden></p>
             <p class="settings-section-desc settings-section-desc--compact">${t('fileExclusions.syntaxHint')}</p>
-            <button type="button" class="settings-link-button" data-exclusion-action="reset">${t('fileExclusions.reset')}</button>
+            <button type="button" class="settings-link-button ui-button ui-plain" data-exclusion-action="reset">${t('fileExclusions.reset')}</button>
         </div>
     </section>`;
 }
@@ -85,7 +85,7 @@ export class SettingsFileExclusionsSection {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.dataset.exclusionAction = 'remove';
-        remove.className = 'file-exclusions__remove';
+        remove.className = 'file-exclusions__remove ui-button ui-danger';
         remove.textContent = t('fileExclusions.remove');
         controls.append(toggle, input, remove);
         const error = document.createElement('p');

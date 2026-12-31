@@ -66,6 +66,7 @@ const paths = {
     saved: 'M4 4h11l4 4v12H4ZM8 12l3 3 5-5',
     all: 'M8 3h13v13M3 8h13v13H3Zm4 4 5 5m0-5-5 5',
     remove: 'M4 6h16M4 12h16M4 18h6m4 0h7',
+    refresh: 'M20 9a8 8 0 1 0 0 6M20 4v5h-5',
     redo: 'M15 5l6 6-6 6m5-6h-9q-7 0-8 8',
     cut: 'M9 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm0 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 9l13 11M8 15 21 4',
     paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9ZM9 12h6m-6 4h4',

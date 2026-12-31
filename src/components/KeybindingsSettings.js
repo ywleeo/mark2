@@ -137,7 +137,7 @@ export class KeybindingsSettings {
         header.className = 'keybindings-header';
         header.innerHTML = `
             <span class="keybindings-title">${t('settings.kb.title')}</span>
-            <button type="button" class="keybindings-reset-btn">${t('settings.kb.resetAll')}</button>
+            <button type="button" class="keybindings-reset-btn ui-button ui-plain">${t('settings.kb.resetAll')}</button>
         `;
         this.container.appendChild(header);
 
@@ -197,7 +197,7 @@ export class KeybindingsSettings {
         if (isCustom) {
             const resetSingle = document.createElement('button');
             resetSingle.type = 'button';
-            resetSingle.className = 'keybindings-row__reset';
+            resetSingle.className = 'keybindings-row__reset ui-button ui-icon-button';
             resetSingle.textContent = '↺';
             resetSingle.title = t('settings.kb.resetSingle');
             right.appendChild(resetSingle);

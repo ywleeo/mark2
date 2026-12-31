@@ -24,16 +24,6 @@
     position: relative;
     z-index: 1;
     width: 100%;
-    background: #ffffff;
-    border-top: 1px solid rgba(15, 23, 42, 0.08);
-    box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.12);
-    border-radius: var(--floating-panel-radius, 14px);
-    animation: card-flow-slide-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes card-flow-slide-up {
-    from { transform: translateY(40px); opacity: 0; }
-    to   { transform: translateY(0);    opacity: 1; }
 }
 
 .card-export-flow__header {
@@ -74,26 +64,6 @@
     text-overflow: ellipsis;
 }
 
-.card-export-flow__expand-btn,
-.card-export-flow__export-btn,
-.card-export-flow__back-btn,
-.card-export-flow__download-all-btn,
-.card-export-flow__font-down-btn,
-.card-export-flow__font-up-btn,
-.card-export-flow__close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    background: transparent;
-    border-radius: 6px;
-    cursor: pointer;
-    color: rgba(31, 36, 44, 0.62);
-    transition: background 0.15s, color 0.15s;
-}
-
 /* 导出流程与主工具栏共用单色、圆角线性视觉语言。 */
 .card-export-flow__icon {
     display: block;
@@ -101,25 +71,6 @@
     width: 16px;
     height: 16px;
 }
-.card-export-flow__expand-btn:hover:not(:disabled),
-.card-export-flow__export-btn:hover:not(:disabled),
-.card-export-flow__back-btn:hover,
-.card-export-flow__download-all-btn:hover:not(:disabled),
-.card-export-flow__font-down-btn:hover:not(:disabled),
-.card-export-flow__font-up-btn:hover:not(:disabled),
-.card-export-flow__close:hover {
-    background: rgba(15, 23, 42, 0.06);
-    color: rgba(31, 36, 44, 0.88);
-}
-.card-export-flow__expand-btn:disabled,
-.card-export-flow__export-btn:disabled,
-.card-export-flow__download-all-btn:disabled,
-.card-export-flow__font-down-btn:disabled,
-.card-export-flow__font-up-btn:disabled {
-    opacity: 0.28;
-    cursor: default;
-}
-
 .card-export-flow__page-label {
     text-align: center;
     font-size: 11px;
@@ -210,23 +161,6 @@
 
 
 /* 暗色主题 */
-:root[data-theme-appearance='dark'] .card-export-flow__panel { background: #111827; border-top-color: rgba(148, 163, 184, 0.15); }
-:root[data-theme-appearance='dark'] .card-export-flow__header { border-bottom-color: rgba(148, 163, 184, 0.1); }
-:root[data-theme-appearance='dark'] .card-export-flow__title { color: rgba(226, 232, 240, 0.6); }
-:root[data-theme-appearance='dark'] .card-export-flow__expand-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__export-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__back-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__download-all-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__font-down-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__font-up-btn,
-:root[data-theme-appearance='dark'] .card-export-flow__close { color: rgba(217, 225, 244, 0.68); }
-:root[data-theme-appearance='dark'] .card-export-flow__expand-btn:hover:not(:disabled),
-:root[data-theme-appearance='dark'] .card-export-flow__export-btn:hover:not(:disabled),
-:root[data-theme-appearance='dark'] .card-export-flow__back-btn:hover,
-:root[data-theme-appearance='dark'] .card-export-flow__download-all-btn:hover:not(:disabled),
-:root[data-theme-appearance='dark'] .card-export-flow__font-down-btn:hover:not(:disabled),
-:root[data-theme-appearance='dark'] .card-export-flow__font-up-btn:hover:not(:disabled),
-:root[data-theme-appearance='dark'] .card-export-flow__close:hover { background: rgba(255, 255, 255, 0.08); color: rgba(226, 232, 240, 0.9); }
 :root[data-theme-appearance='dark'] .card-export-flow__page-label { color: rgba(148, 163, 184, 0.35); }
 :root[data-theme-appearance='dark'] .card-export-flow__item-loading { background: rgba(17, 24, 39, 0.84); color: rgba(148, 163, 184, 0.8); }
 :root[data-theme-appearance='dark'] .card-export-flow__item-preview:hover { outline-color: rgba(148, 163, 184, 0.5); }

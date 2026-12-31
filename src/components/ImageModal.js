@@ -1,3 +1,4 @@
+import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 
 /**
@@ -118,7 +119,6 @@ export class ImageModal {
         };
 
         // keyboard
-        this._handleKeydown = (e) => this._onKeydown(e);
 
         // auto-hide controls
         this._handleMouseMove = () => this._resetIdleTimer();
@@ -178,7 +178,9 @@ export class ImageModal {
         this.isVisible = true;
 
         // listeners
-        document.addEventListener('keydown', this._handleKeydown);
+        this.releaseDialog ??= mountDialog(this.modal, {
+            label: imgAlt || 'Image', dismiss: () => this.hide(),
+        });
         window.addEventListener('resize', this._handleResize);
         this.modal.addEventListener('wheel', this._handleWheel, { passive: false });
         this.modal.addEventListener('mousemove', this._handleMouseMove);
@@ -210,7 +212,8 @@ export class ImageModal {
         // cleanup
         this.img.onload = null;
         window.removeEventListener('resize', this._handleResize);
-        document.removeEventListener('keydown', this._handleKeydown);
+        this.releaseDialog?.();
+        this.releaseDialog = null;
         this.modal.removeEventListener('wheel', this._handleWheel);
         this.modal.removeEventListener('mousemove', this._handleMouseMove);
         clearTimeout(this.idleTimer);
@@ -353,13 +356,6 @@ export class ImageModal {
         this.isDragging = false;
         this.img.style.willChange = '';
         this._updateCursor();
-    }
-
-    // ── Keyboard ───────────────────────────────────────
-
-    _onKeydown(e) {
-        if (!this.isVisible) return;
-        if (e.key === 'Escape') this.hide();
     }
 
     // ── Download ───────────────────────────────────────

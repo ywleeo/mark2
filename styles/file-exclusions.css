@@ -13,17 +13,6 @@
     color: var(--settings-surface-contrast);
 }
 .file-exclusions__rules { display: grid; gap: 8px; }
-.file-exclusions__add {
-    padding: 6px 10px;
-    border: 1px solid var(--settings-ghost-border);
-    border-radius: 6px;
-    background: var(--settings-ghost-bg);
-    color: var(--settings-field-text);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-.file-exclusions__add:hover { background: var(--settings-ghost-hover-bg); }
 .file-exclusions__controls {
     display: flex;
     align-items: center;
@@ -45,17 +34,6 @@
     outline: 2px solid var(--settings-primary);
     outline-offset: 1px;
 }
-.file-exclusions__remove {
-    padding: 6px 8px;
-    border: none;
-    border-radius: 5px;
-    color: var(--settings-muted);
-    background: transparent;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-.file-exclusions__remove:hover { background: var(--settings-tab-bar-bg); }
 .file-exclusions__error {
     margin: 6px 0 2px;
     color: var(--settings-danger, #c43d3d);

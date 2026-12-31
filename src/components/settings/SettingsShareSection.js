@@ -26,7 +26,7 @@ export function renderSettingsShareSection(translate) {
                     />
                 </label>
             </div>
-            <button type="button" class="settings-link-button" data-action="createGistToken">
+            <button type="button" class="settings-link-button ui-button ui-plain" data-action="createGistToken">
                 ${translate('settings.createGistToken')}
             </button>
             <p class="settings-section-desc settings-section-desc--compact">
