@@ -87,6 +87,7 @@ export class SecondaryPaneRuntime {
         onContentChange,
         onAutoSaveSuccess,
         onAutoSaveError,
+        onLoadError,
         onLoaded,
         onReleased,
     }) {
@@ -102,6 +103,7 @@ export class SecondaryPaneRuntime {
         this.onContentChange = onContentChange;
         this.onAutoSaveSuccess = onAutoSaveSuccess;
         this.onAutoSaveError = onAutoSaveError;
+        this.onLoadError = onLoadError;
         this.onLoaded = onLoaded;
         this.onReleased = onReleased;
 
@@ -152,7 +154,7 @@ export class SecondaryPaneRuntime {
         const callbacks = {
             onContentChange: () => this.handleContentChange(),
             onAutoSaveSuccess: payload => this.handleAutoSaveSuccess(payload),
-            onAutoSaveError: error => this.onAutoSaveError?.(error),
+            onAutoSaveError: (error, path) => this.onAutoSaveError?.(error, path),
         };
         const {
             MarkdownEditor,
@@ -668,7 +670,7 @@ export class SecondaryPaneRuntime {
             } else {
                 await this.restoreCommittedDocument(previous, requestId);
             }
-            this.onAutoSaveError?.(error);
+            this.onLoadError?.(error);
             return false;
         }
     }
@@ -776,7 +778,7 @@ export class SecondaryPaneRuntime {
         } catch (error) {
             editor.failSave?.(token, error, model);
             this.documentSessions.clearLocalWriteSuppression?.(filePath);
-            this.onAutoSaveError?.(error);
+            this.onAutoSaveError?.(error, filePath);
             return false;
         }
     }

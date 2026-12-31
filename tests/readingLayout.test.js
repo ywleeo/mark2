@@ -16,7 +16,8 @@ const hook = registerHooks({
     },
 });
 const { createStatusBarController } = await import('../src/modules/statusBarController.js');
-const { bindReadingStatus, countReadingWords } = await import('../src/modules/readingStatus.js');
+const { describeCorner } = await import('../src/components/PageCorner.js');
+const { bindReadingStatus, countReadingWords, readingChapters } = await import('../src/modules/readingStatus.js');
 hook.deregister();
 
 function storage(values = {}) {
@@ -137,7 +138,7 @@ test('恢复当前阅读宽度不影响其他皮肤、单双栏、自动保存�
 
 test('阅读进度、输入和选区按活动编辑器更新，切走后移除监听并取消旧帧', () => {
     const pane = Object.assign(element(), { clientHeight: 500, scrollHeight: 500, scrollTop: 0 });
-    const label = element();
+    let reading;
     const handlers = new Map();
     let pending;
     globalThis.requestAnimationFrame = fn => { pending = fn; return 1; };
@@ -153,46 +154,45 @@ test('阅读进度、输入和选区按活动编辑器更新，切走后移除�
         on: (name, fn) => handlers.set(name, fn),
         off: (name, fn) => { assert.equal(handlers.get(name), fn); handlers.delete(name); },
     };
-    const release = bindReadingStatus(label, editor);
+    const release = bindReadingStatus(editor, next => { reading = next; });
     pending();
-    assert.ok(label.hidden);
+    assert.deepEqual(describeCorner({ reading }), ['edit', '4', 'statusBar.wordTotal4']);
     pane.scrollHeight = 1500;
     pane.scrollTop = 420;
     pane.dispatchEvent(new Event('scroll'));
     pending();
-    assert.equal(label.textContent, '42%');
+    assert.equal(describeCorner({ reading })[1], '42%');
     editor.isFocused = true;
     handlers.get('update')();
     pending();
-    assert.equal(label.textContent, 'statusBar.wordTotal4');
+    assert.deepEqual(describeCorner({ reading }), ['edit', '4', 'statusBar.wordTotal4']);
     editor.state.selection = { empty: false, from: 2, to: 7 };
     handlers.get('selectionUpdate')();
     pending();
-    assert.equal(label.textContent, 'statusBar.selected1');
+    assert.deepEqual(describeCorner({ reading }), ['textSelection', '1', 'statusBar.selected1']);
     assert.equal(countReadingWords('中英混排 Markdown 123！'), 6);
     handlers.get('blur')();
     release();
     pane.dispatchEvent(new Event('scroll'));
     assert.equal(handlers.size, 0);
     assert.equal(pending, null);
-    assert.ok(label.hidden);
     const bar = element();
-    bar.querySelector = selector => selector === '#readingStatus' ? label : null;
+    let latest;
     globalThis.document = { body: element() };
     const status = createStatusBarController({
-        statusBarElement: bar, statusBarProgressElement: element(), statusBarProgressTextElement: element(),
+        statusBarElement: bar,
+        corner: { render(model) { latest = model; }, attach() {}, close() {}, destroy() {} },
         statusBarFilePathElement: element(), statusBarWordCountElement: element(),
         statusBarLastModifiedElement: element(), fileService: {},
     });
     pane.scrollHeight = pane.clientHeight;
     editor.state.selection = { empty: true };
     status.setReadingContext('/a.md', editor);
-    assert.equal(handlers.size, 0);
-    status.toggleStatusBarVisibility();
     pending();
-    assert.equal(label.textContent, 'statusBar.wordTotal4');
+    assert.equal(latest.reading.value, 4);
+    assert.equal(bar.hidden, false);
     status.toggleStatusBarVisibility();
-    assert.ok(label.hidden);
+    assert.ok(bar.hidden);
     assert.equal(handlers.size, 0);
     status.teardown();
 });
@@ -201,24 +201,42 @@ test('隐藏状态栏仍可取消任务，任务结束及其他文档保存不�
     storage();
     globalThis.document = { body: element() };
     const bar = element();
-    const task = element();
-    bar.querySelector = selector => selector === '#statusBarTask' ? task : null;
+    let latest;
     const status = createStatusBarController({
-        statusBarElement: bar, statusBarProgressElement: element(), statusBarProgressTextElement: element(),
+        statusBarElement: bar,
+        corner: { render(model) { latest = model; }, attach() {}, close() {}, destroy() {} },
         statusBarFilePathElement: element(), statusBarWordCountElement: element(),
         statusBarLastModifiedElement: element(), fileService: {},
     });
+    status.setReadingContext('/a.md', null);
     status.setStatusBarVisibility(true);
     assert.equal(bar['aria-hidden'], 'true');
     let cancelled = false;
     status.setTask('Running', () => { cancelled = true; });
     assert.ok(!bar['aria-hidden']);
-    task.dispatchEvent(new Event('click'));
+    assert.equal(cancelled, false);
+    assert.equal(latest.feedback.action, 'generate');
+    latest.feedback.cancel();
     assert.ok(cancelled);
     status.showProgress('Conflict', { state: 'error', path: '/a.md' });
+    const job = status.beginTask('export', 'PNG', () => {});
+    assert.equal(latest.feedback.state, 'unsaved');
+    assert.equal(latest.tasks.length, 2);
     status.setTask(null, null);
+    status.setReadingContext('/b.md', null);
+    assert.equal(latest.feedback.action, 'export');
+    job.committing();
+    assert.equal(latest.feedback.cancel, null);
+    job.finish();
+    assert.ok(bar.hidden);
+    status.setReadingContext('/a.md', null);
+    assert.equal(latest.feedback.state, 'unsaved');
     status.clearSaveError('/b.md');
     assert.ok(bar.classList.contains('has-feedback'));
+    status.copyResult('/a.md', true);
+    assert.equal(latest.feedback.state, 'success');
+    status.hideProgress();
+    assert.equal(latest.feedback.state, 'unsaved');
     status.clearSaveError('/a.md');
     assert.equal(bar['aria-hidden'], 'true');
     assert.ok(!bar.classList.contains('has-feedback'));
@@ -248,4 +266,20 @@ test('Classic 从单篇到多篇不改变侧栏，临时搜索和切换皮肤不
     controls.toggleSidebarVisibility();
     controls.syncSidebarLayout({ ...one, tabs: 2 });
     assert.equal(hidden(), false);
+});
+
+test('章节位置随文稿滚动保持一致，跳过空白和折叠标题', () => {
+    const pane = { scrollTop: 100, scrollHeight: 1400, clientHeight: 400, getBoundingClientRect: () => ({ top: 50 }) };
+    const heading = (textContent, y, hidden = false) => ({
+        textContent, getClientRects: () => hidden ? [] : [{}],
+        getBoundingClientRect: () => ({ top: 50 + y - pane.scrollTop }),
+    });
+    const firstElementChild = heading('标题', 65);
+    const dom = { firstElementChild, querySelectorAll: () => [
+        firstElementChild, heading(' ', 120), heading('隐藏', 230, true), heading('第二节', 428),
+    ] };
+    const sections = readingChapters(dom, pane);
+    assert.deepEqual(sections, [{ label: '标题', top: 0, percent: 0 }, { label: '第二节', top: 400, percent: 40 }]);
+    pane.scrollTop = 500;
+    assert.deepEqual(readingChapters(dom, pane), sections);
 });

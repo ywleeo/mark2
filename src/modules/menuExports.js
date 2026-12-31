@@ -9,9 +9,24 @@ import {
     formatTimestampForFilename,
 } from '../utils/exportUtils.js';
 import { captureScreenshot } from '../api/native.js';
+import { t } from '../i18n/index.js';
+
+// 生成快照无法中途终止。准备期间取消会丢弃结果，保证不写文件、不唤起打印。
+function beginExport(status, message) {
+    let cancelled = false;
+    const task = status?.beginTask?.('export', message, () => {
+        cancelled = true;
+        task.finish();
+    });
+    return {
+        get cancelled() { return cancelled; },
+        committing: () => task?.committing(),
+        finish: () => task?.finish(),
+    };
+}
 
 export async function exportCurrentViewToImage({ statusBarController }) {
-    let progressShown = false;
+    let job;
     try {
         const defaultPath = await buildDefaultScreenshotPath();
         const targetPath = await save({
@@ -29,35 +44,28 @@ export async function exportCurrentViewToImage({ statusBarController }) {
             return;
         }
 
-        statusBarController?.showProgress?.('正在导出 PNG…');
-        progressShown = true;
-
+        job = beginExport(statusBarController, t('corner.exporting', { format: 'PNG' }));
         const dataUrl = await captureViewContent();
+        if (job.cancelled) return;
+        job.committing();
         await captureScreenshot(targetPath, dataUrl);
 
-        statusBarController?.showProgress?.('PNG 已保存：' + targetPath, { state: 'success' });
-        statusBarController?.hideProgress?.({ delay: 2200 });
-        progressShown = false;
+        statusBarController?.showProgress?.(t('corner.exported', { format: 'PNG' }), { state: 'success' });
     } catch (error) {
+        if (job?.cancelled) return;
         console.error('生成截图失败', error);
-        if (progressShown) {
-            statusBarController?.hideProgress?.();
-            progressShown = false;
-        }
         const reason = error?.message || String(error);
         await message('生成截图失败: ' + reason, {
             title: '截图失败',
             kind: 'error',
         });
     } finally {
-        if (progressShown) {
-            statusBarController?.hideProgress?.();
-        }
+        job?.finish();
     }
 }
 
 export async function exportCurrentViewToMobileImage({ statusBarController }) {
-    let progressShown = false;
+    let job;
     try {
         const timestamp = formatTimestampForFilename(new Date());
         const fileName = `Mark2-Mobile-${timestamp}.png`;
@@ -74,39 +82,35 @@ export async function exportCurrentViewToMobileImage({ statusBarController }) {
         });
         if (!targetPath) return;
 
-        statusBarController?.showProgress?.('正在导出手机图片…');
-        progressShown = true;
-
+        job = beginExport(statusBarController, t('corner.exporting', { format: 'PNG' }));
         const dataUrl = await captureViewContent({ mobile: true });
+        if (job.cancelled) return;
+        job.committing();
         await captureScreenshot(targetPath, dataUrl);
 
-        statusBarController?.showProgress?.('手机图片已保存：' + targetPath, { state: 'success' });
-        statusBarController?.hideProgress?.({ delay: 2200 });
-        progressShown = false;
+        statusBarController?.showProgress?.(t('corner.exported', { format: 'PNG' }), { state: 'success' });
     } catch (error) {
+        if (job?.cancelled) return;
         console.error('生成手机图片失败', error);
-        if (progressShown) {
-            statusBarController?.hideProgress?.();
-            progressShown = false;
-        }
         await message('生成手机图片失败: ' + (error?.message || String(error)), {
             title: '导出失败',
             kind: 'error',
         });
     } finally {
-        if (progressShown) statusBarController?.hideProgress?.();
+        job?.finish();
     }
 }
 
 export async function exportCurrentViewToPdf({ activeViewMode, statusBarController }) {
+    const job = beginExport(statusBarController, t('corner.printing'));
     try {
-        statusBarController?.showProgress?.('正在准备打印…');
 
         const { htmlContent, cssContent, htmlAttributes } = await collectContentForPdf(
             activeViewMode,
             { pageFormat: 'a4' }
         );
 
+        if (job.cancelled) return;
         // 构建完整的 HTML 文档
         const attrString = Object.entries(htmlAttributes || {})
             .map(([key, value]) => `${key}="${value}"`)
@@ -137,19 +141,21 @@ export async function exportCurrentViewToPdf({ activeViewMode, statusBarControll
         const tempFileName = `mark2-print-${timestamp}.html`;
         const tempFilePath = await join(tempDirPath, tempFileName);
 
+        if (job.cancelled) return;
+        job.committing();
         await writeTextFile(tempFilePath, fullHtml);
-
-        statusBarController?.hideProgress?.();
 
         // 用系统浏览器打开临时文件
         await invoke('open_path_in_browser', { path: tempFilePath });
 
     } catch (error) {
+        if (job?.cancelled) return;
         console.error('准备打印失败', error);
-        statusBarController?.hideProgress?.();
         await message('准备打印失败: ' + (error?.message || String(error)), {
             title: '打印失败',
             kind: 'error',
         });
+    } finally {
+        job.finish();
     }
 }

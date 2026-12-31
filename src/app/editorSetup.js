@@ -36,7 +36,7 @@ export function createEditorCallbacks({
             scheduleDocumentSnapshotSync();
             untitledPersistence.schedule();
         },
-        onAutoSaveSuccess: async ({ skipped, filePath }) => {
+        onAutoSaveSuccess: async ({ skipped, filePath, pendingChanges }) => {
             if (skipped) {
                 return;
             }
@@ -45,7 +45,9 @@ export function createEditorCallbacks({
             if (!targetPath) {
                 return;
             }
-            appState.getStatusBarController?.()?.clearSaveError?.(targetPath);
+            const status = appState.getStatusBarController?.();
+            if (pendingChanges) status?.clearSaveError?.(targetPath);
+            else status?.saved?.(targetPath, { automatic: true });
             const editor = editorRegistry.getMarkdownEditor();
             const codeEditor = editorRegistry.getCodeEditor();
             const activeViewMode = appState.getActiveViewMode();
@@ -65,16 +67,16 @@ export function createEditorCallbacks({
             }
             scheduleDocumentSnapshotSync();
         },
-        onAutoSaveError: (error) => {
+        onAutoSaveError: (error, filePath) => {
             if (isExternalModificationConflict(error)) {
                 appState.getStatusBarController?.()?.showProgress?.(
                     t('fileConflict.autoSaveBlocked'),
-                    { state: 'error', path: appState.getCurrentFile() }
+                    { state: 'error', path: filePath || appState.getCurrentFile() }
                 );
                 return;
             }
             appState.getStatusBarController?.()?.showProgress?.(
-                t('statusBar.saveError'), { state: 'error', path: appState.getCurrentFile() }
+                t('statusBar.saveError'), { state: 'error', path: filePath || appState.getCurrentFile() }
             );
             console.error('自动保存失败:', error);
         },

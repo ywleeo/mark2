@@ -1015,7 +1015,7 @@ export class CodeEditor {
         }
         if (this.documentSessions?.hasExternalConflict?.(this.currentFile)) {
             const error = createExternalModificationConflict(this.currentFile);
-            Promise.resolve(this.callbacks.onAutoSaveError?.(error)).catch(callbackError => {
+            Promise.resolve(this.callbacks.onAutoSaveError?.(error, this.currentFile)).catch(callbackError => {
                 console.warn('[CodeEditor] 自动保存错误回调失败', callbackError);
             });
             return;
@@ -1097,7 +1097,7 @@ export class CodeEditor {
                 console.warn('[CodeEditor] 自动保存回调失败', error);
             });
         } else {
-            Promise.resolve(this.callbacks.onAutoSaveError?.(saveError)).catch(error => {
+            Promise.resolve(this.callbacks.onAutoSaveError?.(saveError, filePath)).catch(error => {
                 console.warn('[CodeEditor] 自动保存错误回调失败', error);
             });
         }

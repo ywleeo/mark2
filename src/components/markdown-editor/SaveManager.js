@@ -147,7 +147,7 @@ export class SaveManager {
         if (this.documentSessions?.hasExternalConflict?.(targetFile)) {
             this.lastSaveError = createExternalModificationConflict(targetFile);
             if (reason === 'auto') {
-                Promise.resolve(this.callbacks.onAutoSaveError?.(this.lastSaveError)).catch(error => {
+                Promise.resolve(this.callbacks.onAutoSaveError?.(this.lastSaveError, targetFile)).catch(error => {
                     console.warn('[SaveManager] 自动保存错误回调失败', error);
                 });
             }
@@ -245,7 +245,7 @@ export class SaveManager {
                     console.warn('[SaveManager] 自动保存回调失败', error);
                 });
             } else {
-                Promise.resolve(this.callbacks.onAutoSaveError?.(this.lastSaveError)).catch(error => {
+                Promise.resolve(this.callbacks.onAutoSaveError?.(this.lastSaveError, targetFile)).catch(error => {
                     console.warn('[SaveManager] 自动保存错误回调失败', error);
                 });
             }

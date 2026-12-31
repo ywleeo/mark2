@@ -30,7 +30,7 @@
 }
 
 .content-wrapper:has(> .ai-file-task-sidebar.is-visible) > .status-bar {
-    grid-area: 4 / 1 / 5 / 3;
+    grid-area: 4 / 1 / 5 / 2;
 }
 
 .ai-file-task-sidebar {

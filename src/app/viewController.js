@@ -198,14 +198,15 @@ export function createViewController(options = {}) {
     }
 
     function updateZoomDisplayForActiveView() {
-        const mode = getActiveViewMode();
+        const context = options.getZoomContext?.();
+        const mode = context?.viewMode ?? getActiveViewMode();
         const statusBar = getStatusBar();
         statusBar?.setZoomVisibility?.(isZoomSupportedView(mode));
         if (!statusBar || !isZoomSupportedView(mode)) {
             return;
         }
         if (mode === 'pdf') {
-            const pdfViewer = options.getPdfViewer?.();
+            const pdfViewer = context ? context.editorRegistry.getPdfViewer?.() : options.getPdfViewer?.();
             const zoomState = pdfViewer?.getZoomState?.() || getPdfZoomState();
             if (zoomState) {
                 setPdfZoomState(zoomState);
@@ -251,8 +252,10 @@ export function createViewController(options = {}) {
     }
 
     function handleZoomControl(delta) {
-        if (getActiveViewMode() === 'pdf') {
-            void options.getPdfViewer?.()?.adjustZoomScale?.(delta);
+        const context = options.getZoomContext?.();
+        if ((context?.viewMode ?? getActiveViewMode()) === 'pdf') {
+            const viewer = context ? context.editorRegistry.getPdfViewer?.() : options.getPdfViewer?.();
+            void viewer?.adjustZoomScale?.(delta);
             return;
         }
         adjustContentZoom(delta);

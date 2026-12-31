@@ -396,8 +396,10 @@ export function createFileOperations({
                 return false;
             }
             await fileService.writeText(targetPath, content);
+            getStatusBarController?.()?.copyResult?.(currentFile, true);
             return true;
         } catch (err) {
+            getStatusBarController?.()?.copyResult?.(currentFile, false, getReadableErrorMessage(err));
             console.error('[SaveAs] 另存为失败:', err);
             return false;
         }
@@ -454,8 +456,9 @@ export function createFileOperations({
                 throw error;
             }
             if (result && stillCurrent()) {
-                getStatusBarController?.()?.clearSaveError?.(currentFile);
                 const stillDirty = editor.hasUnsavedChanges?.() || false;
+                if (stillDirty) getStatusBarController?.()?.clearSaveError?.(currentFile);
+                else getStatusBarController?.()?.saved?.(currentFile);
                 saveCurrentEditorContentToCache();
                 await documentRegistry.refreshModifiedTime?.(currentFile);
                 await updateWindowTitle();
@@ -525,8 +528,9 @@ export function createFileOperations({
                         codeEditor.setPositionOnly(position.lineNumber, position.column);
                     }
                 }
-                getStatusBarController?.()?.clearSaveError?.(currentFile);
                 const stillDirty = codeEditor.markSaved(content, saveToken);
+                if (stillDirty) getStatusBarController?.()?.clearSaveError?.(currentFile);
+                else getStatusBarController?.()?.saved?.(currentFile);
                 if (stillDirty) {
                     codeEditor.scheduleAutoSave?.();
                 }
@@ -554,7 +558,9 @@ export function createFileOperations({
                     error,
                 });
                 conflictResolution.complete(false);
-                alert('保存失败: ' + error);
+                getStatusBarController?.()?.showProgress?.(
+                    getReadableErrorMessage(error), { state: 'error', path: currentFile },
+                );
                 return false;
             } finally {
                 if (ownsSaveLock) codeEditor.isSaving = false;
@@ -858,7 +864,7 @@ export function createFileOperations({
             // PPTX 暂时保留导入流程；DOCX/电子表格直接进入只读原格式预览。
             if (importAsUntitled && initialViewMode === 'pptx') {
                 const statusBar = getStatusBarController?.();
-                statusBar?.showProgress?.('正在读取文件…');
+                const loading = statusBar?.beginTask?.('load', t('corner.loading'));
                 try {
                     const fileData = await documentRegistry.getFileContent(filePath, { skipCache: forceReload });
                     if (shouldAbort('import-read')) return;
@@ -872,7 +878,7 @@ export function createFileOperations({
                         },
                     });
                 } finally {
-                    statusBar?.hideProgress?.();
+                    loading?.finish();
                 }
                 return;
             }

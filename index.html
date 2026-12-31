@@ -78,6 +78,7 @@
     <link rel="stylesheet" href="/styles/scheme-ornaments.css">
     <link rel="stylesheet" href="/styles/menus.css">
     <link rel="stylesheet" href="/styles/controls.css">
+    <link rel="stylesheet" href="/styles/page-corner.css">
 </head>
 <body>
     <!-- 自定义标题栏 -->
@@ -155,30 +156,33 @@
             </div>
         </div>
 
-        <!-- 状态栏 -->
-        <div id="statusBar" class="status-bar" role="status" aria-live="polite">
-            <span id="readingStatus" aria-live="off" hidden></span>
-            <button id="statusBarTask" type="button" hidden></button>
-            <div id="statusBarPath" class="status-item status-item-path"></div>
-            <div id="statusBarProgress" class="status-item status-item-progress" aria-hidden="true">
-                <span class="status-progress-indicator" aria-hidden="true"></span>
-                <span id="statusBarProgressText" class="status-progress-text"></span>
-                <button id="dismissProgress" type="button" hidden data-shell-icon="close"></button>
-            </div>
-            <div id="statusBarZoom" class="status-item status-item-zoom">
-                <button type="button" class="status-zoom-btn" data-zoom="out" aria-label="缩小" data-shell-icon="minus"></button>
-                <span id="statusBarZoomValue" class="status-zoom-value">100%</span>
-                <button type="button" class="status-zoom-btn" data-zoom="in" aria-label="放大" data-shell-icon="plus"></button>
-            </div>
-            <div id="statusBarPageInfo" class="status-item status-item-page"></div>
-            <div id="statusBarWordCount" class="status-item status-item-word-count"></div>
-            <div id="statusBarLastModified" class="status-item status-item-last-modified"></div>
-            <button type="button" id="statusBarToc" class="status-item status-toc-btn" title="显示/隐藏目录" data-shell-icon="toc"></button>
-            <button type="button" id="statusBarAiTask" class="status-item status-ai-task-btn" title="AI 处理当前文档">
-                <span class="status-ai-task-btn__label">AI</span>
-            </button>
+        <!-- 页角随焦点栏移动。面板独立于正文，避免进入选区和导出。 -->
+        <div id="statusBar" class="status-bar" hidden>
+            <button type="button" id="readingStatus" aria-controls="cornerPanel" aria-expanded="false" aria-haspopup="dialog"></button>
+            <span id="cornerAnnouncement" role="status" aria-live="polite"></span>
         </div>
+    </div>
 
+    <div id="cornerPanel" role="dialog" class="corner-panel" hidden>
+        <div id="cornerDetails"></div>
+        <div id="cornerTools">
+            <div id="cornerFile">
+                <div id="statusBarPath"></div>
+                <div id="statusBarPageInfo"></div>
+                <div id="statusBarWordCount"></div>
+                <div id="statusBarLastModified"></div>
+            </div>
+            <div class="corner-controls">
+                <div id="statusBarZoom">
+                    <span></span>
+                    <button type="button" class="status-zoom-btn" data-zoom="out" aria-label="缩小" data-shell-icon="minus"></button>
+                    <button type="button" id="statusBarZoomValue">100%</button>
+                    <button type="button" class="status-zoom-btn" data-zoom="in" aria-label="放大" data-shell-icon="plus"></button>
+                </div>
+                <button type="button" id="statusBarToc" aria-label="显示/隐藏目录" data-shell-icon="toc"></button>
+                <button type="button" id="statusBarAiTask">AI</button>
+            </div>
+        </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

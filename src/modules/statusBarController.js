@@ -9,8 +9,7 @@ export function createStatusBarController({
     statusBarFilePathElement,
     statusBarWordCountElement,
     statusBarLastModifiedElement,
-    statusBarProgressElement,
-    statusBarProgressTextElement,
+    corner,
     statusBarZoomElement = null,
     statusBarZoomValueElement = null,
     statusBarZoomInButton = null,
@@ -24,7 +23,7 @@ export function createStatusBarController({
         || !statusBarFilePathElement
         || !statusBarWordCountElement
         || !statusBarLastModifiedElement
-        || !statusBarProgressElement) {
+        || !corner) {
         throw new Error('缺少状态栏元素，无法初始化状态栏控制器');
     }
     if (!fileService) {
@@ -36,154 +35,159 @@ export function createStatusBarController({
     let progressHideTimer = null;
     let zoomControlsCleanup = null;
 
-    const reading = statusBarElement.querySelector?.('#readingStatus');
-    const task = statusBarElement.querySelector?.('#statusBarTask');
-    const dismiss = statusBarElement.querySelector?.('#dismissProgress');
-    let readingContext;
-    let cancelTask;
-    let errorPath;
-    const stopTaskListener = addClickHandler(task, () => cancelTask?.(), { preventDefault: true });
-    const stopDismissListener = addClickHandler(dismiss, () => hideProgress(), { preventDefault: true });
-    if (dismiss) dismiss.setAttribute('aria-label', t('common.close'));
+    let context;
+    let reading;
+    let notice;
+    let aiTask;
+    let lastPath;
+    let fileStats;
+    let zoom = '100%';
+    let zoomVisible = true;
+    let page = '';
+    const jobs = new Set();
+    const saveErrors = new Map();
+
+    function sync() {
+        const path = context ? context.path : lastPath;
+        const failure = saveErrors.get(path);
+        const tasks = [...jobs];
+        if (aiTask) tasks.push(aiTask);
+        // 优先显示当前文档的保存异常，任务仍能从同一面板取消。
+        const feedback = notice?.copyResult && notice.path === path ? notice
+            : failure || (notice?.state !== 'success' && notice) || tasks[0] || notice;
+        const hidden = !feedback && (isStatusBarHidden || !path || (context?.editor && !reading));
+        statusBarElement.hidden = Boolean(hidden);
+        statusBarElement.classList.toggle('has-feedback', Boolean(feedback));
+        if (hidden) {
+            statusBarElement.setAttribute('aria-hidden', 'true');
+            corner.close();
+            return;
+        }
+        statusBarElement.removeAttribute('aria-hidden');
+        corner.render({
+            path, reading, feedback, tasks, zoom: zoomVisible ? zoom : null, page,
+            stats: lastPath === path ? fileStats : null,
+            dismiss: () => hideProgress(),
+        });
+    }
 
     function setReadingContext(path, editor) {
-        if (!reading || (readingContext?.path === path && readingContext?.editor === editor)) return;
-        readingContext?.cleanup?.();
-        const active = Boolean(editor && !editor.isDestroyed && editor.view?.dom);
-        statusBarElement.classList.toggle('is-reading', active);
-        readingContext = { path, editor };
+        if (context && context.path === path && context.editor === editor) return;
+        context?.release?.();
+        corner.close();
+        reading = null;
+        if (lastPath !== path) {
+            statusBarFilePathElement.textContent = path || '';
+            statusBarFilePathElement.title = path || '';
+            statusBarWordCountElement.textContent = '';
+            statusBarLastModifiedElement.textContent = '';
+        }
+        context = { path, editor: editor && !editor.isDestroyed && editor.view?.dom ? editor : null };
+        if (notice?.path && path !== notice.path) hideProgress();
+        corner.attach(context.editor?.view.dom);
         syncReadingStatus();
+        sync();
     }
 
     function syncReadingStatus() {
-        if (!readingContext) return;
-        const { editor, cleanup } = readingContext;
-        const visible = !isStatusBarHidden && statusBarElement.classList.contains('reading-pinned')
-            && statusBarElement.classList.contains('is-reading') && !editor.isDestroyed;
-        if (visible && !cleanup) {
-            readingContext.cleanup = bindReadingStatus(reading, editor, { pinned: true });
-        } else if (!visible && cleanup) {
-            cleanup();
-            readingContext.cleanup = null;
+        if (!context?.editor) return;
+        if (isStatusBarHidden) {
+            context.release?.();
+            context.release = null;
+            reading = null;
+        } else if (!context.release) {
+            context.release = bindReadingStatus(context.editor, next => {
+                reading = next;
+                sync();
+            });
         }
     }
 
-    function syncFeedback() {
-        const feedback = Boolean(cancelTask) || statusBarProgressElement.classList.contains('is-active');
-        statusBarElement.classList.toggle('has-feedback', feedback);
-        if (isStatusBarHidden && !feedback) statusBarElement.setAttribute('aria-hidden', 'true');
-        else statusBarElement.removeAttribute('aria-hidden');
-    }
-
-    // 任务独立于保存错误，后台任务结束不应清空错误提示。
     function setTask(message, cancel) {
-        cancelTask = cancel;
-        if (task) {
-            task.textContent = cancel ? message + ' · ' + t('aiFileTask.stop') : '';
-            task.hidden = !cancel;
-        }
-        syncFeedback();
+        aiTask = cancel ? { message, cancel, state: 'busy', action: 'generate' } : null;
+        sync();
+    }
+
+    // 每个任务单独结束。已提交给系统的写入不能再取消。
+    function beginTask(action, message, cancel) {
+        const job = { action, message, cancel, state: 'busy' };
+        jobs.add(job);
+        sync();
+        return {
+            committing() {
+                if (!jobs.has(job) || !job.cancel) return;
+                job.cancel = null;
+                corner.close();
+                sync();
+            },
+            finish() { if (jobs.delete(job)) sync(); },
+        };
     }
 
     function clearSaveError(path) {
-        if (path && errorPath === path) hideProgress();
+        if (path && saveErrors.delete(path)) sync();
+    }
+
+    function saved(path, { automatic = false } = {}) {
+        const recovered = saveErrors.has(path);
+        clearSaveError(path);
+        if (automatic && !recovered) return;
+        if (!isStatusBarHidden && path && path === (context ? context.path : lastPath) && !notice) {
+            showProgress(t('classic.savedState'), { state: 'success', path });
+        }
+    }
+
+    // 副本写入不改变原稿的未保存状态，短暂确认后仍保留处理入口。
+    function copyResult(path, success, reason) {
+        if (path !== context?.path || !saveErrors.has(path)) return;
+        window.clearTimeout(progressHideTimer);
+        notice = {
+            state: success ? 'success' : 'error',
+            message: success ? t('corner.copied') : [t('corner.copyFailed'), reason].filter(Boolean).join(' · '),
+            copyResult: true, path,
+        };
+        sync();
+        if (success) hideProgress({ delay: 1450 });
     }
 
     function setStatusBarVisibility(hidden) {
-        const body = document.body;
-        if (!body) {
-            return;
-        }
-
-        const nextHidden = Boolean(hidden);
-
-        if (nextHidden) {
-            body.classList.add('is-status-bar-hidden');
-        } else {
-            body.classList.remove('is-status-bar-hidden');
-        }
-
-        const visibilityChanged = nextHidden !== isStatusBarHidden;
-        isStatusBarHidden = nextHidden;
+        const changed = isStatusBarHidden !== Boolean(hidden);
+        isStatusBarHidden = Boolean(hidden);
+        document.body.classList.toggle('is-status-bar-hidden', isStatusBarHidden);
         syncReadingStatus();
-        syncFeedback();
-
-        if (visibilityChanged && typeof onVisibilityChange === 'function') {
-            onVisibilityChange({ hidden: nextHidden });
-        }
+        sync();
+        if (changed) onVisibilityChange?.({ hidden: isStatusBarHidden });
     }
 
-    function showProgress(message = t('statusBar.processing'), { state, path } = {}) {
-        if (!statusBarProgressElement) {
+    function showProgress(message = t('statusBar.processing'), { state = 'busy', path, action = 'process' } = {}) {
+        if (state === 'error' && path) {
+            saveErrors.set(path, { message, path, state: 'unsaved' });
+            sync();
             return;
         }
-
+        if (state === 'success' && notice && notice.state !== 'success') return;
         window.clearTimeout(progressHideTimer);
-        progressHideTimer = null;
-
-        statusBarProgressElement.classList.add('is-active');
-        statusBarProgressElement.classList.remove('is-success', 'is-error');
-        if (state === 'success') {
-            statusBarProgressElement.classList.add('is-success');
-        }
-        if (state === 'error') {
-            statusBarProgressElement.classList.add('is-error');
-        }
-        statusBarProgressElement.removeAttribute('aria-hidden');
-        errorPath = state === 'error' ? path : null;
-        if (dismiss) dismiss.hidden = !['warning', 'error'].includes(state);
-        statusBarProgressElement.title = message;
-        syncFeedback();
-
-        if (statusBarProgressTextElement) {
-            statusBarProgressTextElement.textContent = message;
-        } else {
-            statusBarProgressElement.textContent = message;
-        }
-        if (state === 'success') hideProgress({ delay: 2200 });
+        notice = { message, state, action, path };
+        sync();
+        if (state === 'success') hideProgress({ delay: 1450 });
     }
 
     function hideProgress({ delay = 0 } = {}) {
-        if (!statusBarProgressElement) {
+        window.clearTimeout(progressHideTimer);
+        if (delay > 0) {
+            progressHideTimer = window.setTimeout(() => hideProgress(), delay);
             return;
         }
-
-        const clearState = () => {
-            statusBarProgressElement.classList.remove('is-active', 'is-success', 'is-error');
-            statusBarProgressElement.setAttribute('aria-hidden', 'true');
-            errorPath = null;
-            syncFeedback();
-            if (statusBarProgressTextElement) {
-                statusBarProgressTextElement.textContent = '';
-            } else {
-                statusBarProgressElement.textContent = '';
-            }
-        };
-
-        if (delay && delay > 0) {
-            window.clearTimeout(progressHideTimer);
-            progressHideTimer = window.setTimeout(() => {
-                clearState();
-                progressHideTimer = null;
-            }, delay);
-        } else {
-            window.clearTimeout(progressHideTimer);
-            progressHideTimer = null;
-            clearState();
-        }
+        notice = null;
+        sync();
     }
 
     function toggleStatusBarVisibility() {
-        if (statusBarElement.classList.contains('is-reading')
-            && !statusBarElement.classList.contains('reading-pinned')) {
-            statusBarElement.classList.add('reading-pinned');
-            setStatusBarVisibility(false);
-            return;
-        }
         setStatusBarVisibility(!isStatusBarHidden);
     }
 
     function updateStatusBar({ filePath, wordCount, lineCount, lastModified, isDirty } = {}) {
+        if (context && filePath !== context.path) return;
         if (filePath && typeof filePath === 'string') {
             statusBarFilePathElement.textContent = filePath;
             statusBarFilePathElement.title = filePath;
@@ -191,6 +195,8 @@ export function createStatusBarController({
             statusBarFilePathElement.textContent = t('statusBar.noFile');
             statusBarFilePathElement.removeAttribute('title');
         }
+        fileStats = lineCount?.total != null ? { kind: 'lines', value: lineCount.total }
+            : wordCount != null ? { kind: 'words', value: wordCount.words ?? wordCount } : null;
         let statsText = '';
         if (typeof wordCount === 'object' && wordCount !== null) {
             // Markdown 文件：显示字数统计
@@ -201,7 +207,9 @@ export function createStatusBarController({
         } else if (typeof wordCount === 'number' && !Number.isNaN(wordCount)) {
             statsText = t('statusBar.wordTotal', { count: wordCount });
         }
+        lastPath = filePath;
         statusBarWordCountElement.textContent = statsText;
+        sync();
 
         if (lastModified && typeof lastModified === 'string') {
             statusBarLastModifiedElement.textContent = lastModified;
@@ -308,7 +316,9 @@ export function createStatusBarController({
     function updateZoomDisplay({ zoomValue = 1, canZoomIn = true, canZoomOut = true } = {}) {
         if (statusBarZoomValueElement) {
             const percent = Math.round((Number(zoomValue) || 1) * 100);
-            statusBarZoomValueElement.textContent = `${percent}%`;
+            zoom = percent + '%';
+            statusBarZoomValueElement.textContent = zoom;
+            sync();
         }
         if (statusBarZoomInButton) {
             statusBarZoomInButton.disabled = !canZoomIn;
@@ -322,13 +332,17 @@ export function createStatusBarController({
         if (!statusBarZoomElement) {
             return;
         }
+        zoomVisible = isVisible;
         statusBarZoomElement.style.display = isVisible ? '' : 'none';
+        sync();
     }
 
     function setPageInfo(text = '') {
         if (!statusBarPageInfoElement) {
             return;
         }
+        page = text;
+        sync();
         if (text && text.length > 0) {
             statusBarPageInfoElement.textContent = text;
             statusBarPageInfoElement.style.display = '';
@@ -444,19 +458,12 @@ export function createStatusBarController({
         }
     }
 
-    function teardownProgress() {
-        if (!statusBarProgressElement) {
-            return;
-        }
-        window.clearTimeout(progressHideTimer);
-        progressHideTimer = null;
-        hideProgress();
-    }
-
     function teardown() {
-        readingContext?.cleanup?.();
-        stopTaskListener?.();
-        stopDismissListener?.();
+        context?.release?.();
+        window.clearTimeout(progressHideTimer);
+        jobs.clear();
+        saveErrors.clear();
+        corner.destroy();
         if (statusBarPathCleanup) {
             statusBarPathCleanup();
             statusBarPathCleanup = null;
@@ -465,12 +472,15 @@ export function createStatusBarController({
             zoomControlsCleanup();
             zoomControlsCleanup = null;
         }
-        teardownProgress();
+
     }
 
     return {
         setReadingContext,
         setTask,
+        beginTask,
+        saved,
+        copyResult,
         clearSaveError,
         setStatusBarVisibility,
         toggleStatusBarVisibility,

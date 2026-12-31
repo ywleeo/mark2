@@ -68,6 +68,7 @@ export function createWindowLifecycle({
                     : '';
             }
 
+            if (currentFile !== appState.getCurrentFile() || activeViewMode !== appState.getActiveViewMode()) return;
             statusBarController?.updateStatusBar({
                 filePath: currentFile,
                 wordCount,

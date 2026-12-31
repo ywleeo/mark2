@@ -4,6 +4,7 @@
  */
 
 import { requireElementById, requireElementWithin } from './domHelpers.js';
+import { createPageCorner } from '../components/PageCorner.js';
 import { createStatusBarController } from '../modules/statusBarController.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { ZOOM_STEP } from './viewController.js';
@@ -23,12 +24,11 @@ export function setupStatusBar({
     handleZoomControl,
     updateZoomDisplayForActiveView,
     onAiDocumentTask,
+    retrySave, saveCopy, canSaveCopy, resetZoom,
     getCurrentFile = () => appState.getCurrentFile(),
 }) {
     const statusBarElement = requireElementById('statusBar', '未找到状态栏元素 statusBar');
     const statusBarFilePathElement = requireElementById('statusBarPath', '状态栏缺少文件路径区域');
-    const statusBarProgressElement = requireElementById('statusBarProgress', '状态栏缺少进度区域');
-    const statusBarProgressTextElement = requireElementById('statusBarProgressText', '状态栏缺少进度文本区域');
     const statusBarWordCountElement = requireElementById('statusBarWordCount', '状态栏缺少字数区域');
     const statusBarLastModifiedElement = requireElementById('statusBarLastModified', '状态栏缺少更新日期区域');
     const statusBarZoomElement = requireElementById('statusBarZoom', '状态栏缺少缩放控件');
@@ -42,8 +42,7 @@ export function setupStatusBar({
         statusBarFilePathElement,
         statusBarWordCountElement,
         statusBarLastModifiedElement,
-        statusBarProgressElement,
-        statusBarProgressTextElement,
+        corner: createPageCorner({ bar: statusBarElement, retrySave, saveCopy, canSaveCopy, resetZoom }),
         statusBarZoomElement,
         statusBarZoomValueElement,
         statusBarZoomInButton,

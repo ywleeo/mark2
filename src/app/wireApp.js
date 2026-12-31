@@ -337,6 +337,7 @@ const viewController = createViewController({
     getStatusBarController: () => appState.getStatusBarController(),
     setActiveViewModeState: (mode) => { setActivePaneViewMode(mode); },
     getActiveViewModeState: () => appState.getActiveViewMode(),
+    getZoomContext: getActivePaneContext,
     setContentZoomState: (value) => { appState.setContentZoom(value); },
     getContentZoomState: () => appState.getContentZoom(),
     setPdfZoomStateState: (state) => { appState.setPdfZoomState(state); },

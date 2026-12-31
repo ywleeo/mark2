@@ -445,22 +445,6 @@
     color: var(--editorial-ink);
 }
 
-:root[data-app-skin='editorial'] .status-bar {
-    font-size: 10px;
-    font-family: Georgia, 'Songti SC', serif;
-    letter-spacing: 0.06em;
-    backdrop-filter: none;
-    border-top: 0;
-    padding-inline: 24px;
-}
-
-:root[data-app-skin='editorial'] .status-item-zoom { box-shadow: none; }
-:root[data-app-skin='editorial'] .status-zoom-btn {
-    border-radius: 2px;
-    background: transparent;
-    box-shadow: none;
-}
-
 :root[data-app-skin='editorial'] .toc-panel {
     --toc-panel-bg: var(--editorial-paper);
     border-left-color: var(--editorial-seam);

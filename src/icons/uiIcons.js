@@ -95,6 +95,7 @@ const paths = {
     redo: 'M15 5l6 6-6 6m5-6h-9q-7 0-8 8',
     cut: 'M9 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm0 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 9l13 11M8 15 21 4',
     paste: 'M9 5H5v16h14V5h-4M9 3h6v4H9ZM9 12h6m-6 4h4',
+    textSelection: 'M6 4H3v16h3M18 4h3v16h-3M9 7h6M12 7v10M9 17h6',
     select: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
     orderedList: 'M9 6h12M9 12h12M9 18h12M3 5l1-1v5M2 15q1-3 3-1t-3 5h4',
     taskList: 'M3 6l2 2 3-4m3 2h10M3 16l2 2 3-4m3 2h10',

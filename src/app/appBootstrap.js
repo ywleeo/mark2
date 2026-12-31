@@ -227,14 +227,19 @@ export function createAppBootstrap({
                 scheduleDocumentSnapshotSync();
             },
             onAutoSaveSuccess: async payload => {
-                appState.getStatusBarController?.()?.clearSaveError?.(payload?.filePath);
+                const status = appState.getStatusBarController?.();
+                if (payload?.pendingChanges) status?.clearSaveError(payload.filePath);
+                else if (!payload?.skipped) status?.saved(payload?.filePath, { automatic: true });
                 persistWorkspaceState();
             },
-            onAutoSaveError: error => {
+            onLoadError: error => appState.getStatusBarController?.()?.showProgress?.(
+                error?.message || String(error), { state: 'error' },
+            ),
+            onAutoSaveError: (error, filePath) => {
                 console.error('[SecondaryPane] 保存失败', error);
                 appState.getStatusBarController?.()?.showProgress?.(
                     `副栏保存失败: ${error?.message || error}`,
-                    { state: 'error', path: secondaryRuntime.getDocumentPath() },
+                    { state: 'error', path: filePath || secondaryRuntime.getDocumentPath() },
                 );
             },
             onLoaded: async ({ path }) => {
@@ -246,7 +251,10 @@ export function createAppBootstrap({
             },
             onReleased: ({ path }) => {
                 // 副栏独立打开的文档不经过主栏的 close 事件。
-                if (!documentManager.getDocumentByPath(path)) tocSidebarState.forget(path);
+                if (!documentManager.getDocumentByPath(path)) {
+                    tocSidebarState.forget(path);
+                    appState.getStatusBarController()?.clearSaveError(path);
+                }
                 appState.getFileTree()?.stopWatchingFile?.(path, {
                     ownerId: secondaryFileWatchOwner,
                 });
@@ -265,6 +273,7 @@ export function createAppBootstrap({
             const context = getActivePaneContext();
             // 焦点切换时先同步命令目标与视觉提示，不等待异步的文件修改时间查询。
             syncToolbarWithCurrentContext();
+            updateZoomDisplayForActiveView();
             paneLayout.refreshTitles();
             const activeRegistry = context.editorRegistry;
             const statusBar = appState.getStatusBarController();
@@ -514,7 +523,10 @@ export function createAppBootstrap({
                     || secondaryRuntime.getDocumentPath() === path);
             } else if (event?.type === 'close' && event.path) {
                 aiSidebarState.forget(event.path);
-                if (secondaryRuntime.getDocumentPath() !== event.path) tocSidebarState.forget(event.path);
+                if (secondaryRuntime.getDocumentPath() !== event.path) {
+                    tocSidebarState.forget(event.path);
+                    appState.getStatusBarController()?.clearSaveError(event.path);
+                }
             } else if (event?.type === 'rename' && event.oldPath && event.newPath) {
                 aiSidebarState.rename(event.oldPath, event.newPath);
             }
@@ -533,6 +545,14 @@ export function createAppBootstrap({
             aiFileTaskSidebar.destroy();
         });
 
+        async function saveFocusedDocument() {
+            if (paneManager.getFocusedPane().id !== 'secondary') return saveCurrentFile();
+            const path = secondaryRuntime.getDocumentPath();
+            const saved = await secondaryRuntime.save();
+            if (saved) appState.getStatusBarController()?.saved(path);
+            return saved;
+        }
+
         setupStatusBar({
             appState,
             appServices,
@@ -541,6 +561,21 @@ export function createAppBootstrap({
             handleZoomControl,
             updateZoomDisplayForActiveView,
             onAiDocumentTask: (path) => aiFileTaskSidebar.toggle({ path }),
+            resetZoom: () => {
+                if (getActivePaneContext().viewMode === 'pdf') {
+                    void getActivePaneContext().editorRegistry.getPdfViewer?.()?.setZoomScale(1);
+                } else setContentZoom(1);
+            },
+            retrySave: path => {
+                if (path !== getActivePaneContext().documentPath) return;
+                void saveFocusedDocument().catch(error => console.error('[PageCorner] 保存失败', error));
+            },
+            canSaveCopy: path => path === getActivePaneContext().documentPath
+                && paneManager.getFocusedPane().id !== 'secondary',
+            saveCopy: async path => {
+                if (path !== getActivePaneContext().documentPath || paneManager.getFocusedPane().id === 'secondary') return;
+                await saveCurrentFileAs();
+            },
             getCurrentFile: () => getActivePaneContext().documentPath,
         });
 
@@ -845,9 +880,7 @@ export function createAppBootstrap({
                 toggleFocusedSourceView: () => paneManager.getFocusedPane().id === 'secondary'
                     ? secondaryRuntime.toggleSourceMode()
                     : undefined,
-                saveFocusedDocument: () => paneManager.getFocusedPane().id === 'secondary'
-                    ? secondaryRuntime.save()
-                    : saveCurrentFile(),
+                saveFocusedDocument,
                 saveFocusedDocumentAs: () => paneManager.getFocusedPane().id === 'secondary'
                     ? rejectSecondaryPrimaryOnlyCommand('另存为')
                     : saveCurrentFileAs(),

@@ -4,7 +4,6 @@
     /* 紧凑标题栏为 macOS 原生窗口按钮保留 24px，标签行高度独立计算。 */
     --titlebar-height: 24px;
     --tabbar-min-height: 30px;
-    --status-bar-height: 28px;
     --scrollbar-size: 6px;
     --scrollbar-thumb-color: rgba(92, 92, 92, 0.679);
     --scrollbar-thumb-hover-color: rgba(82, 82, 82, 0.643);
@@ -551,8 +550,7 @@ body.is-dual-pane .pane-header--secondary {
     line-height: 1;
 }
 
-.tab:not(.is-ai-working) .tab-ai-indicator::before,
-.status-item-progress:is(.is-success, .is-error) .status-progress-indicator::before {
+.tab:not(.is-ai-working) .tab-ai-indicator::before {
     content: '';
     display: block;
     width: 14px;
@@ -579,8 +577,7 @@ body.is-dual-pane .pane-header--secondary {
     color: var(--tab-ai-error-color, #c94f47);
 }
 
-.tab.is-ai-error .tab-ai-indicator::before,
-.status-item-progress.is-error .status-progress-indicator::before {
+.tab.is-ai-error .tab-ai-indicator::before {
     mask-image: var(--mark2-icon-warning);
 }
 
@@ -856,200 +853,6 @@ body.is-dual-pane .document-pane.is-focused::after {
     text-align: center;
 }
 
-.status-bar {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 25px;
-    padding: 0 14px;
-    font-size: 11px;
-    line-height: 1.4;
-    color: var(--status-text, rgba(21, 23, 26, 0.7));
-    background: var(--status-bg, rgba(245, 246, 248, 0.94));
-    border-top: 1px solid var(--status-border, rgba(15, 23, 42, 0.06));
-    backdrop-filter: blur(10px);
-    -webkit-app-region: no-drag;
-    transition: color 0.15s ease, background 0.15s ease;
-}
-
-body.is-status-bar-hidden .status-bar {
-    display: none;
-}
-
-.status-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: inherit;
-    white-space: nowrap;
-}
-
-.status-item-path {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    opacity: 0.72;
-    transition: opacity 0.15s ease;
-}
-
-
-.status-item-word-count,
-.status-item-last-modified {
-    flex: 0 0 auto;
-    opacity: 0.78;
-    transition: opacity 0.15s ease;
-}
-
-.status-item-page {
-    min-width: 80px;
-    flex: 0 0 auto;
-    color: var(--status-muted, rgba(21, 23, 26, 0.6));
-    opacity: 0.72;
-    transition: opacity 0.15s ease;
-}
-
-.status-item-zoom {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    background: var(--status-pill-bg, rgba(226, 232, 240, 0.7));
-    border-radius: 999px;
-    box-shadow: inset 0 1px 0 var(--status-pill-shadow, rgba(255, 255, 255, 0.5));
-    opacity: 0.78;
-    transition: opacity 0.15s ease, background 0.15s ease;
-}
-
-.status-bar:hover .status-item-path,
-.status-bar:hover .status-item-word-count,
-.status-bar:hover .status-item-last-modified,
-.status-bar:hover .status-item-page,
-.status-bar:hover .status-item-zoom {
-    opacity: 1;
-}
-
-.status-ai-task-btn {
-    flex: 0 0 auto;
-    height: 100%;
-    padding: 0 6px;
-    border: none;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    opacity: 0.72;
-    transition: opacity 0.15s ease, color 0.15s ease;
-}
-
-.status-ai-task-btn:hover,
-.status-ai-task-btn.is-active {
-    opacity: 1;
-    color: var(--accent-color, #315fbe);
-}
-
-.status-ai-task-btn__label {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 18px;
-    height: 16px;
-    font-size: 11px;
-    font-weight: 760;
-    line-height: 1;
-    letter-spacing: 0.01em;
-}
-
-.status-zoom-btn {
-    padding: 0;
-    border: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    font-size: 12px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--status-pill-button-bg, rgba(255, 255, 255, 0.9));
-    color: var(--status-pill-button-text, rgba(21, 23, 26, 0.85));
-    box-shadow: 0 1px 2px var(--status-pill-button-shadow, rgba(15, 23, 42, 0.15));
-    transition: transform 0.1s ease, box-shadow 0.1s ease;
-}
-
-.status-zoom-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    box-shadow: none;
-}
-
-.status-zoom-btn:not(:disabled):hover {
-    background-color: var(--status-zoom-hover-bg, #f0f0f0);
-}
-
-.status-zoom-value {
-    min-width: 40px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    color: var(--status-text, rgba(21, 23, 26, 0.8));
-}
-
-.status-item-progress {
-    flex: 0 0 auto;
-    display: none;
-    align-items: center;
-    gap: 6px;
-    color: inherit;
-    transition: opacity 0.15s ease;
-}
-
-.status-item-progress.is-active {
-    display: inline-flex;
-}
-
-.status-progress-indicator {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    border: 2px solid var(--status-progress-border, rgba(107, 226, 117, 0.25));
-    border-top-color: var(--status-progress-active, rgba(107, 226, 117, 0.85));
-    animation: status-progress-spin 0.75s linear infinite;
-}
-
-.status-item-progress.is-success .status-progress-indicator,
-.status-item-progress.is-error .status-progress-indicator {
-    animation: none;
-    border: none;
-    width: auto;
-    height: auto;
-    font-size: 12px;
-}
-
-
-.status-item-progress.is-success .status-progress-indicator::before {
-    color: var(--status-success, rgba(107, 226, 117, 0.85));
-}
-
-.status-item-progress.is-error .status-progress-indicator::before {
-    color: var(--status-error, rgba(255, 99, 71, 0.8));
-}
-
-.status-progress-text {
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-@keyframes status-progress-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
-
 body.is-file-drop-hover {
     cursor: copy;
 }
@@ -1223,28 +1026,6 @@ body.is-internal-drag .content-wrapper::after {
 }
 .app-menu__item:hover > .app-menu__submenu { display: block; }
 
-/* 正文与源码分别使用阅读状态和原有状态栏。任务和错误独立于显隐偏好。 */
-.status-bar.is-reading > :not(#readingStatus, #statusBarTask, #statusBarProgress),
-body.is-status-bar-hidden .status-bar > :not(#statusBarTask, #statusBarProgress),
-.status-bar.is-reading:not(.has-feedback):has(#readingStatus[hidden]) {
-    display: none !important;
-}
-body.is-status-bar-hidden .status-bar.has-feedback { display: flex; }
-.status-bar.is-reading { justify-content: flex-end; font-variant-numeric: tabular-nums; }
-.status-bar.has-feedback .status-item-progress { min-width: 0; flex-shrink: 1; }
-.status-bar.has-feedback .status-progress-text { max-width: none; }
-#statusBarTask, #dismissProgress {
-    border: 0;
-    border-radius: 4px;
-    padding: 2px 6px;
-    background: color-mix(in srgb, currentColor 8%, transparent);
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-    white-space: nowrap;
-}
-#statusBarAiTask[hidden] { display: none; }
-
 /* 一张纸。单篇时复用标签的文件名与未保存状态，双栏、重命名仍用原来的文档栏。 */
 body:is(.is-paper-view, .is-paper-empty) { --titlebar-height: 32px; }
 body:is(.is-paper-view, .is-paper-empty) #titlebar {
@@ -1258,8 +1039,7 @@ body:is(.is-paper-view, .is-paper-empty) .titlebar-title { min-width: 0; padding
 body.is-paper-empty :is(#paneHeaderRow, #contentArea, .status-bar:not(.has-feedback)),
 #paperTitle,
 body.is-paper-view.is-single-article.is-sidebar-hidden #sidebarToggle,
-body.is-paper-view:not(.is-dual-pane):has(#paperTitle:not([hidden])) #paneHeaderRow:not(:has(.is-renaming)),
-.status-bar.is-reading:not(.has-feedback):not(.reading-pinned) { display: none; }
+body.is-paper-view:not(.is-dual-pane):has(#paperTitle:not([hidden])) #paneHeaderRow:not(:has(.is-renaming)) { display: none; }
 body.is-paper-view:not(.is-dual-pane) #paperTitle:not([hidden]) {
     position: absolute;
     left: 50%;
