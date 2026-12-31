@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t } from '../i18n/index.js';
 import { createSearchSnippet } from '../utils/workspaceSearchUtils.js';
@@ -34,7 +35,7 @@ export class WorkspaceSearchPanel {
                 <header class="workspace-search__header">
                     <h2>${t('workspaceSearch.title')}</h2>
                     <button class="workspace-search__close" type="button" data-action="close" title="${t('workspaceSearch.close')}" aria-label="${t('workspaceSearch.close')}">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                        ${actionIcon('close')}
                     </button>
                 </header>
                 <div class="workspace-search__query-row">

@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 
@@ -42,24 +43,18 @@ export class ImageModal {
         this.modal.innerHTML = `
             <div class="image-modal-backdrop"></div>
             <button class="image-modal-close" aria-label="Close">
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
-                     stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-                    <path d="M3 3l8 8M11 3l-8 8"/>
-                </svg>
+                ${actionIcon('close')}
             </button>
             <div class="image-modal-content">
                 <img class="image-modal-img" alt="" />
             </div>
             <div class="image-modal-controls">
-                <button class="image-modal-zoom-btn" data-action="zoom-out" aria-label="Zoom out">−</button>
+                <button class="image-modal-zoom-btn" data-action="zoom-out" aria-label="Zoom out">${actionIcon('minus')}</button>
                 <span class="image-modal-zoom-value">100%</span>
-                <button class="image-modal-zoom-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
+                <button class="image-modal-zoom-btn" data-action="zoom-in" aria-label="Zoom in">${actionIcon('plus')}</button>
                 <span class="image-modal-divider"></span>
                 <button class="image-modal-zoom-btn" data-action="download" aria-label="Download">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
-                         stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M7 2v7.5M3.5 7L7 10.5 10.5 7M2 12h10"/>
-                    </svg>
+                    ${actionIcon('download')}
                 </button>
             </div>
         `;

@@ -49,7 +49,6 @@ export async function openLicensesDialog() {
                placeholder="${t('licenses.searchPlaceholder')}" aria-label="${t('licenses.searchPlaceholder')}">
         <div class="licenses-list"></div>
         <div class="licenses-footer">
-            <span class="licenses-credit">Uicons by <a class="licenses-credit-link" href="https://www.flaticon.com/uicons">Flaticon</a></span>
             <span class="licenses-count"></span>
         </div>
     `;
@@ -74,7 +73,6 @@ export async function openLicensesDialog() {
     addClickHandler(overlay, (event) => {
         if (event.target === overlay) close();
     });
-    openInBrowser(dialog.querySelector('.licenses-credit-link'));
 
     let data;
     try {

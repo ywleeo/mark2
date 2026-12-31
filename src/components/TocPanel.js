@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { revealSection } from './markdown-editor/sectionFolds.js';
 import { t } from '../i18n/index.js';
@@ -64,12 +65,7 @@ export class TocPanel {
         header.innerHTML = `
             <span class="toc-panel__title">${t('toc.title')}</span>
             <button type="button" class="toc-panel__toggle-position" title="${t('toc.togglePosition')}" aria-label="${t('toc.togglePosition')}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4" y="5" width="16" height="14" rx="3" />
-                    <path d="M8 12h8" />
-                    <path d="m10.5 9.5-2.5 2.5 2.5 2.5" />
-                    <path d="m13.5 9.5 2.5 2.5-2.5 2.5" />
-                </svg>
+                ${actionIcon('swapSide')}
             </button>
         `;
         const toggleBtn = header.querySelector('.toc-panel__toggle-position');

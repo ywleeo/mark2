@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { createCompactFileNameElement } from '../../utils/fileNameDisplay.js';
 import { getFileIconSvg } from '../../utils/fileIcons.js';
@@ -31,42 +32,23 @@ export class FileTreeRenderer {
         header.className = `tree-folder-header ${isRoot ? 'root' : ''}`;
         header.title = name;
 
-        const folderIconClosed = `
-            <svg class="tree-folder-icon tree-folder-icon-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-            </svg>
-        `;
+        const folderIconClosed = actionIcon('folderClosed', { className: 'tree-folder-icon tree-folder-icon-closed' });
 
-        const folderIconOpen = `
-            <svg class="tree-folder-icon tree-folder-icon-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/>
-            </svg>
-        `;
+        const folderIconOpen = actionIcon('folder', { className: 'tree-folder-icon tree-folder-icon-open' });
 
-        const expandIcon = `
-            <svg class="tree-expand-icon" width="10" height="10" viewBox="0 0 10 10">
-                <path d="M2 3 L5 6 L8 3" stroke="currentColor" stroke-width="1.5" fill="none"/>
-            </svg>
-        `;
+        const expandIcon = actionIcon('down', { size: 12, className: 'tree-expand-icon' });
 
         const rootActions = isRoot
             ? `
                 <div class="root-folder-actions">
                     <button class="root-folder-action-btn move-up-btn" type="button" title="上移">
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="18 15 12 9 6 15"/>
-                        </svg>
+                        ${actionIcon('up', { size: 14 })}
                     </button>
                     <button class="root-folder-action-btn move-down-btn" type="button" title="下移">
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"/>
-                        </svg>
+                        ${actionIcon('down', { size: 14 })}
                     </button>
                     <button class="root-folder-action-btn close-folder-btn" type="button" title="移除文件夹">
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-                            <line x1="18" y1="6" x2="6" y2="18"/>
-                            <line x1="6" y1="6" x2="18" y2="18"/>
-                        </svg>
+                        ${actionIcon('close', { size: 14 })}
                     </button>
                 </div>
             `
@@ -427,10 +409,7 @@ export class FileTreeRenderer {
                         title="${t('workspaceSearch.title')}"
                         aria-label="${t('workspaceSearch.title')}"
                     >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="7"/>
-                            <path d="m20 20-4-4"/>
-                        </svg>
+                        ${actionIcon('search')}
                     </button>
                 </div>
             </div>
@@ -442,9 +421,7 @@ export class FileTreeRenderer {
                     <span class="section-has-items-hint" aria-hidden="true"></span>
                     <div class="section-header-actions">
                         <span class="section-collapse-indicator" aria-hidden="true">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M2.5 4.5 6 8l3.5-3.5"/>
-                            </svg>
+                            ${actionIcon('down', { size: 14 })}
                         </span>
                         <button
                             class="section-action-btn"
@@ -453,10 +430,7 @@ export class FileTreeRenderer {
                             title="${t('sidebar.openFile')}"
                             aria-label="${t('sidebar.openFile')}"
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                <path d="M14 2v6h6"/>
-                            </svg>
+                            ${actionIcon('file')}
                         </button>
                     </div>
                 </div>
@@ -471,9 +445,7 @@ export class FileTreeRenderer {
                     <span class="section-has-items-hint" aria-hidden="true"></span>
                     <div class="section-header-actions">
                         <span class="section-collapse-indicator" aria-hidden="true">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M2.5 4.5 6 8l3.5-3.5"/>
-                            </svg>
+                            ${actionIcon('down', { size: 14 })}
                         </span>
                         <button
                             class="section-action-btn"
@@ -482,10 +454,7 @@ export class FileTreeRenderer {
                             title="${t('sidebar.openFolder')}"
                             aria-label="${t('sidebar.openFolder')}"
                         >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/>
-                                <path d="M3 9h18l-1.4 9.1A2 2 0 0 1 17.62 20H6.38a2 2 0 0 1-1.98-1.9z"/>
-                            </svg>
+                            ${actionIcon('folder')}
                         </button>
                     </div>
                 </div>

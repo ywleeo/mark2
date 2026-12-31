@@ -31,9 +31,7 @@ export class ToolbarAiMenu {
         trigger.setAttribute('aria-haspopup', 'menu');
         trigger.innerHTML = `
             <span class="toolbar-button__icon">${icon}</span>
-            <svg class="toolbar-select__arrow" width="10" height="10" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M6 8L10 12L14 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            ${actionIcon('down', { size: 12, className: 'toolbar-select__arrow' })}
         `;
         this.cleanups.push(addClickHandler(trigger, () => this.toggle(), {
             preventDefault: true,

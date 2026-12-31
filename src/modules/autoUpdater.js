@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 自动更新模块。
  * 启动时静默检查；允许自动更新时后台下载，下载完成后显示浮层提示，用户点击"重启"才真正替换并重启。
@@ -206,9 +207,7 @@ function showInfoToast({ title, hint = '', variant = 'info', autoHideMs = 0 }) {
     const spinner = variant === 'loading' ? '<div class="updater-toast__spinner"></div>' : '';
     const closeBtn = variant === 'error' ? `
         <button type="button" class="updater-toast__close" data-action="dismiss" aria-label="${escapeHtml(t('updater.close'))}">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M3 3 L11 11 M11 3 L3 11"/>
-            </svg>
+            ${actionIcon('close')}
         </button>` : '';
     el.innerHTML = `
         ${spinner}
@@ -240,9 +239,7 @@ function showUpdateAvailableToast(version) {
             <div class="updater-toast__hint">${escapeHtml(t('updater.available.hint'))}</div>
         </div>
         <button type="button" class="updater-toast__close" data-action="dismiss" aria-label="${escapeHtml(t('updater.close'))}">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M3 3 L11 11 M11 3 L3 11"/>
-            </svg>
+            ${actionIcon('close')}
         </button>
     `;
     addClickHandler(el, (e) => {
@@ -265,9 +262,7 @@ function showUpdateReadyToast(version) {
         </div>
         <button type="button" class="updater-toast__btn" data-action="restart">${escapeHtml(t('updater.restart'))}</button>
         <button type="button" class="updater-toast__close" data-action="dismiss" aria-label="${escapeHtml(t('updater.dismissLater'))}">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M3 3 L11 11 M11 3 L3 11"/>
-            </svg>
+            ${actionIcon('close')}
         </button>
     `;
     addClickHandler(el, async (e) => {

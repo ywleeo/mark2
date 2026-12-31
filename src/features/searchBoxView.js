@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 搜索框视图模板。
  * 视图由各文档栏独立创建，避免主副栏共享输入框和事件监听器。
@@ -11,14 +12,10 @@ const SEARCH_BOX_TEMPLATE = `
         <input type="text" class="replace-input" placeholder="替换为">
         <span class="search-info"></span>
         <button class="search-button prev-btn" title="上一个 (⇧⏎)" aria-label="上一个">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <polyline points="6 15 12 9 18 15"/>
-            </svg>
+            ${actionIcon('up')}
         </button>
         <button class="search-button next-btn" title="下一个 (⏎)" aria-label="下一个">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <polyline points="6 9 12 15 18 9"/>
-            </svg>
+            ${actionIcon('down')}
         </button>
         <button class="search-button replace-btn" title="替换当前 (⏎)" aria-label="替换当前">
             <span class="search-button-label">替换</span>
@@ -27,10 +24,7 @@ const SEARCH_BOX_TEMPLATE = `
             <span class="search-button-label">全部</span>
         </button>
         <button class="search-button close-btn" title="关闭 (Esc)" aria-label="关闭">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <line x1="6" y1="6" x2="18" y2="18"/>
-                <line x1="6" y1="18" x2="18" y2="6"/>
-            </svg>
+            ${actionIcon('close')}
         </button>
     </div>
 `;

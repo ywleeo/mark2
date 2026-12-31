@@ -245,13 +245,12 @@ body .dropdown__trigger:enabled:hover { background-color: var(--ui-hover); }
 .dropdown__option.is-selected::after {
     content: "";
     position: absolute;
-    right: 12px;
-    top: calc(50% - 4px);
-    width: 9px;
-    height: 5px;
-    border: solid currentColor;
-    border-width: 0 0 1.6px 1.6px;
-    transform: rotate(-45deg);
+    right: 10px;
+    top: calc(50% - 8px);
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: var(--mark2-icon-check) center / contain no-repeat;
 }
 .dropdown__option[aria-disabled] { opacity: .45; }
 .dropdown__option.is-highlighted {

@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { t } from '../i18n/index.js';
@@ -26,12 +27,6 @@ const LABEL_I18N = {
     [LABEL_PASSWORD]: 'vault.field.password',
     [LABEL_URL]: 'vault.field.url',
 };
-
-// 图标（全部走 currentColor，跟随按钮文字色；与 CardExportFlow 等处风格一致）
-const ICON_EDIT = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3l8-8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-const ICON_DELETE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-const ICON_EYE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.4"/></svg>';
-const ICON_EYE_OFF = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" stroke="currentColor" stroke-width="1.4"/><path d="M3 3l10 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 
 function displayLabel(rawLabel) {
     const key = LABEL_I18N[rawLabel];
@@ -259,7 +254,7 @@ export class VaultPanel {
                     <div class="vault-entry__name">${escapeHtml(entry.name)}</div>
                     <span class="vault-entry__kind">${escapeHtml(kindLabel)}</span>
                     <div class="vault-entry__actions">
-                        <button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="edit" title="${t('vault.edit')}">${ICON_EDIT}</button>
+                        <button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="edit" title="${t('vault.edit')}">${actionIcon('edit')}</button>
                     </div>
                 </div>
                 <div class="vault-entry__fields">${fieldsHtml}</div>
@@ -404,7 +399,7 @@ export class VaultPanel {
     _editRow(canonicalLabel, formKey, value, { secret, generator }) {
         const revealed = this._editReveal.has(formKey);
         const eyeBtn = secret
-            ? `<button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="toggle-reveal" data-form-key="${formKey}" title="${revealed ? t('vault.hide') : t('vault.reveal')}">${revealed ? ICON_EYE_OFF : ICON_EYE}</button>`
+            ? `<button type="button" class="vault-btn vault-btn--icon ui-button ui-icon-button" data-action="toggle-reveal" data-form-key="${formKey}" title="${revealed ? t('vault.hide') : t('vault.reveal')}">${revealed ? actionIcon('eyeOff') : actionIcon('eye')}</button>`
             : '';
         const genBtn = generator
             ? `<button type="button" class="vault-btn vault-btn--ghost ui-button ui-plain" data-action="gen" data-form-key="${formKey}">${t('vault.generate')}</button>`
@@ -496,7 +491,7 @@ export class VaultPanel {
         if (input) input.type = revealed ? 'text' : 'password';
         const eye = this.bodyEl.querySelector(`[data-action="toggle-reveal"][data-form-key="${formKey}"]`);
         if (eye) {
-            eye.innerHTML = revealed ? ICON_EYE_OFF : ICON_EYE;
+            eye.innerHTML = revealed ? actionIcon('eyeOff') : actionIcon('eye');
             eye.title = revealed ? t('vault.hide') : t('vault.reveal');
         }
     }

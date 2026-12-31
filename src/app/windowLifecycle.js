@@ -152,7 +152,6 @@ export function createWindowLifecycle({
                 <a class="about-link" href="${websiteUrl}">Website</a>
                 <button type="button" class="about-link about-link-button about-licenses-link ui-button ui-plain">${t('about.licenses')}</button>
             </div>
-            <div class="about-icons">Uicons by <a class="about-icons-link" href="https://www.flaticon.com/uicons">Flaticon</a></div>
             <div class="about-divider"></div>
             <div class="about-copyright">© ${new Date().getFullYear()} Mark2 Contributors</div>
         `;

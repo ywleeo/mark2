@@ -15,16 +15,41 @@ export function lineIcon(content, options = {}) {
     } = options;
 
     return `
-        <svg class="${className}" width="${size}" height="${size}" viewBox="${viewBox}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="${className}" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${viewBox}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             ${content}
         </svg>
     `;
 }
 
 // 只接受内置路径。各个菜单在这里把命令映射成同一枚图标。
+const page = 'M5 2.5h9l5.5 5.5v12q0 1.5-1.5 1.5H5.5Q4 21.5 4 20V4q0-1.5 1-1.5ZM14 2.5V8h5.5';
 const paths = {
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    minus: 'M4 12h16',
+    maximize: 'M6 4h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V6q0-2 2-2Z',
+    restore: 'M8 7V5q0-1 1-1h10q1 0 1 1v10q0 1-1 1h-2M5 8h10q1 0 1 1v10q0 1-1 1H5q-1 0-1-1V9q0-1 1-1Z',
+    popOut: 'M14 4h6v6M20 4l-9 9M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
+    folderClosed: 'M3 6q0-1 1-1h6l2 2h8q1 0 1 1v10q0 1-1 1H4q-1 0-1-1Z',
+    up: 'M6 15l6-6 6 6',
+    swapSide: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM7 12h10M10 9l-3 3 3 3m4-6 3 3-3 3',
+    eye: 'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+    eyeOff: 'M3 3l18 18M9 5q7-2 13 7l-3 3M6 7l-4 5q6 9 14 7m-7-9a3.5 3.5 0 0 0 5 5',
+    warning: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18ZM12 7v6m0 3v.25',
+    write: 'M20 5v9H4m5-5-5 5 5 5',
+    zoom: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15.3 15.3 21 21M7 10h6m-3-3v6',
+    caption: 'M4 4h16v11H4ZM7 19h10',
+    alignLeft: 'M4 6h16M4 12h10M4 18h16',
+    alignRight: 'M4 6h16M10 12h10M4 18h16',
+    alignCenter: 'M4 6h16M7 12h10M4 18h16',
+    reset: 'M4 9a8 8 0 1 1 0 6M4 4v5h5',
+    send: 'M12 20V4m-6 6 6-6 6 6',
     clear: 'M3 13l10-10 8 8-9 9H9ZM8 8l9 9M11 20h10',
-    file: 'M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM14 3v6h5M8 13h8m-8 4h5',
+    file: page + 'M8 12h8m-8 4h5',
+    markdownFile: page + 'M7.5 16v-5l2.5 3 2.5-3v5M16 11v5m-1.6-1.6L16 16l1.6-1.6',
+    audioFile: 'M10 16V6l10-2v10M10 9l10-2M10 16a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0ZM20 14a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Z',
+    codeFile: page + 'M10 11l-3 3 3 3m4-6 3 3-3 3',
+    styleFile: page + 'M8 11h8m-7 3h6m-5 3h4',
+    terminalFile: page + 'M8 11l3 3-3 3m5 0h3',
     folder: 'M3 7V5h6l3 3h9v3M3 7v12h16l3-9H6l-3 9',
     side: 'M4 4h16a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 4 4ZM9 4v16',
     plus: 'M4 12h16M12 4v16',
@@ -99,6 +124,7 @@ const paths = {
 };
 
 const aliases = {
+    download: 'export', blank: 'plus',
     'open-secondary': 'split', 'create-file': 'plus', 'create-folder': 'newFolder', 'copy-path': 'link',
     current: 'close', reveal: 'folder', rename: 'edit', delete: 'trash', new: 'plus',
     aiWriting: 'ai', aiChat: 'ai', clearFormatting: 'clear', horizontalRule: 'rule', insert: 'plus',
@@ -119,13 +145,30 @@ export function actionIcon(id, options) {
     return Object.hasOwn(paths, key) ? lineIcon(`<path d="${paths[key]}"/>`, options) : '';
 }
 
+// 文件分类由宿主判断；这里仅负责图形，不读取文件路径或文稿。
+const fileGlyphs = {
+    markdown: 'markdownFile', plaintext: 'file', image: 'image', video: 'video', audio: 'audioFile',
+    spreadsheet: 'table', csv: 'table', code: 'codeFile', html: 'codeFile', xml: 'codeFile',
+    json: 'codeFile', yaml: 'codeFile', ini: 'codeFile', env: 'codeFile',
+    css: 'styleFile', less: 'styleFile', scss: 'styleFile',
+    shell: 'terminalFile', powershell: 'terminalFile', dockerfile: 'terminalFile', diff: 'terminalFile',
+};
+
+export function fileTypeIcon(kind, badge, { className = 'file-icon', size = 16 } = {}) {
+    const options = { className: `${className} file-icon--${kind}`, size };
+    if (Object.hasOwn(fileGlyphs, kind)) return actionIcon(fileGlyphs[kind], options);
+    if (!/^[A-Z0-9+#]{1,3}$/.test(badge)) return actionIcon('file', options);
+    return lineIcon(`<path d="${page}"/><text class="file-icon__badge" x="12" y="16.6" text-anchor="middle"
+        font-size="${badge.length === 3 ? 5.2 : 6.4}" font-weight="650" fill="currentColor" stroke="none">${badge}</text>`, options);
+}
+
 export function checkIcon(options) {
     return actionIcon('check', options);
 }
 
 /** 渲染用于提交消息的上箭头。 */
 export function sendIcon() {
-    return lineIcon('<path d="M12 19V5m-6 6 6-6 6 6"/>', { strokeWidth: 2 });
+    return actionIcon('send');
 }
 
 /** 渲染用于停止当前任务的方形图标。 */
@@ -144,8 +187,6 @@ export function stopIcon() {
 function cardExportIcon(content) {
     return lineIcon(content, {
         className: 'card-export-flow__icon',
-        size: 16,
-        strokeWidth: 1.75,
     });
 }
 
@@ -154,16 +195,12 @@ function cardExportIcon(content) {
  * @type {Readonly<Record<string, () => string>>}
  */
 export const cardExportIcons = Object.freeze({
-    back: () => cardExportIcon('<path d="m15 18-6-6 6-6"/>'),
+    back: () => actionIcon('left', { className: 'card-export-flow__icon' }),
     multiCard: () => cardExportIcon(`
         <rect x="4" y="7" width="12" height="14" rx="2.5"/>
         <path d="M8 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-2"/>
     `),
-    download: () => cardExportIcon(`
-        <path d="M12 3v11"/>
-        <path d="m8 10 4 4 4-4"/>
-        <path d="M5 20h14"/>
-    `),
+    download: () => actionIcon('download', { className: 'card-export-flow__icon' }),
     fontDecrease: () => cardExportIcon(`
         <path d="m4 18 4.5-12L13 18M5.7 13.5h5.6"/>
         <path d="M16.5 11h4"/>
@@ -177,7 +214,7 @@ export const cardExportIcons = Object.freeze({
         <path d="m8.5 9.5 3.5 3.5 3.5-3.5"/>
         <path d="M5 17.5h14M7 21h10"/>
     `),
-    close: () => cardExportIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
+    close: () => actionIcon('close', { className: 'card-export-flow__icon' }),
 });
 
 /**
@@ -187,9 +224,18 @@ export const cardExportIcons = Object.freeze({
  */
 export function copyButtonIcon(options = {}) {
     if (options.success) {
-        return checkIcon({ className: 'code-copy-button__icon', size: 16, strokeWidth: 2 });
+        return checkIcon({ className: 'code-copy-button__icon', size: 16 });
     }
     return actionIcon('copy', {
         className: 'code-copy-button__icon toolbar-icon',
     });
+}
+
+
+// 页宽握柄有专属的纵向画布，保留羽毛笔原有的笔尖和中轴。
+export function quillIcon() {
+    return `<svg viewBox="0 0 20 52" aria-hidden="true" focusable="false">
+        <path d="M10 1.5C5.8 6 3 12.4 3 20.5L7 25L3.1 23.5C3.3 30.8 5.1 36.6 10 40.5C14.6 37.3 17 31 17 21.2L13.2 23L16.9 18.4C16.6 11.4 13.9 5.6 10 1.5Z"/>
+        <path d="M10 15V50.5"/>
+    </svg>`;
 }

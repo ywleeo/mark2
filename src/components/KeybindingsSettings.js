@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 快捷键设置组件。
  * 在 Settings General tab 中展示可自定义的快捷键列表，
@@ -198,7 +199,7 @@ export class KeybindingsSettings {
             const resetSingle = document.createElement('button');
             resetSingle.type = 'button';
             resetSingle.className = 'keybindings-row__reset ui-button ui-icon-button';
-            resetSingle.textContent = '↺';
+            resetSingle.innerHTML = actionIcon('reset');
             resetSingle.title = t('settings.kb.resetSingle');
             right.appendChild(resetSingle);
             this.cleanupFunctions.push(addClickHandler(resetSingle, () => this.resetSingle(commandId)));

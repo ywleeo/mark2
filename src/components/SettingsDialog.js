@@ -780,7 +780,8 @@ export class SettingsDialog {
             chip.className = s.isSelf
                 ? 'settings-default-app-ext settings-default-app-ext--on'
                 : 'settings-default-app-ext settings-default-app-ext--off';
-            chip.textContent = `.${s.extension}`;
+            if (s.isSelf) chip.innerHTML = actionIcon('check', { size: 12 });
+            chip.append(`.${s.extension}`);
             this.defaultAppExtsEl.appendChild(chip);
         });
     }

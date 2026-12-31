@@ -96,20 +96,6 @@
     line-height: inherit;
 }
 
-.about-icons {
-    font-size: 11px;
-    color: var(--settings-muted, #64748b);
-    margin: -8px 0 14px;
-    opacity: 0.8;
-}
-
-.about-icons-link {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-}
-
 /* 开源许可弹窗 — 复用 About 的遮罩与面板语言 */
 
 .licenses-overlay {
@@ -255,7 +241,7 @@
 
 .licenses-footer {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
     padding-top: 10px;
     font-size: 11px;

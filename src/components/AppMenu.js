@@ -186,7 +186,7 @@ export class AppMenu {
 
         const hasSubmenu = item.submenu && item.submenu.length > 0;
         const dangerClass = item.danger ? 'danger' : '';
-        const arrow = hasSubmenu ? '<span class="app-menu__arrow">›</span>' : '';
+        const arrow = hasSubmenu ? `<span class="app-menu__arrow">${actionIcon('right', { size: 14 })}</span>` : '';
         const shortcut = item.shortcut ? `<span class="app-menu__shortcut">${item.shortcut}</span>` : '';
         const check = item.checkable
             ? '<span class="app-menu__check" aria-hidden="true"></span>'
@@ -227,7 +227,7 @@ export class AppMenu {
             item.classList.toggle('is-checked', checked);
             item.setAttribute('aria-checked', checked ? 'true' : 'false');
             const check = item.querySelector('.app-menu__check');
-            if (check) check.textContent = checked ? '✓' : '';
+            if (check) check.innerHTML = checked ? actionIcon('check') : '';
         });
     }
 

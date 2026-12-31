@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 /**
  * 分享操作的常驻浮窗反馈。
  * 浮窗优先锚定 Markdown 工具栏分享按钮，找不到时回退到右下角。
@@ -68,7 +69,7 @@ export function showShareToast({ title, hint, linkUrl, variant = 'info' } = {}) 
             </div>
             <button class="share-toast__close" type="button" aria-label="关闭" style="
                 appearance:none;border:none;background:transparent;color:#fff;cursor:pointer;
-                font-size:18px;line-height:1;padding:0 2px;margin-top:-2px;opacity:0.7;flex-shrink:0;">×</button>
+                font-size:18px;line-height:1;padding:0 2px;margin-top:-2px;opacity:0.7;flex-shrink:0;">${actionIcon('close')}</button>
         </div>
     `;
 

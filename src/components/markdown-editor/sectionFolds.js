@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -42,7 +43,8 @@ function project(doc, ranges, label) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'section-reveal';
-            button.textContent = '›  ' + label();
+            button.innerHTML = actionIcon('right', { size: 14 });
+            button.append(label());
             button.onmousedown = e => e.preventDefault();
             button.dispose = addClickHandler(button, () => toggleSection(view, pos), { preventDefault: true });
             return button;

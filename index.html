@@ -85,13 +85,7 @@
         <!-- Windows only: logo + 汉堡菜单按钮 -->
         <div class="titlebar-left windows-only" data-tauri-drag-region>
             <img id="titlebar-logo" class="titlebar-logo" src="/icon.svg" alt="Mark2">
-            <button id="titlebar-menu" class="titlebar-btn titlebar-menu" aria-label="菜单">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="3" y1="6" x2="21" y2="6"/>
-                    <line x1="3" y1="12" x2="21" y2="12"/>
-                    <line x1="3" y1="18" x2="21" y2="18"/>
-                </svg>
-            </button>
+            <button id="titlebar-menu" class="titlebar-btn titlebar-menu" aria-label="菜单" data-shell-icon="menu"></button>
         </div>
         <div class="titlebar-navigation" data-tauri-drag-region>
             <button id="sidebarToggle" type="button" class="titlebar-btn" aria-controls="sidebar" aria-expanded="true"></button>
@@ -107,26 +101,9 @@
             <button id="documentActions" type="button" class="titlebar-btn" hidden aria-expanded="false"></button>
             <button id="theme-toggle" class="titlebar-btn titlebar-theme-toggle" aria-label="切换主题"></button>
             <!-- Windows only: 窗口控制按钮 -->
-            <button id="titlebar-minimize" class="titlebar-btn titlebar-minimize windows-only" aria-label="最小化">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="5" y1="12" x2="19" y2="12"/>
-                </svg>
-            </button>
-            <button id="titlebar-maximize" class="titlebar-btn titlebar-maximize windows-only" aria-label="最大化">
-                <svg class="icon-maximize" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="4" y="4" width="16" height="16" rx="2"/>
-                </svg>
-                <svg class="icon-restore" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="6" y="6" width="12" height="12" rx="1"/>
-                    <path d="M8 6V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-1"/>
-                </svg>
-            </button>
-            <button id="titlebar-close" class="titlebar-btn titlebar-close windows-only" aria-label="关闭">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="6" y1="6" x2="18" y2="18"/>
-                    <line x1="6" y1="18" x2="18" y2="6"/>
-                </svg>
-            </button>
+            <button id="titlebar-minimize" class="titlebar-btn titlebar-minimize windows-only" aria-label="最小化" data-shell-icon="minus"></button>
+            <button id="titlebar-maximize" class="titlebar-btn titlebar-maximize windows-only" aria-label="最大化" data-shell-icon="maximize"></button>
+            <button id="titlebar-close" class="titlebar-btn titlebar-close windows-only" aria-label="关闭" data-shell-icon="close"></button>
         </div>
     </div>
 
@@ -154,18 +131,8 @@
                     <span class="secondary-pane-title__dirty" aria-label="未保存" hidden>●</span>
                 </div>
                 <div class="secondary-pane-actions">
-                    <button id="secondaryPanePromote" class="secondary-pane-action" type="button" title="在主栏打开" aria-label="在主栏打开">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="M14 5h5v5"/>
-                            <path d="m19 5-7 7"/>
-                            <path d="M12 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>
-                        </svg>
-                    </button>
-                    <button id="secondaryPaneClose" class="secondary-pane-action" type="button" title="关闭副栏" aria-label="关闭副栏">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="m7 7 10 10M17 7 7 17"/>
-                        </svg>
-                    </button>
+                    <button id="secondaryPanePromote" class="secondary-pane-action" type="button" title="在主栏打开" aria-label="在主栏打开" data-shell-icon="popOut"></button>
+                    <button id="secondaryPaneClose" class="secondary-pane-action" type="button" title="关闭副栏" aria-label="关闭副栏" data-shell-icon="close"></button>
                 </div>
             </div>
         </div>
@@ -196,21 +163,17 @@
             <div id="statusBarProgress" class="status-item status-item-progress" aria-hidden="true">
                 <span class="status-progress-indicator" aria-hidden="true"></span>
                 <span id="statusBarProgressText" class="status-progress-text"></span>
-                <button id="dismissProgress" type="button" hidden>×</button>
+                <button id="dismissProgress" type="button" hidden data-shell-icon="close"></button>
             </div>
             <div id="statusBarZoom" class="status-item status-item-zoom">
-                <button type="button" class="status-zoom-btn" data-zoom="out" aria-label="缩小">−</button>
+                <button type="button" class="status-zoom-btn" data-zoom="out" aria-label="缩小" data-shell-icon="minus"></button>
                 <span id="statusBarZoomValue" class="status-zoom-value">100%</span>
-                <button type="button" class="status-zoom-btn" data-zoom="in" aria-label="放大">＋</button>
+                <button type="button" class="status-zoom-btn" data-zoom="in" aria-label="放大" data-shell-icon="plus"></button>
             </div>
             <div id="statusBarPageInfo" class="status-item status-item-page"></div>
             <div id="statusBarWordCount" class="status-item status-item-word-count"></div>
             <div id="statusBarLastModified" class="status-item status-item-last-modified"></div>
-            <button type="button" id="statusBarToc" class="status-item status-toc-btn" title="显示/隐藏目录">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M3,9H17V7H3V9M3,13H17V11H3V13M3,17H17V15H3V17M19,17H21V15H19V17M19,7V9H21V7H19M19,13H21V11H19V13Z" />
-                </svg>
-            </button>
+            <button type="button" id="statusBarToc" class="status-item status-toc-btn" title="显示/隐藏目录" data-shell-icon="toc"></button>
             <button type="button" id="statusBarAiTask" class="status-item status-ai-task-btn" title="AI 处理当前文档">
                 <span class="status-ai-task-btn__label">AI</span>
             </button>

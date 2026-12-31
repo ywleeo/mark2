@@ -329,7 +329,7 @@
 /* Kind select（通过 Dropdown 组件接管，这里只负责原生 select 隐藏前的 fallback） */
 select.vault-input {
     appearance: none;
-    background-image: var(--settings-select-icon);
+    background-image: var(--mark2-icon-down);
     background-repeat: no-repeat;
     background-position: right 8px center;
     background-size: 13px 13px;

@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
 
@@ -39,7 +40,7 @@ export function showToolbarNotice({ anchor = null, title, hint = '' } = {}) {
             <strong>${escapeHtml(title)}</strong>
             ${hint ? `<span>${escapeHtml(hint)}</span>` : ''}
         </div>
-        <button type="button" class="toolbar-notice__close" aria-label="${escapeHtml(t('common.close'))}">×</button>
+        <button type="button" class="toolbar-notice__close" aria-label="${escapeHtml(t('common.close'))}">${actionIcon('close')}</button>
     `;
     document.body.appendChild(element);
     positionToolbarNotice(element, anchor);

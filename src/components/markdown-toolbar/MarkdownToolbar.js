@@ -1,3 +1,4 @@
+import { quillIcon } from '../../icons/uiIcons.js';
 /** Markdown 工具栏，处理用户命令和关联面板的交互。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { BUTTON_CONFIG, TOOLBAR_GROUPS, SELECT_CONFIGS } from './toolbarConfig.js';
@@ -596,11 +597,7 @@ export class MarkdownToolbar {
         handle.type = 'button';
         handle.className = 'markdown-page-width-handle';
         handle.setAttribute('aria-label', 'Adjust page width');
-        handle.innerHTML = `
-            <svg viewBox="0 0 20 52" aria-hidden="true" focusable="false">
-                <path d="M10 1.5C5.8 6 3 12.4 3 20.5L7 25L3.1 23.5C3.3 30.8 5.1 36.6 10 40.5C14.6 37.3 17 31 17 21.2L13.2 23L16.9 18.4C16.6 11.4 13.9 5.6 10 1.5Z"/>
-                <path d="M10 15V50.5"/>
-            </svg>`;
+        handle.innerHTML = quillIcon();
         markdownPane.appendChild(handle);
         this.pageWidthHandle = handle;
 

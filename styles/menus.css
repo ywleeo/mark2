@@ -133,28 +133,18 @@ body {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.document-actions .has-more::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    flex: none;
-    margin-left: auto;
-    margin-right: 3px;
-    border: solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
-    opacity: .72;
-}
+.document-actions .has-more::after,
 .document-actions [aria-pressed=true]::after {
     content: '';
     flex: none;
-    width: 5px;
-    height: 10px;
-    margin: -3px 3px 0 auto;
-    border: solid currentColor;
-    border-width: 0 1.6px 1.6px 0;
-    transform: rotate(45deg);
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+    background: currentColor;
+    mask: var(--mark2-icon-right) center / contain no-repeat;
 }
+.document-actions .has-more::after { opacity: .72; }
+.document-actions [aria-pressed=true]::after { mask-image: var(--mark2-icon-check); }
 .document-actions .back { color: var(--menu-muted); }
 .document-actions.menu-branch { width: max-content; min-width: min(186px, calc(100vw - 16px)); max-width: min(310px, calc(100vw - 16px)); }
 .document-actions.branch-in-place { visibility: hidden; }

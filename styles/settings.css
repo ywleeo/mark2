@@ -14,7 +14,6 @@
     --settings-secondary-text: #555;
     --settings-secondary-hover: rgba(0, 0, 0, 0.04);
     --settings-danger: #dc2626;
-    --settings-select-icon: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 8L10 12L14 8' stroke='%23999' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --settings-ghost-border: rgba(0, 0, 0, 0.1);
     --settings-ghost-bg: rgba(0, 0, 0, 0.03);
     --settings-ghost-hover-border: rgba(0, 0, 0, 0.2);
@@ -41,7 +40,6 @@
     --settings-secondary-text: #aaa;
     --settings-secondary-hover: rgba(255, 255, 255, 0.05);
     --settings-danger: #f87171;
-    --settings-select-icon: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 8L10 12L14 8' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --settings-ghost-border: rgba(255, 255, 255, 0.1);
     --settings-ghost-bg: rgba(255, 255, 255, 0.04);
     --settings-ghost-hover-border: rgba(255, 255, 255, 0.2);
@@ -542,11 +540,7 @@
     color: #4ade80;
 }
 
-.settings-default-app-ext--on::before {
-    content: '✓';
-    margin-right: 3px;
-    font-size: 10px;
-}
+.settings-default-app-ext--on { gap: 3px; }
 
 .settings-default-app-btn { flex: 0 0 auto; }
 
@@ -584,7 +578,7 @@ input[type="number"]::-webkit-inner-spin-button {
 
 .settings-field select {
     appearance: none;
-    background-image: var(--settings-select-icon);
+    background-image: var(--mark2-icon-down);
     background-repeat: no-repeat;
     background-position: right 8px center;
     background-size: 13px 13px;

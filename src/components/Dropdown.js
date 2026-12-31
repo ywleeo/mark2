@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 轻量自定义下拉组件。
  * 接管一个原生 <select> 元素：隐藏原生控件，渲染纯 DOM 的 trigger + panel，
@@ -42,9 +43,7 @@ export class Dropdown {
         }
         this.trigger.innerHTML = `
             <span class="dropdown__trigger-label"></span>
-            <svg class="dropdown__arrow" width="12" height="12" viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M6 8L10 12L14 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            ${actionIcon('down', { className: 'dropdown__arrow' })}
         `;
         this.select.insertAdjacentElement('afterend', this.trigger);
 

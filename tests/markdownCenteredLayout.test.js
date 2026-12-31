@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { quillIcon } from '../src/icons/uiIcons.js';
 
 /**
  * 验证默认居中布局不会覆盖隐藏 Pane 的绝对定位，避免切换到其他 Viewer 后内容被挤出视口。
@@ -46,7 +47,8 @@ test('Markdown 页宽使用单色羽毛笔，滚动定位并避让页边菜单',
     assert.doesNotMatch(source, /pageWidthHoverState\s*=\s*\{[^}]*clientY:\s*event\.clientY/);
     assert.match(source, /top \+ markdownPane\.scrollTop/);
     assert.match(source, /\.margin-marker:not\(\[hidden\]\)/);
-    assert.match(source, /<svg viewBox="0 0 20 52" aria-hidden="true"/);
+    assert.match(source, /handle\.innerHTML = quillIcon\(\)/);
+    assert.match(quillIcon(), /<svg viewBox="0 0 20 52" aria-hidden="true"/);
     const quill = css.match(/\.markdown-page-width-handle > svg\s*\{([^}]+)\}/)?.[1];
     assert.match(quill, /stroke:\s*currentColor/);
     assert.match(quill, /pointer-events:\s*none/);

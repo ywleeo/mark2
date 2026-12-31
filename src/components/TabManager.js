@@ -696,12 +696,8 @@ export class TabManager {
         newTabBtn.className = 'tab-new-btn';
         newTabBtn.type = 'button';
         newTabBtn.title = this.vertical ? t('classic.new') : `${t('tab.newTab')} (⌘T)`;
-        if (this.vertical) {
-            newTabBtn.setAttribute('aria-label', newTabBtn.title);
-            newTabBtn.innerHTML = actionIcon('plus');
-        } else {
-            newTabBtn.textContent = '+';
-        }
+        newTabBtn.setAttribute('aria-label', newTabBtn.title);
+        newTabBtn.innerHTML = actionIcon('plus');
         const cleanupNew = addClickHandler(newTabBtn, () => {
             this.callbacks.onCreateUntitled?.();
         });

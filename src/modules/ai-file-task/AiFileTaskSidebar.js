@@ -3,7 +3,7 @@ import { basename } from '../../utils/pathUtils.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { createStore } from '../../services/storage.js';
 import { t } from '../../i18n/index.js';
-import { copyButtonIcon, sendIcon, stopIcon } from '../../icons/uiIcons.js';
+import { actionIcon, copyButtonIcon, sendIcon, stopIcon } from '../../icons/uiIcons.js';
 import { AiFileTaskService } from './AiFileTaskService.js';
 import { DocumentTaskResultStore } from './DocumentTaskResultStore.js';
 import { DocumentTaskSession } from './DocumentTaskSession.js';
@@ -63,7 +63,7 @@ function renderMessageContents(role, content, { editable = false, isEditing = fa
     const isUser = role === 'user';
     const author = isUser ? escapeHtml(t('aiFileTask.you')) : 'AI';
     const avatar = isUser ? '' : `<span class="ai-file-task-sidebar__message-avatar" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7Z"/></svg>
+        ${actionIcon('ai')}
     </span>`;
     const actions = editable ? `<div class="ai-file-task-sidebar__message-actions">
         <button type="button" data-action="undo-result" ${previousContent ? '' : 'disabled'}>${escapeHtml(t('common.undo'))}</button>
@@ -316,7 +316,7 @@ export class AiFileTaskSidebar {
                 <div class="ai-file-task-sidebar__header-actions">
                     <button type="button" class="ai-file-task-sidebar__text-button" data-action="new-task" hidden>${escapeHtml(t('aiFileTask.newTask'))}</button>
                     <button type="button" class="ai-file-task-sidebar__icon-button" data-action="close" aria-label="${escapeHtml(t('common.cancel'))}">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        ${actionIcon('close')}
                     </button>
                 </div>
             </header>

@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 import { mountDialog } from './dialogSurface.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { basename } from '../utils/pathUtils.js';
@@ -28,7 +29,7 @@ function createEntryRow(entry, { selectable = false, selected = false } = {}) {
     if (selectable) {
         const checkbox = document.createElement('span');
         checkbox.className = 'recovery-dialog__checkbox';
-        checkbox.textContent = selected ? '✓' : '';
+        checkbox.innerHTML = selected ? actionIcon('check', { size: 14 }) : '';
         checkbox.dataset.checked = selected ? 'true' : 'false';
         checkbox.setAttribute('aria-hidden', 'true');
         row.appendChild(checkbox);
@@ -131,7 +132,7 @@ export class RecoveryDialog {
                 row.setAttribute('aria-pressed', selected ? 'true' : 'false');
                 const checkbox = row.querySelector('.recovery-dialog__checkbox');
                 if (checkbox) {
-                    checkbox.textContent = selected ? '✓' : '';
+                    checkbox.innerHTML = selected ? actionIcon('check', { size: 14 }) : '';
                     checkbox.dataset.checked = selected ? 'true' : 'false';
                 }
                 restore.disabled = selectedIds.size === 0;

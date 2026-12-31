@@ -18,6 +18,8 @@ export function applyHtmlLocale() {
         ['.status-zoom-btn[data-zoom="out"]', 'aria-label', 'statusBar.zoomOut'],
         ['.status-zoom-btn[data-zoom="in"]', 'aria-label', 'statusBar.zoomIn'],
         ['#statusBarToc', 'title', 'statusBar.toc'],
+        ['#statusBarToc', 'aria-label', 'statusBar.toc'],
+        ['#dismissProgress', 'aria-label', 'common.close'],
         ['#statusBarAiTask', 'title', 'statusBar.aiTask'],
     ];
 

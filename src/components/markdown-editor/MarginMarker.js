@@ -1,14 +1,8 @@
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
-import { lineIcon } from '../../icons/uiIcons.js';
+import { actionIcon } from '../../icons/uiIcons.js';
 import { marginTarget } from './marginTarget.js';
 
-const symbols = {
-    table: 'M3 4h18v16H3zM3 9h18M3 14.5h18M9 9v11M15 9v11',
-    image: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 4-5 5 6M15 7a1.5 1.5 0 1 0 .01 0',
-    mathBlock: 'M18 7V4H6l7 8-7 8h12v-3',
-    blank: 'M4 12h16M12 4v16',
-};
 const languages = new Map(Object.entries({
     python: 'Py', javascript: 'JS', typescript: 'TS', bash: 'Sh', java: 'Ja',
     json: '{}', rust: 'Rs', swift: 'Sw', html: '<>', cpp: 'C+', plaintext: 'Tx',
@@ -24,10 +18,9 @@ function render(button, { kind, node }) {
     button.dataset.kind = kind;
     button.setAttribute('aria-label', label);
     if (kind === 'heading') button.textContent = level;
-    else if (kind === 'quote') button.textContent = '“';
     else if (kind === 'codeBlock') button.textContent = languages.get(language || 'plaintext')
         || (/^[a-z0-9]{1,3}$/i.test(language) ? language.toUpperCase() : '</>');
-    else button.innerHTML = lineIcon('<path d="' + symbols[kind] + '"/>', { size: 13 });
+    else button.innerHTML = actionIcon(kind, { size: 13 });
 }
 
 // The marker travels with the paper outside the editable DOM.

@@ -51,7 +51,6 @@
     }
     .margin-marker:is(:hover, :focus-visible, [aria-expanded=true])::after { --rule-color: currentColor; }
     .margin-marker > svg { pointer-events: none; width: 13px; height: 13px; }
-    .margin-marker[data-kind=quote]:not([hidden]) { font: bold 18px/1 Georgia, serif; }
     .margin-marker[data-kind=codeBlock]:not([hidden]) { font: 600 10px/1.2 Menlo, monospace; letter-spacing: -.05em; }
     .margin-marker[data-kind=blank]:not([hidden]) { --rule-color: currentColor; color: var(--text-secondary); opacity: .78; }
     .tiptap-editor > .section-hidden { display: none !important; }

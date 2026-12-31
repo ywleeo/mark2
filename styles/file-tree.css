@@ -543,20 +543,6 @@
     overflow: visible;
 }
 
-.tree-file-icon .file-icon__badge,
-.open-file-icon .file-icon__badge {
-    fill: currentColor;
-    stroke: none;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 4px;
-    font-weight: 700;
-    letter-spacing: 0;
-}
-
-.tree-file-icon .file-icon__dot,
-.open-file-icon .file-icon__dot {
-    stroke-width: 2.2;
-}
 
 .file-icon--markdown { color: var(--file-icon-color, currentColor); }
 .file-icon--image { color: var(--file-icon-color, currentColor); }

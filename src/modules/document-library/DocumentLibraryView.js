@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 /** Editorial 的文档列表视图，只呈现文档操作，导航与存储由控制器注入。 */
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { t } from '../../i18n/index.js';
@@ -69,7 +70,7 @@ export class DocumentLibraryView {
             remove.type = 'button';
             remove.className = 'document-library__remove';
             remove.dataset.action = 'remove';
-            remove.textContent = '−';
+            remove.innerHTML = actionIcon('minus', { size: 14 });
             remove.title = t('documentLibrary.remove');
             remove.setAttribute('aria-label', remove.title);
             row.append(select, remove);

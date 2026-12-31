@@ -1,3 +1,4 @@
+import { actionIcon } from '../../icons/uiIcons.js';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { t } from '../../i18n/index.js';
@@ -118,7 +119,7 @@ function createSettingsButton() {
     button.setAttribute('aria-label', t('inlineCompletion.settings'));
     button.setAttribute('contenteditable', 'false');
     button.tabIndex = -1;
-    button.textContent = '⋯';
+    button.innerHTML = actionIcon('more');
     addClickHandler(button, () => showInlineCompletionSettings(button), { preventDefault: true });
     return button;
 }

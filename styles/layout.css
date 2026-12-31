@@ -551,9 +551,14 @@ body.is-dual-pane .pane-header--secondary {
     line-height: 1;
 }
 
-.tab-ai-indicator::before {
-    content: '✓';
-    font-weight: 700;
+.tab:not(.is-ai-working) .tab-ai-indicator::before,
+.status-item-progress:is(.is-success, .is-error) .status-progress-indicator::before {
+    content: '';
+    display: block;
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    mask: var(--mark2-icon-check) center / contain no-repeat;
 }
 
 .tab.is-ai-working .tab-ai-indicator {
@@ -574,9 +579,9 @@ body.is-dual-pane .pane-header--secondary {
     color: var(--tab-ai-error-color, #c94f47);
 }
 
-.tab.is-ai-error .tab-ai-indicator::before {
-    content: '!';
-    font-weight: 800;
+.tab.is-ai-error .tab-ai-indicator::before,
+.status-item-progress.is-error .status-progress-indicator::before {
+    mask-image: var(--mark2-icon-warning);
 }
 
 .tab.is-renaming {
@@ -956,6 +961,7 @@ body.is-status-bar-hidden .status-bar {
 }
 
 .status-zoom-btn {
+    padding: 0;
     border: none;
     width: 18px;
     height: 18px;
@@ -1021,13 +1027,10 @@ body.is-status-bar-hidden .status-bar {
 
 
 .status-item-progress.is-success .status-progress-indicator::before {
-    content: '✓';
     color: var(--status-success, rgba(107, 226, 117, 0.85));
 }
 
 .status-item-progress.is-error .status-progress-indicator::before {
-    content: '!';
-    font-weight: 600;
     color: var(--status-error, rgba(255, 99, 71, 0.8));
 }
 

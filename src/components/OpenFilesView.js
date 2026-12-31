@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+import { actionIcon } from '../icons/uiIcons.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
 import { basename } from '../utils/pathUtils.js';
 import { createCompactFileNameElement, scheduleCompactFileNameRefresh } from '../utils/fileNameDisplay.js';
@@ -73,7 +75,8 @@ export class OpenFilesView {
             closeButton.className = 'close-file-btn';
             closeButton.dataset.path = normalized;
             closeButton.type = 'button';
-            closeButton.textContent = '×';
+            closeButton.innerHTML = actionIcon('close', { size: 14 });
+            closeButton.setAttribute('aria-label', t('classic.close') + ' ' + fileName);
             item.appendChild(closeButton);
 
             const cleanupSelect = addClickHandler(item, (event) => {
