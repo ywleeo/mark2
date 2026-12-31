@@ -395,8 +395,8 @@ export class MarkdownEditor {
     _applyDocumentMeta(meta) {
         const container = this.element?.parentElement;
         if (!container) return;
+        // 保留文稿中的 font-size 元数据，阅读时始终沿用用户设置的字号。
         const PROPS = [
-            ['font-size',       '--editor-font-size',       v => `${parseFloat(v)}px`],
             ['line-height',     '--editor-line-height',     v => v],
             ['letter-spacing',  '--editor-letter-spacing',  v => v],
         ];

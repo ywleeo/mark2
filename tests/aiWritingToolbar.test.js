@@ -85,13 +85,9 @@ test('AI 写作集中到 Toolbar 后不再注册 Markdown 右键菜单', async (
     assert.doesNotMatch(source, /EditorContextMenu|contextmenu|onAiSelectionAction/);
 });
 
-test('AI toolbar 图标与菜单动作图标均声明了实际字形映射', async () => {
-    const css = await readFile(
-        new URL('../styles/markdown-toolbar.css', import.meta.url),
-        'utf8',
-    );
-
-    for (const icon of ['sparkles', 'pen-nib', 'magic-wand', 'compress-alt', 'expand-arrows', 'language', 'lightbulb-on', 'align-justify']) {
-        assert.match(css, new RegExp(`\\.fi-rr-${icon}::before\\s*\\{\\s*content:`));
-    }
+test('AI 菜单的可用和禁用动作全部使用公共线性图标', async () => {
+    const { actionIcon } = await import('../src/icons/uiIcons.js');
+    const items = resolveAiWritingToolbarActions({ hasApiKey: true, hasSelection: true });
+    assert.ok(items.length);
+    for (const { icon } of items) assert.match(actionIcon(icon), /<svg[^>]+stroke="currentColor"/, icon);
 });

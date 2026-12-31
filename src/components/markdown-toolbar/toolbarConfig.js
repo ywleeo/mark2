@@ -3,152 +3,125 @@
  * 包含所有按钮的图标与标题；快捷键统一由 Markdown 快捷键贡献模块维护。
  */
 import { t } from '../../i18n/index.js';
-import { lineIcon } from '../../icons/uiIcons.js';
+import { actionIcon } from '../../icons/uiIcons.js';
 
-/**
- * 生成 Flaticon Uicons 图标。
- * 顶部工具栏只使用 regular rounded 系列，避免混用多套线条风格。
- */
-const uicon = (name) => `<i class="toolbar-icon toolbar-icon--uicon fi fi-rr-${name}" aria-hidden="true"></i>`;
-
-/**
- * 生成紧凑文字类工具栏图标。
- * B/I/标题/有序列表这类动作直接用字形更像写作工具，避免图标库字形过重。
- */
-const textIcon = (content, className = '') => `<span class="toolbar-icon toolbar-icon--text ${className}" aria-hidden="true">${content}</span>`;
-
-/**
- * 生成列表类 SVG 图标。
- * 三个列表动作共用同一尺寸和线宽，避免字体/文本 glyph 在小尺寸下发散。
- */
-const listIcon = (content) => `<svg class="toolbar-icon toolbar-icon--list-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">${content}</svg>`;
-
-const unorderedListIcon = listIcon(`
-    <circle cx="3.2" cy="4" r="0.85" fill="currentColor" stroke="none"/>
-    <circle cx="3.2" cy="8" r="0.85" fill="currentColor" stroke="none"/>
-    <circle cx="3.2" cy="12" r="0.85" fill="currentColor" stroke="none"/>
-    <path d="M6.2 4h6.6M6.2 8h6.6M6.2 12h6.6"/>
-`);
+const toolbarIcon = id => actionIcon(id, { className: 'toolbar-icon' });
 
 export const BUTTON_CONFIG = {
     bold: {
-        icon: textIcon('B', 'toolbar-icon--bold'),
+        icon: toolbarIcon('bold'),
         title: t('toolbar.bold')
     },
     italic: {
-        icon: textIcon('I', 'toolbar-icon--italic'),
+        icon: toolbarIcon('italic'),
         title: t('toolbar.italic')
     },
     strikethrough: {
-        icon: textIcon('S', 'toolbar-icon--strike'),
+        icon: toolbarIcon('strikethrough'),
         title: t('toolbar.strikethrough')
     },
     heading1: {
-        icon: textIcon('H1', 'toolbar-icon--heading-level'),
+        icon: toolbarIcon('heading1'),
         title: t('toolbar.heading1')
     },
     heading2: {
-        icon: textIcon('H2', 'toolbar-icon--heading-level'),
+        icon: toolbarIcon('heading2'),
         title: t('toolbar.heading2')
     },
     heading3: {
-        icon: textIcon('H3', 'toolbar-icon--heading-level'),
+        icon: toolbarIcon('heading3'),
         title: t('toolbar.heading3')
     },
     code: {
-        icon: uicon('square-code'),
+        icon: toolbarIcon('code'),
         title: t('toolbar.code')
     },
     quote: {
-        icon: textIcon('“”', 'toolbar-icon--quote'),
+        icon: toolbarIcon('quote'),
         title: t('toolbar.quote')
     },
     unorderedList: {
-        icon: unorderedListIcon,
+        icon: toolbarIcon('unorderedList'),
         title: t('toolbar.unorderedList')
     },
     orderedList: {
-        icon: listIcon(`
-            <path class="toolbar-icon--fill" d="M2.75 11.8V4.25H1.35V2.7h3.3v9.1h-1.9Z"/>
-            <path d="M6.6 4h6.2M6.6 8h6.2M6.6 12h6.2"/>
-        `),
+        icon: toolbarIcon('orderedList'),
         title: t('toolbar.orderedList')
     },
     taskList: {
-        icon: uicon('list-check'),
+        icon: toolbarIcon('taskList'),
         title: t('toolbar.taskList')
     },
     link: {
-        icon: uicon('link'),
+        icon: toolbarIcon('link'),
         title: t('toolbar.link')
     },
     image: {
-        icon: uicon('picture'),
+        icon: toolbarIcon('image'),
         title: t('toolbar.image')
     },
     table: {
-        icon: uicon('table'),
+        icon: toolbarIcon('table'),
         title: t('toolbar.table')
     },
     horizontalRule: {
-        icon: lineIcon('<path d="M6 5h12M6 19h12" opacity=".55"/><path d="M2 12h20" stroke-width="2.5"/>',
-            { className: 'toolbar-icon', strokeWidth: 2 }),
+        icon: toolbarIcon('horizontalRule'),
         title: t('toolbar.horizontalRule')
     },
     codeBlock: {
-        icon: uicon('brackets-curly'),
+        icon: toolbarIcon('codeBlock'),
         title: t('toolbar.codeBlock')
     },
     clearFormatting: {
-        icon: uicon('eraser'),
+        icon: toolbarIcon('clearFormatting'),
         title: t('toolbar.clearFormatting')
     },
     emoji: {
-        icon: uicon('smile'),
+        icon: toolbarIcon('emoji'),
         title: t('toolbar.emoji')
     },
     cardExport: {
-        icon: uicon('id-card-clip-alt'),
+        icon: toolbarIcon('cardExport'),
         title: t('toolbar.cardExport')
     },
     copy: {
-        icon: uicon('copy'),
+        icon: toolbarIcon('copy'),
         title: t('toolbar.copy')
     },
     copyMarkdown: {
-        icon: uicon('copy'),
+        icon: toolbarIcon('copyMarkdown'),
         title: t('toolbar.copyMarkdown')
     },
     toggleViewMode: {
-        icon: uicon('file-code'),
+        icon: toolbarIcon('toggleViewMode'),
         title: t('toolbar.toggleViewMode')
     },
     toc: {
-        icon: uicon('document'),
+        icon: toolbarIcon('toc'),
         title: t('toolbar.toc')
     },
     heading: {
-        icon: textIcon('T', 'toolbar-icon--heading'),
+        icon: toolbarIcon('heading'),
         title: t('toolbar.heading')
     },
     list: {
-        icon: unorderedListIcon,
+        icon: toolbarIcon('list'),
         title: t('toolbar.list')
     },
     insert: {
-        icon: uicon('plus'),
+        icon: toolbarIcon('insert'),
         title: t('toolbar.insert')
     },
     video: {
-        icon: uicon('video-camera'),
+        icon: toolbarIcon('video'),
         title: t('toolbar.video')
     },
     shareLink: {
-        icon: uicon('share'),
+        icon: toolbarIcon('shareLink'),
         title: t('toolbar.shareLink')
     },
     aiWriting: {
-        icon: uicon('sparkles'),
+        icon: toolbarIcon('aiWriting'),
         title: t('toolbar.aiWriting')
     }
 };

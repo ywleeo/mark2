@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /**
  * 应用菜单组件 - Windows 标题栏下拉菜单
  * 使用 CSS hover 实现子菜单展开
@@ -202,6 +203,7 @@ export class AppMenu {
 
         return `
             <div class="app-menu__item ${dangerClass} ${hasSubmenu ? 'has-submenu' : ''}" data-command="${item.command || ''}" data-menu-id="${item.menuId || ''}" data-writing-mode="${item.writingMode || ''}">
+                <span class="app-menu__glyph">${actionIcon(item.id)}</span>
                 ${check}
                 <span class="app-menu__label">${item.label}</span>
                 ${shortcut}

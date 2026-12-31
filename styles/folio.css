@@ -5,11 +5,9 @@
         --m2-face: 'Iowan Old Style', Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', SimSun, serif;
         --m2-ink: currentColor;
         --m2-spot: color-mix(in srgb, var(--app-accent, currentColor) 65%, currentColor);
-        --m2-zoom: var(--editor-zoom-scale, 1);
-        --m2-font: calc(var(--editor-font-size, 16px) * var(--m2-size) / 16 * var(--m2-zoom));
-        /* Measure the page once, at the same border box the resize handle tracks. */
+        /* 正文字号和缩放统一由 .tiptap-editor 设置。自动排版只按实际字号计算行宽。 */
         --m2-inset: 20px;
-        --m2-auto-width: calc(var(--m2-font) * var(--m2-measure) + 2 * var(--m2-inset));
+        --m2-auto-width: calc(1em * var(--m2-measure) + 2 * var(--m2-inset));
         --m2-leading-base: 1.6;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -17,7 +15,6 @@
         align-content: start;
         container: folio / inline-size;
         font-family: var(--m2-face);
-        font-size: var(--m2-font);
         line-height: calc(var(--editor-line-height, 1.6) + var(--m2-leading) - var(--m2-leading-base));
         letter-spacing: calc(var(--editor-letter-spacing, 0px) + .018em);
         overflow-wrap: anywhere;
@@ -27,12 +24,8 @@
     }
     :root[data-app-skin='editorial'] .tiptap-editor.m2-folio {
         --m2-leading-base: 1.85;
-        --m2-font: calc(var(--editor-font-size, 15px) * var(--m2-size) / 15 * var(--m2-zoom));
     }
     :root[style*="--editor-font-family:"] .tiptap-editor.m2-folio { --m2-face: var(--editor-font-family); }
-    :root .markdown-content[style*="--editor-font-size:"] .tiptap-editor.m2-folio {
-        --m2-font: calc(var(--editor-font-size) * var(--m2-zoom));
-    }
     :root .markdown-content[style*="--editor-line-height:"] .tiptap-editor.m2-folio {
         line-height: var(--editor-line-height);
     }
@@ -110,7 +103,7 @@
         border-bottom: 1px solid color-mix(in srgb, currentColor 19%, transparent);
         background: none;
         color: color-mix(in srgb, currentColor 84%, transparent);
-        font: 500 1.12em/1.77 var(--m2-face);
+        font: 500 1em/1.77 var(--m2-face);
         text-wrap: pretty;
         letter-spacing: .01em;
     }
@@ -122,7 +115,7 @@
     }
     :root[data-app-skin] .view-pane .tiptap-editor.m2-folio > .m2-meta > p {
         margin: 0;
-        font: 450 .78em/1.8 system-ui, sans-serif;
+        font: 450 1em/1.8 system-ui, sans-serif;
         color: inherit;
     }
     :root .tiptap-editor.m2-folio > p:not(.m2-title,.m2-lead,.image-paragraph,.image-row) {
@@ -130,7 +123,7 @@
         text-align: justify;
         text-wrap: pretty;
     }
-    :root .tiptap-editor.m2-folio > .m2-intro { font-size: 1.055em; line-height: 1.96; }
+    :root .tiptap-editor.m2-folio > .m2-intro { line-height: 1.96; }
     :root[data-app-skin] body .view-pane .tiptap-editor.m2-folio > .m2-section {
         position: relative;
         margin: .85em auto .46em;

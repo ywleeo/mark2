@@ -65,7 +65,6 @@ export function planArticle(blocks, { illustrated = false, demotedIndex } = {}) 
         count: amount + title.amount,
         metrics: r,
         density,
-        size: +(18.8 - 1.7 * density).toFixed(1),
         leading: +(1.99 - density * 0.21).toFixed(2),
         measure: Math.round(34 + 6 * density),
         titleSize: +Math.min(6.24, Math.max(2.96, 43 / Math.max(1, measure(name)))).toFixed(2),

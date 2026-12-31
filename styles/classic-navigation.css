@@ -9,8 +9,6 @@
     --classic-tone: var(--classic-palette-accent);
     --classic-chosen: var(--classic-palette-accent-soft);
     --classic-sheet: var(--classic-paper);
-    --classic-menu-highlight: var(--classic-palette-settings-primary);
-    --classic-menu-ink: var(--classic-palette-settings-primary-text);
 }
 :root[data-app-skin="classic"][data-theme-appearance="dark"] body {
     --classic-sheet: #ffffff1f;
@@ -41,21 +39,9 @@
 }
 #classicSwitcher:hover { background: var(--classic-over); }
 :root[data-workspace-profile="general"] #documentHistoryControls button {
-    display: grid;
-    place-items: center;
     color: var(--classic-muted);
 }
 :root[data-workspace-profile="general"] #documentHistoryControls button:disabled { opacity: .32; }
-:root[data-workspace-profile="general"] #documentHistoryControls i { display: none; }
-:root[data-workspace-profile="general"] #documentHistoryControls button::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border: solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(-135deg);
-}
-:root[data-workspace-profile="general"] #documentHistoryControls button:last-child::before { transform: rotate(45deg); }
 :root[data-app-skin="classic"] .markdown-content { padding-top: 4px; }
 :root[data-app-skin="classic"] .markdown-content .tiptap-editor { padding-top: 0; }
 :root[data-app-skin="classic"] body.is-paper-view .markdown-content .tiptap-editor > :first-child { margin-top: 0; }
@@ -281,20 +267,6 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
     transform: translateY(-2px) rotate(-45deg);
 }
 /* Classic 文稿菜单独立于正文右键与功能搜索，子菜单沿父项展开。 */
-.document-actions.classic-more {
-    width: min(256px, calc(100vw - 12px));
-    padding: 5px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--classic-paper) 96%, var(--body-text-color));
-    border-color: color-mix(in srgb, var(--body-text-color) 16%, transparent);
-    box-shadow: 0 5px 14px -7px #10182330, 0 16px 44px -12px #10182344;
-    font: 13.5px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-}
-:root[data-theme-appearance="dark"] .document-actions.classic-more {
-    background: color-mix(in srgb, var(--classic-paper) 88%, var(--body-text-color));
-    box-shadow: 0 6px 20px #0003, 0 15px 40px -12px #0009;
-}
-.document-actions.classic-submenu { width: max-content; min-width: 196px; max-width: 300px; }
 .classic-more > header { padding: 7px 10px 6px; }
 .classic-more > header strong {
     display: block;
@@ -312,29 +284,6 @@ body.is-sidebar-hidden.classic-peek #sidebar[data-classic-view] {
     color: var(--classic-muted);
 }
 .classic-more > header small span { margin-left: auto; }
-.classic-more > button {
-    cursor: default;
-    min-height: 30px;
-    gap: 10px;
-    padding: 5px 10px;
-    border-radius: 6px;
-}
-.classic-more > button .document-glyph { width: 16px; color: inherit; }
-.classic-more > button:is(:hover, :focus-visible, [aria-expanded=true]) {
-    background: var(--classic-menu-highlight, #0874df);
-    color: var(--classic-menu-ink, white);
-}
-.classic-more > button:is(:hover, :focus-visible) kbd { color: inherit; }
-.classic-more > .has-more::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border: solid currentColor;
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
-    margin-right: 3px;
-    opacity: .78;
-}
 .classic-segments button:disabled {
     opacity: .5;
     pointer-events: none;

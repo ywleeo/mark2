@@ -1,0 +1,193 @@
+/* 一张纸 · 菜单。皮肤只提供纸、墨、强调色，菜单不继承文稿的字号与纹理。 */
+body {
+    --menu-paper: var(--classic-paper, var(--content-bg, #fff));
+    --menu-ink: var(--editorial-ink, var(--body-text-color, #25282e));
+    --menu-muted: color-mix(in srgb, var(--menu-ink) 68%, var(--menu-paper));
+    --menu-rule: color-mix(in srgb, var(--menu-ink) 13%, transparent);
+    --menu-accent: var(--classic-tone, var(--app-accent, var(--menu-ink)));
+    --menu-highlight: color-mix(in srgb, var(--menu-accent) 12%, transparent);
+    --menu-surface: var(--menu-paper);
+    --menu-alert: #b03130;
+    --menu-shadow: 0 1px 4px #15151210, 0 10px 32px -6px #14100c32, 0 24px 48px -16px #15110e1f;
+    --menu-row: 32px;
+}
+:root[data-theme-appearance='dark'] body {
+    --menu-surface: color-mix(in srgb, var(--menu-paper) 93%, var(--menu-ink));
+    --menu-alert: #ff9491;
+    --menu-shadow: 0 1px 4px #0002, 0 10px 32px -6px #0009, 0 24px 48px -16px #0006;
+}
+
+:is(.document-actions, .file-tree-context-menu, .csv-context-menu,
+    .toolbar-ai-panel, .toolbar-select-panel, .toolbar-overflow-panel) {
+    position: fixed;
+    z-index: 10050;
+    width: 228px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: calc(100vh - 16px);
+}
+
+:is(.document-actions, .file-tree-context-menu, .csv-context-menu,
+    .toolbar-ai-panel, .toolbar-select-panel, .toolbar-overflow-panel, .app-menu, .app-menu__submenu) {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid var(--menu-rule);
+    box-shadow: var(--menu-shadow);
+    color: var(--menu-ink);
+    background: var(--menu-surface);
+    font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    letter-spacing: normal;
+    text-align: start;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+:is(.document-actions button, .file-tree-context-menu__item, .csv-context-menu__item,
+    .toolbar-select-panel__item, .toolbar-overflow-panel__item, .toolbar-ai-panel__item, .app-menu__item) {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    flex: none;
+    gap: 10px;
+    width: 100%;
+    min-height: var(--menu-row);
+    padding: 3px 10px;
+    text-align: start;
+    border: 0;
+    border-radius: 7px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    overflow-wrap: anywhere;
+    cursor: default;
+    transition: color 90ms, background-color 90ms;
+}
+.document-actions[hidden], .document-actions button[hidden] { display: none; }
+:is(.document-actions button, .file-tree-context-menu__item, .toolbar-ai-panel__item):disabled {
+    opacity: .42;
+    cursor: default;
+}
+:is(.document-glyph, .file-tree-context-menu__item-icon, .app-menu__glyph,
+    .toolbar-ai-panel__icon, .toolbar-select-panel__icon, .toolbar-overflow-panel__icon) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    color: var(--menu-muted);
+    pointer-events: none;
+}
+.ui-icon { flex: none; pointer-events: none; }
+:is(.document-actions, .csv-context-menu, .file-tree-context-menu, .app-menu, .toolbar-ai-panel,
+    .toolbar-select-panel, .toolbar-overflow-panel) :is(button, .app-menu__item):not(:disabled):is(
+    :hover, :focus-visible, .hot, [aria-expanded=true], [aria-pressed=true], [aria-selected=true]) {
+    color: var(--menu-accent);
+    background: var(--menu-highlight);
+}
+:is(.document-actions, .csv-context-menu, .file-tree-context-menu, .app-menu, .toolbar-ai-panel,
+    .toolbar-select-panel, .toolbar-overflow-panel) :is(button, .app-menu__item):is(
+    :hover, :focus-visible, .hot, .danger, [aria-expanded=true], [aria-pressed=true], [aria-selected=true])
+    > :is(.document-glyph, .file-tree-context-menu__item-icon, .toolbar-ai-panel__icon,
+          .toolbar-overflow-panel__icon, .toolbar-select-panel__icon, .app-menu__glyph, kbd) { color: inherit; }
+
+:is(.document-actions, .csv-context-menu, .file-tree-context-menu, .app-menu) :is(.danger, .csv-context-menu__item--danger) {
+    color: var(--menu-alert);
+}
+:is(.document-actions, .csv-context-menu, .file-tree-context-menu, .app-menu)
+    :is(button, .app-menu__item):not(:disabled):is(.danger, .csv-context-menu__item--danger):is(:hover, :focus-visible) {
+    color: var(--menu-alert);
+    background: color-mix(in srgb, var(--menu-alert) 11%, transparent);
+}
+:is(.document-actions, .file-tree-context-menu, .csv-context-menu,
+    .toolbar-ai-panel, .toolbar-select-panel, .toolbar-overflow-panel) button:focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: -2px;
+}
+
+:is(.document-actions hr, .file-tree-context-menu__separator, .csv-context-menu__separator,
+    .toolbar-overflow-panel__sep, .toolbar-ai-panel__separator, .app-menu__separator) {
+    height: 1px;
+    flex: none;
+    margin: 5px 9px;
+    border: 0;
+    background: var(--menu-rule);
+}
+.document-actions > div {
+    padding: 6px 10px;
+    color: var(--menu-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.document-actions kbd {
+    color: var(--menu-muted);
+    margin-left: auto;
+    font: inherit;
+    font-size: 12px;
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.document-actions .has-more::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    margin-left: auto;
+    margin-right: 3px;
+    border: solid currentColor;
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+    opacity: .72;
+}
+.document-actions [aria-pressed=true]::after {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 10px;
+    margin: -3px 3px 0 auto;
+    border: solid currentColor;
+    border-width: 0 1.6px 1.6px 0;
+    transform: rotate(45deg);
+}
+.document-actions .back { color: var(--menu-muted); }
+.document-actions.menu-branch { width: max-content; min-width: min(186px, calc(100vw - 16px)); max-width: min(310px, calc(100vw - 16px)); }
+.document-actions.branch-in-place { visibility: hidden; }
+.branch-in-place > .menu-branch:not([hidden]) { visibility: visible; }
+.document-actions:has(> .document-grid) { width: 282px; }
+.document-actions:has(> .document-marks) { width: 246px; }
+.document-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 4px; }
+.document-grid button { gap: 7px; padding-inline: 7px; }
+.document-marks, .object-widths, .level-options { display: flex; gap: 2px; }
+.document-actions :is(.document-marks, .object-widths, .level-options) button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0;
+    justify-content: center;
+}
+.document-marks button > span:empty, .document-actions :is(.level-options, .object-widths) [aria-pressed=true]::after { display: none; }
+.document-actions.is-levels { width: 244px; }
+.document-actions.is-levels > div { display: flex; }
+.level-options button { font-size: 15px; }
+.level-options [aria-pressed=true] { font-weight: 650; }
+.document-actions.is-margin { width: 248px; }
+.document-actions.is-search { width: 460px; padding: 8px; }
+.toolbar-select-panel { width: max-content; min-width: min(166px, calc(100vw - 16px)); }
+.toolbar-ai-panel { width: 284px; }
+.toolbar-ai-panel__item:has(.toolbar-ai-panel__hint) { min-height: 48px; }
+.app-menu, .app-menu__submenu { min-width: 228px; width: max-content; }
+.app-menu__check { order: 1; color: var(--menu-accent); }
+.app-menu__label, .app-menu__shortcut { white-space: nowrap; }
+@media (pointer: coarse) {
+    body { --menu-row: 44px; }
+    .document-actions:has(> .document-marks) { width: 286px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(.document-actions, .file-tree-context-menu, .csv-context-menu,
+        .toolbar-ai-panel, .toolbar-select-panel, .toolbar-overflow-panel) button { transition: none; }
+}

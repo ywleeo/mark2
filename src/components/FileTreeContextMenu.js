@@ -2,7 +2,8 @@ import { addClickHandler } from '../utils/PointerHelper.js';
 import { COMMAND_IDS } from '../core/commands/commandIds.js';
 import { isWindows, isMac } from '../utils/platform.js';
 import { t } from '../i18n/index.js';
-import { fileMenuIcons } from '../icons/uiIcons.js';
+import { nextMenuButton, positionMenu } from './menuSurface.js';
+import { actionIcon } from '../icons/uiIcons.js';
 
 export class FileTreeContextMenu {
     constructor(options = {}) {
@@ -45,6 +46,7 @@ export class FileTreeContextMenu {
     init() {
         const menu = document.createElement('div');
         menu.className = 'file-tree-context-menu hidden';
+        menu.setAttribute('role', 'menu');
         menu.innerHTML = this.renderMenuContent();
 
         this.element = menu;
@@ -88,12 +90,23 @@ export class FileTreeContextMenu {
             }
             this.hideMenu();
         };
-        this._onKeydown = (event) => {
-            if (event.key === 'Escape') {
+        this._onKeydown = event => {
+            if (menu.classList.contains('hidden') || event.isComposing) return;
+            if (event.key === 'Escape' || event.key === 'Tab') {
+                const previous = this.previousFocus;
                 this.hideMenu();
+                if (previous?.isConnected) previous.focus({ preventScroll: true });
+            } else {
+                const next = nextMenuButton(menu.querySelectorAll('button'), document.activeElement, event.key);
+                if (!next) return;
+                next.focus();
             }
+            event.preventDefault();
+            event.stopPropagation();
         };
-        this._onScroll = () => this.hideMenu();
+        this._onScroll = event => {
+            if (event.target !== menu) this.hideMenu();
+        };
 
         this.container?.addEventListener('contextmenu', this._onContextMenu);
         this._cleanupOutsideClick = addClickHandler(window, this._onGlobalClose, { capture: true });
@@ -104,9 +117,15 @@ export class FileTreeContextMenu {
 
         // 使用 PointerHelper 处理菜单点击，避免触控板轻点导致的点击失效或重复触发
         this._cleanupMenuClick = addClickHandler(menu, (event) => {
-            const action = event.target?.closest?.('[data-action]')?.dataset?.action || '';
-            if (!action) return;
-            this.handleAction(action);
+            const button = event.target.closest('[data-action]');
+            if (!button || button.disabled || menu.classList.contains('hidden')) return;
+            const action = button.dataset.action;
+            if (event.type !== 'pointerup') return this.handleAction(action);
+            // 保持菜单到抬手结束，避免后续 click 落在正文。换目标或销毁后不再执行。
+            const generation = this.generation;
+            requestAnimationFrame(() => {
+                if (this.generation === generation && button.isConnected && !button.disabled) this.handleAction(action);
+            });
         }, {
             shouldHandle: (event) => Boolean(event.target?.closest?.('[data-action]')),
             preventDefault: true,
@@ -119,7 +138,7 @@ export class FileTreeContextMenu {
     renderMenuItem(action, label, icon, extraClasses = '') {
         const className = ['file-tree-context-menu__item', extraClasses].filter(Boolean).join(' ');
         return `
-            <button type="button" class="${className}" data-action="${action}">
+            <button type="button" role="menuitem" class="${className}" data-action="${action}">
                 <span class="file-tree-context-menu__item-icon" aria-hidden="true">${icon}</span>
                 <span class="file-tree-context-menu__item-label">${label}</span>
             </button>
@@ -130,26 +149,7 @@ export class FileTreeContextMenu {
      * 返回菜单项线条图标。
      */
     getMenuIcon(action) {
-        const iconOptions = {
-            className: 'file-tree-context-menu__icon-font',
-        };
-        const icons = {
-            'create-file': fileMenuIcons.createFile(iconOptions),
-            'create-folder': fileMenuIcons.createFolder(iconOptions),
-            rename: fileMenuIcons.rename(iconOptions),
-            move: fileMenuIcons.move(iconOptions),
-            'copy-path': fileMenuIcons.copy(iconOptions),
-            reveal: fileMenuIcons.reveal(iconOptions),
-            delete: fileMenuIcons.delete(iconOptions),
-            'open-secondary': `
-                <svg class="file-tree-context-menu__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="5" width="18" height="14" rx="2"/>
-                    <path d="M12 5v14"/>
-                </svg>
-            `,
-        };
-
-        return icons[action] || '';
+        return actionIcon(action);
     }
 
     /**
@@ -251,25 +251,11 @@ export class FileTreeContextMenu {
 
         this.syncSeparators();
 
+        this.generation = Symbol();
+        if (this.element.classList.contains('hidden')) this.previousFocus = document.activeElement;
         this.element.classList.remove('hidden');
-
-        const rect = this.element.getBoundingClientRect();
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-        const offset = 4;
-
-        let left = x + offset;
-        let top = y + offset;
-
-        if (left + rect.width > viewportWidth) {
-            left = Math.max(offset, viewportWidth - rect.width - offset);
-        }
-        if (top + rect.height > viewportHeight) {
-            top = Math.max(offset, viewportHeight - rect.height - offset);
-        }
-
-        this.element.style.left = `${left}px`;
-        this.element.style.top = `${top}px`;
+        this.element.scrollTop = 0;
+        positionMenu(this.element, x + 4, y + 4);
     }
 
     /**
@@ -296,6 +282,8 @@ export class FileTreeContextMenu {
     }
 
     hideMenu() {
+        this.generation = null;
+        this.previousFocus = null;
         if (this.element) {
             this.element.classList.add('hidden');
         }

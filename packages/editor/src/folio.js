@@ -71,7 +71,7 @@ function project(doc, edition, previous, refresh = false) {
                 '--m2-light:' + colors[0], '--m2-dark:' + colors[1],
                 '--m2-rust:' + colors[2], '--m2-apricot:' + colors[3],
             ] : []),
-            '--m2-size:' + plan.size, '--m2-leading:' + plan.leading,
+            '--m2-leading:' + plan.leading,
             '--m2-measure:' + plan.measure,
         ].join(';'),
     };

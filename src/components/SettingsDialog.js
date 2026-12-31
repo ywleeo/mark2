@@ -420,12 +420,11 @@ export class SettingsDialog {
         // 皮肤自带正文样式；经典皮肤下才显示原有 Markdown 主题选择。
         this.skinRadios.forEach(radio => {
             const onChange = () => {
-                // 只有仍使用原皮肤默认值的项目随皮肤切换，保留自定义字号和行距。
+                // 字号是跨皮肤的阅读偏好，不能凭数值与默认值相同就覆盖它。
                 const before = this.typographySkin === 'editorial' ? editorialTypography : defaultEditorSettings;
                 const after = radio.value === 'editorial' ? editorialTypography : defaultEditorSettings;
-                for (const key of ['fontSize', 'lineHeight']) {
-                    const input = this.form.elements[key];
-                    if (input.valueAsNumber === before[key]) input.value = after[key];
+                if (this.lineHeightInput.valueAsNumber === before.lineHeight) {
+                    this.lineHeightInput.value = after.lineHeight;
                 }
                 this.typographySkin = radio.value;
                 this.widthDrafts.set(this.widthKey, this.widthInput.value);

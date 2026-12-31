@@ -54,7 +54,7 @@ export function renderObjectMenu({ object, editor, item: menuItem, divider, page
         if (glyph) {
             const icon = document.createElement('span');
             icon.className = 'document-glyph';
-            icon.innerHTML = lineIcon('<path d="' + paths[glyph] + '"/>');
+            icon.innerHTML = ui.objectIcon?.(glyph) || lineIcon('<path d="' + paths[glyph] + '"/>');
             button.prepend(icon);
         }
         return button;

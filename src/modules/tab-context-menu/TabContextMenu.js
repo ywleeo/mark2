@@ -35,7 +35,7 @@ export class TabContextMenu extends FileTreeContextMenu {
             ['all', t(classic ? 'classic.all' : 'tab.context.closeAll'), tabs.length > 0],
         ];
         return `<div class="file-tree-context-menu__group">${items.map(([action, label, enabled]) =>
-            this.renderEnabledItem(action, label, '', enabled)).join('')}</div>
+            this.renderEnabledItem(action, label, this.getMenuIcon(action), enabled)).join('')}</div>
             <div class="file-tree-context-menu__separator" aria-hidden="true"></div>
             <div class="file-tree-context-menu__group">
                 ${this.renderEnabledItem('split', t('contextMenu.openInSecondary'), this.getMenuIcon('open-secondary'), hasPath)}

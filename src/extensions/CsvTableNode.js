@@ -1,3 +1,5 @@
+import { actionIcon } from '../icons/uiIcons.js';
+import { handleMenuKey, positionMenu } from '../components/menuSurface.js';
 import { Node } from '@tiptap/core';
 import { parseCsvToSpreadsheetData, stringifyCSV } from '../utils/csvParser.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
@@ -36,7 +38,7 @@ class CsvContextMenu {
             if (this._el && !this._el.contains(e.target)) this.hide();
         };
         this._keyHandler = (e) => {
-            if (e.key === 'Escape') this.hide();
+            if (this._el) handleMenuKey(e, this._el, () => this.hide());
         };
     }
 
@@ -45,6 +47,7 @@ class CsvContextMenu {
 
         const menu = document.createElement('div');
         menu.className = 'csv-context-menu';
+        menu.setAttribute('role', 'menu');
 
         MENU_ITEMS.forEach(item => {
             if (item.separator) {
@@ -56,7 +59,9 @@ class CsvContextMenu {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'csv-context-menu__item' + (item.danger ? ' csv-context-menu__item--danger' : '');
-            btn.textContent = t(item.i18nKey);
+            btn.setAttribute('role', 'menuitem');
+            btn.innerHTML = actionIcon(item.danger ? 'trash' : 'plus');
+            btn.append(t(item.i18nKey));
             btn.addEventListener('mousedown', e => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -71,17 +76,9 @@ class CsvContextMenu {
         document.body.appendChild(menu);
         this._el = menu;
 
-        // 定位，防止超出视口
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const rect = menu.getBoundingClientRect();
-        menu.style.left = Math.min(x, vw - rect.width - 8) + 'px';
-        menu.style.top  = Math.min(y, vh - rect.height - 8) + 'px';
-
-        setTimeout(() => {
-            document.addEventListener('mousedown', this._closeHandler, true);
-            document.addEventListener('keydown', this._keyHandler, true);
-        }, 0);
+        positionMenu(menu, x, y);
+        document.addEventListener('mousedown', this._closeHandler, true);
+        document.addEventListener('keydown', this._keyHandler, true);
     }
 
     hide() {

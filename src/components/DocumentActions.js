@@ -1,3 +1,5 @@
+import { actionIcon } from '../icons/uiIcons.js';
+import { createMenuBranches, positionMenu } from './menuSurface.js';
 import { COMMAND_IDS as CMD } from '../core/commands/commandIds.js';
 import { t } from '../i18n/index.js';
 import { addClickHandler } from '../utils/PointerHelper.js';
@@ -32,6 +34,7 @@ export function setupDocumentActions({
     const title = document.getElementById('paperTitle');
     const sidebar = document.getElementById('sidebarToggle');
     const panel = element('div', 'document-actions');
+    panel.setAttribute('role', 'menu');
     panel.hidden = true;
     document.body.append(panel);
     for (const [button, key] of [[trigger, 'document.actions'], [search, 'document.search'], [sidebar, 'menu.toggleSidebar']]) {
@@ -40,20 +43,26 @@ export function setupDocumentActions({
     }
     search.title += '  ' + shortcut;
 
+    for (const [button, id] of [[trigger, 'more'], [sidebar, 'side'], [search, 'search']]) {
+        button.innerHTML = actionIcon(id, { size: 17 });
+    }
+    const theme = document.getElementById('theme-toggle');
+    if (theme) theme.innerHTML = ['sun', 'moon'].map(id => actionIcon(id, { size: 17, className: 'icon-' + id })).join('');
+
     const handlers = new WeakMap();
     const itemCleanups = [];
     function clearItems() {
         for (const dispose of itemCleanups) dispose();
         itemCleanups.length = 0;
     }
-    let back, restore, mode, frame, menuRelease, classicMenu, marginTrigger;
+    let back, restore, mode, frame, menuRelease, branches, marginTrigger;
     function close(returnFocus = false) {
         marginTrigger?.setAttribute('aria-expanded', 'false');
         marginTrigger = null;
         if (menuRelease != null) cancelAnimationFrame(menuRelease);
         menuRelease = null;
-        classicMenu?.dispose();
-        classicMenu = null;
+        branches?.dispose();
+        branches = null;
         panel.hidden = true;
         clearItems();
         panel.replaceChildren();
@@ -85,18 +94,18 @@ export function setupDocumentActions({
             else if (!rich) trigger.focus();
         };
 
-        function item(name, action, { parent = panel, more = false, hint, icon } = {}) {
+        let surface = panel;
+        function item(name, action, { parent = surface, more = false, hint, icon } = {}) {
             const button = element('button', more ? 'has-more' : '');
             button.type = 'button';
-            if (icon && BUTTON_CONFIG[icon]) {
+            button.setAttribute('role', 'menuitem');
+            const svg = actionIcon(icon);
+            if (svg) {
                 const glyph = element('span', 'document-glyph');
-                glyph.innerHTML = BUTTON_CONFIG[icon].icon;
-                button.append(glyph);
-            } else if (icon === 'paragraph' || /^heading[4-6]$/.test(icon)) {
-                const glyph = element('span', 'document-glyph', icon === 'paragraph' ? '¶' : 'H' + icon.slice(-1));
-                glyph.setAttribute('aria-hidden', 'true');
+                glyph.innerHTML = svg;
                 button.append(glyph);
             }
+            if (parent === panel) branches?.hover(button);
             button.append(element('span', '', name));
             if (hint) button.append(element('kbd', '', hint));
             const activate = () => {
@@ -119,14 +128,34 @@ export function setupDocumentActions({
             parent.append(button);
             return button;
         }
-        const divider = () => panel.append(element('hr'));
-        const group = (name, render) => item(name, () => page(render, name), { more: true });
+        const divider = () => surface.append(element('hr'));
+        function submenu(name, icon, render) {
+            const menu = element('section', 'document-actions menu-branch');
+            menu.setAttribute('role', 'menu');
+            menu.setAttribute('aria-label', name);
+            menu.hidden = true;
+            const button = item(name, () => show(), { more: true, icon });
+            const previous = surface;
+            surface = menu;
+            const backButton = item(name, () => branches.hide(true), { more: true, icon: 'left' });
+            backButton.className = 'back';
+            backButton.hidden = true;
+            const show = branches.bind(button, menu, backButton);
+            render();
+            surface = previous;
+            panel.append(menu);
+        }
+        function group(name, render, icon) {
+            if (branches) return submenu(name, icon, render);
+            item(name, () => page(render, name), { more: true, icon });
+        }
         const action = id => item(BUTTON_CONFIG[id].title, () => run(id), { icon: id });
         const choices = id => SELECT_CONFIGS[id].items.forEach(({ value, label }) =>
-            item(label, () => id === 'heading' ? run(id, { level: value }) : run(value)));
+            item(label, () => id === 'heading' ? run(id, { level: value }) : run(value),
+                { icon: id === 'heading' ? value ? 'heading' + value : 'paragraph' : value }));
         const format = () => marks.forEach(action);
-        const writing = () => item(t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger));
-        const chat = () => item(t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath));
+        const writing = () => item(t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger), { icon: 'ai' });
+        const chat = () => item(t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath), { icon: 'ai' });
         const canWrite = editable && manager.getAiWritingState().hasApiKey;
 
         async function insert(id, where) {
@@ -145,25 +174,23 @@ export function setupDocumentActions({
         }
         function insertMenu(where) {
             const grid = element('section', 'document-grid');
-            panel.append(grid);
+            surface.append(grid);
             for (const id of insertions) {
                 if (!matchesAction(query, label(id), id, aliases(id))) continue;
-                const btn = item(label(id), () => insert(id, where), { parent: grid, icon: id });
-                if (id === 'mathBlock') btn.prepend(element('span', 'document-glyph', '∑'));
+                item(label(id), () => insert(id, where), { parent: grid, icon: id });
             }
             if (!grid.childElementCount) return close();
             if (where === 'slash') grid.firstChild.classList.add('hot');
             else if (where === 'here') {
                 divider();
-                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
-                item(t('document.search'), () => open('search'), { hint: shortcut });
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE), { icon: 'paste' });
+                item(t('document.search'), () => open('search'), { hint: shortcut, icon: 'search' });
             }
         }
         function marginInsert() {
             panel.append(element('div', '', t('document.insertHere')));
             for (const id of ['image', 'table', 'mathBlock', 'codeBlock', 'quote']) {
-                const button = item(label(id), () => insert(id, 'here'), { icon: id });
-                if (id === 'mathBlock') button.prepend(element('span', 'document-glyph', '∑'));
+                item(label(id), () => insert(id, 'here'), { icon: id });
             }
             item(t('margin.subtitle'), () => changeStyle(editor, 'heading2'), { icon: 'heading2' });
         }
@@ -177,7 +204,7 @@ export function setupDocumentActions({
                         editor.view.dispatch(tr.setNodeAttribute(object.pos, 'quoteStyle', style));
                     }
                     editor.view.focus();
-                });
+                }, { icon: style === 'TIP' ? 'tip' : 'quote' });
                 button.setAttribute('aria-pressed', String(style === object.node.attrs.quoteStyle));
             }
             divider();
@@ -203,19 +230,16 @@ export function setupDocumentActions({
             if (sectionRange(doc, object.pos)) {
                 divider();
                 item(t(folded(editor.state, object.pos) ? 'margin.expand' : 'margin.collapse'),
-                    () => toggleSection(editor.view, object.pos));
+                    () => toggleSection(editor.view, object.pos), { icon: folded(editor.state, object.pos) ? 'right' : 'down' });
             }
         }
         function styleMenu() {
             if (!rich) { choices('heading'); choices('list'); action('quote'); action('codeBlock'); return; }
             const grid = element('section', 'document-grid levels');
-            panel.append(element('div', '', t('document.headingLevel')), grid);
+            surface.append(element('div', '', t('document.headingLevel')), grid);
             for (const level of levels) {
                 const id = 'heading' + level;
-                const button = item(heading(level), () => changeStyle(editor, id), { parent: grid });
-                const glyph = element('span', 'document-glyph', 'H' + level);
-                glyph.setAttribute('aria-hidden', 'true');
-                button.prepend(glyph);
+                const button = item(heading(level), () => changeStyle(editor, id), { parent: grid, icon: id });
                 button.setAttribute('aria-pressed', String(id === active));
             }
             divider();
@@ -225,7 +249,7 @@ export function setupDocumentActions({
             }
             if (kind === 'heading') {
                 divider();
-                group(t('document.insertBelow'), () => insertMenu('below'));
+                group(t('document.insertBelow'), () => insertMenu('below'), 'plus');
             }
         }
         function classicHeader() {
@@ -253,12 +277,12 @@ export function setupDocumentActions({
                 if (time) modified.textContent = t('document.modified', { time });
             }).catch(onError);
             item(t(classicMore && isMac ? 'classic.finder' : 'contextMenu.revealInFileManager'),
-                () => execute(CMD.WORKSPACE_REVEAL_IN_FINDER, { path: documentPath }));
+                () => execute(CMD.WORKSPACE_REVEAL_IN_FINDER, { path: documentPath }), { icon: 'folder' });
         }
         function moreMenu() {
             if (!classicMore) return editorMenu();
-            classicMenu = renderClassicDocumentMenu({
-                panel, item, divider, execute, shortcut, rich, details: classicHeader(),
+            renderClassicDocumentMenu({
+                submenu, item, divider, execute, shortcut, rich, details: classicHeader(),
                 search: () => open('search'),
                 chat: () => showDocumentTask(documentPath),
                 card: () => run('cardExport'),
@@ -269,37 +293,37 @@ export function setupDocumentActions({
             if (rich) {
                 const count = countReadingWords(doc.textBetween(selected ? selection.from : 0, selected ? selection.to : doc.content.size, ' '));
                 panel.append(element('div', '', t(selected ? 'statusBar.selected' : 'statusBar.wordTotal', { count })));
-                item(t('statusBar.toc'), command(CMD.FEATURE_TOC_TOGGLE));
-                item(t('menu.toggleSidebar'), toggleSidebar);
+                item(t('statusBar.toc'), command(CMD.FEATURE_TOC_TOGGLE), { icon: 'list' });
+                item(t('menu.toggleSidebar'), toggleSidebar, { icon: 'side' });
             }
             action('toggleViewMode');
-            if (rich) item(t('menu.toggleTheme'), command(CMD.THEME_TOGGLE));
+            if (rich) item(t('menu.toggleTheme'), command(CMD.THEME_TOGGLE), { icon: 'moon' });
             divider();
-            item(t('menu.undo'), command(CMD.EDITOR_UNDO));
-            item(t('menu.redo'), command(CMD.EDITOR_REDO));
+            item(t('menu.undo'), command(CMD.EDITOR_UNDO), { icon: 'undo' });
+            item(t('menu.redo'), command(CMD.EDITOR_REDO), { icon: 'redo' });
             group(t('menu.edit'), () => {
                 choices('copy');
                 if (!rich || editable) { divider(); format(); }
-            });
+            }, 'edit');
             if (!rich || editable) {
-                group(t('document.styles'), styleMenu);
+                group(t('document.styles'), styleMenu, 'text');
                 group(t('document.insert'), () => {
                     choices('insert');
                     if (rich) {
-                        item(label('mathBlock'), () => run('mathBlock'));
+                        item(label('mathBlock'), () => run('mathBlock'), { icon: 'mathBlock' });
                         action('codeBlock');
                     }
-                });
+                }, 'plus');
             }
             divider();
-            group(t('document.share'), () => { action('cardExport'); action('shareLink'); });
-            if (canWrite && !manager.isVisible) group('AI', () => { writing(); chat(); });
+            group(t('document.share'), () => { action('cardExport'); action('shareLink'); }, 'share');
+            if (canWrite && !manager.isVisible) group('AI', () => { writing(); chat(); }, 'ai');
             else chat();
-            group(t('document.info'), info);
+            group(t('document.info'), info, 'info');
             if (title.getClientRects().length) {
                 divider();
-                item(t('tab.newTab'), command(CMD.DOCUMENT_NEW_UNTITLED));
-                item(t('settings.kb.closeTab'), command(CMD.DOCUMENT_CLOSE_TAB));
+                item(t('tab.newTab'), command(CMD.DOCUMENT_NEW_UNTITLED), { icon: 'plus' });
+                item(t('settings.kb.closeTab'), command(CMD.DOCUMENT_CLOSE_TAB), { icon: 'close' });
             }
         }
         function textMenu() {
@@ -312,23 +336,23 @@ export function setupDocumentActions({
                     button.setAttribute('aria-label', button.title);
                 }
                 divider();
-                item(t('menu.copy'), command(CMD.EDITOR_COPY));
-                item(t('menu.cut'), command(CMD.EDITOR_CUT));
-                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
+                item(t('menu.copy'), command(CMD.EDITOR_COPY), { icon: 'copy' });
+                item(t('menu.cut'), command(CMD.EDITOR_CUT), { icon: 'cut' });
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE), { icon: 'paste' });
             } else {
-                group(t('document.styles'), styleMenu);
+                group(t('document.styles'), styleMenu, 'text');
                 if (selection.$from.parent.type.name === 'paragraph') {
-                    group(t('document.insertHere'), () => insertMenu('cursor'));
+                    group(t('document.insertHere'), () => insertMenu('cursor'), 'plus');
                 } else {
-                    group(t('document.insertBelow'), () => insertMenu('below'));
+                    group(t('document.insertBelow'), () => insertMenu('below'), 'plus');
                 }
                 divider();
-                item(t('menu.paste'), command(CMD.EDITOR_PASTE));
-                group(t('document.format'), format);
+                item(t('menu.paste'), command(CMD.EDITOR_PASTE), { icon: 'paste' });
+                group(t('document.format'), format, 'bold');
             }
             if (canWrite) writing();
             divider();
-            item(t('document.search'), () => open('search'), { hint: shortcut });
+            item(t('document.search'), () => open('search'), { hint: shortcut, icon: 'search' });
         }
         function objectMenu() {
             renderObjectMenu({
@@ -341,6 +365,15 @@ export function setupDocumentActions({
             if (id === 'mathBlock') return 'latex math $$';
             return id.startsWith('heading') ? 'h' + id.slice(-1) + ' 标题' + id.slice(-1) : '';
         }
+        const commandIcons = {
+            [CMD.FEATURE_TOC_TOGGLE]: 'toc', [CMD.EDITOR_FIND]: 'search',
+            [CMD.EDITOR_UNDO]: 'undo', [CMD.EDITOR_REDO]: 'redo',
+            [CMD.VIEW_TOGGLE_SIDEBAR]: 'side', [CMD.THEME_TOGGLE]: 'moon',
+            [CMD.TOOLBAR_TOGGLE_MARKDOWN]: 'tools', [CMD.VIEW_TOGGLE_STATUS_BAR]: 'status',
+            [CMD.VIEW_TOGGLE_SOURCE_MODE]: 'code', [CMD.APP_SETTINGS]: 'tune',
+            [CMD.DOCUMENT_SAVE]: 'save', [CMD.EXPORT_PDF]: 'file',
+            [CMD.EXPORT_IMAGE]: 'image', [CMD.EXPORT_IMAGE_MOBILE]: 'mobile',
+        };
         function palette() {
             const input = element('input');
             input.type = 'text';
@@ -353,7 +386,7 @@ export function setupDocumentActions({
                 clearItems();
                 results.replaceChildren();
                 function result(id, name, handler) {
-                    if (matchesAction(input.value, name, id, aliases(id))) item(name, handler, { parent: results, icon: id });
+                    if (matchesAction(input.value, name, id, aliases(id))) item(name, handler, { parent: results, icon: commandIcons[id] || id });
                 }
                 if (editable) {
                     for (const id of ['table', 'horizontalRule', 'image', 'mathBlock', 'video', ...marks, 'emoji']) {
@@ -374,8 +407,8 @@ export function setupDocumentActions({
                     result(CMD.EXPORT_IMAGE, t('menu.exportImage'), command(CMD.EXPORT_IMAGE));
                     result(CMD.EXPORT_IMAGE_MOBILE, t('menu.exportImageMobile'), command(CMD.EXPORT_IMAGE_MOBILE));
                     result('copyPlainText', t('toolbar.copyPlainText'), command(CMD.DOCUMENT_COPY_PLAIN_TEXT));
-                    result('aiChat', t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath));
-                    if (canWrite) result('aiWriting', t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger));
+                    result('aiChat', t('aiFileTask.workspaceTitle'), () => showDocumentTask(documentPath), { icon: 'ai' });
+                    if (canWrite) result('aiWriting', t('toolbar.aiWriting'), () => manager.toolbar.aiMenu?.toggle(trigger), { icon: 'ai' });
                 }
                 for (const id of ['cardExport', 'shareLink', 'copyMarkdown']) result(id, label(id), () => run(id));
                 if (results.firstChild) results.firstChild.classList.add('hot');
@@ -394,6 +427,7 @@ export function setupDocumentActions({
         function page(render, name) {
             close();
             mode = kind;
+            if (!name && (classicMore || (kind === 'text' && !selected))) branches = createMenuBranches(panel);
             restore = focus;
             panel.classList.toggle('is-search', kind === 'search');
             panel.classList.toggle('is-levels', kind === 'levels');
@@ -412,7 +446,7 @@ export function setupDocumentActions({
             if (kind === 'search') search.setAttribute('aria-expanded', 'true');
             if (name) {
                 back = () => page(main);
-                item('‹  ' + name, back, { more: true }).className = 'back';
+                item(name, back, { more: true, icon: 'left' }).className = 'back';
                 divider();
             }
             render();
@@ -422,8 +456,7 @@ export function setupDocumentActions({
             if (anchor && y + panel.offsetHeight > innerHeight - 6) {
                 top = anchor.top - panel.offsetHeight - 4;
             }
-            panel.style.left = Math.max(6, Math.min(left, innerWidth - panel.offsetWidth - 6)) + 'px';
-            panel.style.top = Math.max(6, Math.min(top, innerHeight - panel.offsetHeight - 6)) + 'px';
+            positionMenu(panel, left, top);
             panel.scrollTop = 0;
             if (kind === 'search') panel.querySelector('input').focus({ preventScroll: true });
             else if (keyboard) panel.querySelector('button')?.focus({ preventScroll: true });
@@ -604,15 +637,17 @@ export function setupDocumentActions({
             }
             return;
         }
-        if (classicMenu?.keydown(key)) {
+        if (branches?.keydown(key)) {
             event.preventDefault();
             event.stopPropagation();
             return;
         }
-        const buttons = [...panel.querySelectorAll('button')];
+        const buttons = [...panel.querySelectorAll('button')].filter(button => !button.hidden && !button.disabled);
         const hot = panel.querySelector('.hot');
-        if (key === 'Escape' || (key === 'ArrowLeft' && back)) {
-            if (key === 'ArrowLeft') back();
+        if (key === 'ArrowRight' && panel.contains(document.activeElement) && document.activeElement.classList.contains('has-more')) {
+            handlers.get(document.activeElement)?.();
+        } else if (key === 'Escape' || (key === 'ArrowLeft' && back)) {
+            if (back) back();
             else close(true);
         } else if (buttons.length && (['ArrowDown', 'ArrowUp'].includes(key)
             || (mode === 'levels' && ['ArrowLeft', 'ArrowRight'].includes(key)))) {

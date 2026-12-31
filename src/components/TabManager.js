@@ -1,7 +1,7 @@
 import { addClickHandler, addMiddleClickHandler } from '../utils/PointerHelper.js';
 import { basename } from '../utils/pathUtils.js';
 import { t } from '../i18n/index.js';
-import { lineIcon } from '../icons/uiIcons.js';
+import { actionIcon } from '../icons/uiIcons.js';
 import { getTabWheelScrollLeft } from './tab-manager/tabWheelScroll.js';
 
 const TAB_DRAG_ACTIVATION_THRESHOLD = 4;
@@ -626,7 +626,7 @@ export class TabManager {
                 const closeButton = document.createElement('button');
                 closeButton.className = 'tab-close';
                 closeButton.type = 'button';
-                closeButton.textContent = '×';
+                closeButton.innerHTML = actionIcon('close', { size: 14 });
                 closeButton.title = t(this.vertical ? 'classic.close' : 'settings.kb.closeTab');
                 closeButton.setAttribute('aria-label', closeButton.title);
 
@@ -698,7 +698,7 @@ export class TabManager {
         newTabBtn.title = this.vertical ? t('classic.new') : `${t('tab.newTab')} (⌘T)`;
         if (this.vertical) {
             newTabBtn.setAttribute('aria-label', newTabBtn.title);
-            newTabBtn.innerHTML = lineIcon('<path d="M4 12h16M12 4v16"/>');
+            newTabBtn.innerHTML = actionIcon('plus');
         } else {
             newTabBtn.textContent = '+';
         }

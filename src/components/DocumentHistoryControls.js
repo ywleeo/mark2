@@ -1,3 +1,4 @@
+import { actionIcon } from '../icons/uiIcons.js';
 /** 文档导航按钮，和文件类型及编辑工具栏显隐独立。 */
 import { t } from '../i18n/index.js';
 import { navigationHistory } from '../modules/navigationHistory.js';
@@ -16,12 +17,12 @@ export function setupDocumentHistoryControls(container) {
         button.type = 'button';
         button.title = label;
         button.setAttribute('aria-label', label);
-        button.innerHTML = `<i class="toolbar-icon toolbar-icon--uicon fi fi-rr-${icon}" aria-hidden="true"></i>`;
+        button.innerHTML = actionIcon(icon);
         return button;
     }
 
-    const back = createButton('navBack', 'arrow-small-left');
-    const forward = createButton('navForward', 'arrow-small-right');
+    const back = createButton('navBack', 'left');
+    const forward = createButton('navForward', 'right');
     container.append(back, forward);
 
     /** 在历史改变或切换标签时刷新两个按钮。 */

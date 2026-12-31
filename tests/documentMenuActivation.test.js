@@ -19,10 +19,11 @@ hook.deregister();
 function element(tag) {
     return Object.assign(new EventTarget(), {
         tag, value: '', remove() {}, children: [], style: {}, classList: { toggle() {}, add() {} },
+        childElementCount: 0,
         setAttribute(key, value) { this[key] = value; },
-        append(...children) { this.children.push(...children); },
-        prepend(child) { this.children.unshift(child); },
-        replaceChildren() { this.children = []; },
+        append(...children) { this.childElementCount = this.children.push(...children); },
+        prepend(child) { this.childElementCount = this.children.unshift(child); },
+        replaceChildren() { this.children = []; this.childElementCount = 0; },
         contains(target) { return this === target || this.children.some(child => child.contains(target)); },
         getBoundingClientRect: () => ({ right: 800, bottom: 32 }),
         getClientRects: () => [],
@@ -281,10 +282,12 @@ test('Classic 从导出斜向进入子菜单，途中掠过分享不改变目标
     f.panel.getBoundingClientRect = () => ({ left: 600, right: 856 });
     parent.getBoundingClientRect = () => ({ top: 510 });
     send(parent, 'pointerenter');
-    t.mock.timers.tick(120);
+    t.mock.timers.tick(160);
+    assert.equal(menu.hidden, true);
+    t.mock.timers.tick(5);
     assert.equal(menu.hidden, false);
     assert.equal(menu.style.left, '404px');
-    assert.equal(menu.style.top, '490px');
+    assert.equal(menu.style.top, '488px');
     send(share, 'pointerenter');
     t.mock.timers.tick(100);
     send(menu, 'pointerenter');
@@ -294,4 +297,85 @@ test('Classic 从导出斜向进入子菜单，途中掠过分享不改变目标
     send(f.panel, 'pointerleave');
     t.mock.timers.tick(230);
     assert.equal(menu.hidden, true);
+});
+
+test('正文右键的样式和插入与文稿菜单共用子菜单，单次轻点、Esc 返回和键盘进入', t => {
+    const f = classic(t);
+    document.closest = () => null;
+    const { editor } = f;
+    editor.view.dom = document;
+    editor.view.dom.contains = target => target === document;
+    editor.view.coordsAtPos = () => ({ left: 200, bottom: 100 });
+    editor.state.selection.$from.parent.content = { size: 1 };
+    editor.state.selection.$cursor = editor.state.selection.$from;
+    send(document, 'keydown', { shiftKey: true, key: 'F10' });
+    const styles = f.find('document.styles');
+    const insert = f.find('document.insertHere');
+    assert.equal(styles['aria-haspopup'], 'menu');
+    f.tap(styles);
+    assert.equal(styles['aria-expanded'], 'true');
+    assert.equal(document.activeElement, f.find('settings.kb.mdHeading1'));
+    send(document, 'keydown', { key: 'Escape' });
+    assert.equal(styles['aria-expanded'], 'false');
+    assert.equal(document.activeElement, styles);
+    send(document, 'keydown', { key: 'ArrowDown' });
+    assert.equal(document.activeElement, insert);
+    send(document, 'keydown', { key: 'ArrowRight' });
+    assert.equal(insert['aria-expanded'], 'true');
+    send(document, 'keydown', { key: 'ArrowLeft' });
+    assert.equal(document.activeElement, insert);
+    send(document, 'keydown', { key: 'Escape' });
+    assert.equal(f.panel.hidden, true);
+    assert.deepEqual(f.actions, []);
+});
+
+test('紧凑窗口子菜单原位展示返回按钮，轻点一次回到原命令', t => {
+    const f = classic(t);
+    send(f.buttons.documentActions);
+    const parent = f.find('classic.export');
+    const child = f.panel.querySelector('section');
+    globalThis.innerWidth = 340;
+    Object.assign(child, { offsetWidth: 186, offsetHeight: 150 });
+    f.panel.getBoundingClientRect = () => ({ left: 94, right: 322, top: 40 });
+    parent.getBoundingClientRect = () => ({ top: 151 });
+    f.tap(parent);
+    assert.equal(child.style.left, '94px');
+    assert.equal(child.children[0].hidden, false);
+    assert.equal(document.activeElement, f.find('menu.exportPdf'));
+    f.tap(child.children[0]);
+    assert.equal(child.hidden, true);
+    assert.equal(document.activeElement, parent);
+    assert.equal(f.panel.hidden, false);
+    assert.deepEqual(f.actions, []);
+});
+
+test('文件、文稿及编辑工具使用同一套线性图标，命令不产生空图形', async () => {
+    const { actionIcon } = await import('../src/icons/uiIcons.js');
+    const { BUTTON_CONFIG } = await import('../src/components/markdown-toolbar/toolbarConfig.js');
+    assert.equal(actionIcon('reveal'), actionIcon('folder'));
+    assert.equal(actionIcon('open-secondary'), actionIcon('split'));
+    assert.equal(actionIcon('copyMarkdown'), actionIcon('copy'));
+    assert.notEqual(actionIcon('file'), actionIcon('folder'));
+    for (const id of ['current','others','saved','all','open-secondary','create-file','create-folder',
+        'rename','move','copy-path','reveal','delete','save','close','remove','heading4','heading5',
+        'heading6','mathBlock','paragraph','paste','cut','export','share','preview','info','mobile',
+        ...Object.keys(BUTTON_CONFIG)]) {
+        const svg = actionIcon(id);
+        assert.match(svg, /viewBox="0 0 24 24"/, id);
+        assert.match(svg, /stroke="currentColor" stroke-width="1.65"/, id);
+        assert.match(svg, /<path d="[Mm]/, id);
+    }
+    for (const config of Object.values(BUTTON_CONFIG)) assert.match(config.icon, /<svg/);
+    assert.equal(actionIcon('unknown'), '');
+});
+
+test('文件菜单方向键跳过已隐藏和禁用的操作', async () => {
+    const { nextMenuButton } = await import('../src/components/menuSurface.js');
+    const start = element('button'), end = element('button');
+    const items = [start, { style: { display: 'none' } }, { disabled: true }, { hidden: true }, end];
+    assert.equal(nextMenuButton(items, null, 'ArrowUp'), end);
+    assert.equal(nextMenuButton(items, start, 'ArrowDown'), end);
+    assert.equal(nextMenuButton(items, end, 'ArrowDown'), start);
+    assert.equal(nextMenuButton(items, end, 'ArrowUp'), start);
+    assert.equal(nextMenuButton(items, start, 'Enter'), undefined);
 });

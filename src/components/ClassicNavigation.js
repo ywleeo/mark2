@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-import { lineIcon } from '../icons/uiIcons.js';
+import { actionIcon } from '../icons/uiIcons.js';
 import { isEditorial } from '../modules/document-library/documentNavigation.js';
 import { navigationHistory } from '../modules/navigationHistory.js';
 import { getPathIdentityKey } from '../utils/pathUtils.js';
@@ -13,13 +13,13 @@ function node(tag, className, text = '') {
     return el;
 }
 
-function button(className, key, path) {
-    const el = node('button', className, path ? '' : t(key));
+function button(className, key, icon) {
+    const el = node('button', className, icon ? '' : t(key));
     el.type = 'button';
-    if (path) {
+    if (icon) {
         el.title = t(key);
         el.setAttribute('aria-label', el.title);
-        el.innerHTML = lineIcon(`<path d="${path}"/>`, { strokeWidth: 1.65 });
+        el.innerHTML = actionIcon(icon, { size: 17 });
     }
     return el;
 }
@@ -57,13 +57,12 @@ export function setupClassicNavigation({
     const heading = node('div', 'classic-caption');
     const caption = node('div', '');
     const count = node('span', '');
-    const open = button('classic-icon', 'sidebar.openFile',
-        'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5');
+    const open = button('classic-icon', 'sidebar.openFile', 'file');
     heading.append(caption, count, open);
     const recent = node('div', 'classic-recent');
     list.append(heading, recent);
     if (library) list.append(library);
-    const switcher = button('titlebar-btn', 'classic.search', 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6');
+    const switcher = button('titlebar-btn', 'classic.search', 'search');
     switcher.id = 'classicSwitcher';
     switcher.title += isMac ? '  ⌘P' : '  Ctrl+P';
     switcher.setAttribute('aria-expanded', 'false');

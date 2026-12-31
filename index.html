@@ -76,6 +76,7 @@
     <link rel="stylesheet" href="/styles/classic-navigation.css">
     <link rel="stylesheet" href="/styles/writing-modes.css">
     <link rel="stylesheet" href="/styles/scheme-ornaments.css">
+    <link rel="stylesheet" href="/styles/menus.css">
 </head>
 <body>
     <!-- 自定义标题栏 -->
@@ -92,11 +93,7 @@
             </button>
         </div>
         <div class="titlebar-navigation" data-tauri-drag-region>
-            <button id="sidebarToggle" type="button" class="titlebar-btn" aria-controls="sidebar" aria-expanded="true">
-                <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                    <rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M7 3v12"/>
-                </svg>
-            </button>
+            <button id="sidebarToggle" type="button" class="titlebar-btn" aria-controls="sidebar" aria-expanded="true"></button>
             <div id="documentHistoryControls" class="document-history-controls" data-tauri-drag-region></div>
         </div>
         <!-- 拖拽区域 -->
@@ -105,33 +102,9 @@
             <span></span>
         </button>
         <div class="titlebar-right" data-tauri-drag-region>
-            <button id="documentSearch" type="button" class="titlebar-btn" hidden aria-expanded="false">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
-                    <circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/>
-                </svg>
-            </button>
-            <button id="documentActions" type="button" class="titlebar-btn" hidden aria-expanded="false">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8" fill="none"/>
-                    <circle cx="7.6" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="16.4" cy="12" r="1.25"/>
-                </svg>
-            </button>
-            <button id="theme-toggle" class="titlebar-btn titlebar-theme-toggle" aria-label="切换主题">
-                <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="5"/>
-                    <line x1="12" y1="1" x2="12" y2="3"/>
-                    <line x1="12" y1="21" x2="12" y2="23"/>
-                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                    <line x1="1" y1="12" x2="3" y2="12"/>
-                    <line x1="21" y1="12" x2="23" y2="12"/>
-                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-                </svg>
-                <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                </svg>
-            </button>
+            <button id="documentSearch" type="button" class="titlebar-btn" hidden aria-expanded="false"></button>
+            <button id="documentActions" type="button" class="titlebar-btn" hidden aria-expanded="false"></button>
+            <button id="theme-toggle" class="titlebar-btn titlebar-theme-toggle" aria-label="切换主题"></button>
             <!-- Windows only: 窗口控制按钮 -->
             <button id="titlebar-minimize" class="titlebar-btn titlebar-minimize windows-only" aria-label="最小化">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

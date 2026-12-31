@@ -640,98 +640,7 @@
     box-shadow: 0 0 0 1px var(--accent-color, #0078d4);
 }
 
-.file-tree-context-menu {
-    position: fixed;
-    min-width: 196px;
-    padding: 6px;
-    background: var(--bg-color, #ffffff);
-    border: 1px solid var(--border-color, #d8d8d8);
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
-    border-radius: var(--floating-panel-radius, 14px);
-    z-index: 9999;
-    color: var(--text-color, #222222);
-}
-
-.file-tree-context-menu.hidden {
-    display: none;
-}
-
-.file-tree-context-menu__group {
-    display: block;
-}
-
-.file-tree-context-menu__separator {
-    height: 1px;
-    margin: 6px 4px;
-    background: var(--border-color, #e5e7eb);
-}
-
-.file-tree-context-menu__item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    text-align: left;
-    padding: 8px 10px;
-    font-size: 12px;
-    line-height: 1.35;
-    border-radius: 7px;
-    background: transparent;
-    border: none;
-    color: var(--text-color, #222);
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.file-tree-context-menu__item-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    color: var(--text-secondary, #6b7280);
-    flex: 0 0 18px;
-}
-
-.file-tree-context-menu__item-icon svg {
-    width: 17px;
-    height: 17px;
-    display: block;
-    pointer-events: none;
-    vector-effect: non-scaling-stroke;
-}
-
-.file-tree-context-menu__icon-font {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 17px;
-    height: 17px;
-    color: currentColor;
-    font-size: 16px;
-    font-style: normal;
-    font-weight: 400;
-    line-height: 1;
-    pointer-events: none;
-}
-
-.file-tree-context-menu__icon-font::before {
-    font-family: 'mark2-toolbar-uicons';
-    font-style: normal;
-    font-weight: 400;
-    line-height: 1;
-    text-transform: none;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-}
-
-.fi-rr-add-document::before { content: "\f117"; }
-.fi-rr-add-folder::before { content: "\f118"; }
-.fi-rr-copy::before { content: "\f4dd"; }
-.fi-rr-eye::before { content: "\f5f8"; }
-.fi-rr-move-to-folder::before { content: "\f984"; }
-.fi-rr-pencil::before { content: "\fa29"; }
-.fi-rr-trash::before { content: "\fe17"; }
+.file-tree-context-menu.hidden { display: none; }
 
 .file-tree-context-menu__item-label {
     flex: 1;
@@ -743,22 +652,6 @@
     opacity: 0.4;
     cursor: default;
     pointer-events: none;
-}
-
-.file-tree-context-menu__item:hover {
-    background: var(--hover-bg-color, #f3f4f6);
-}
-
-.file-tree-context-menu__item.danger {
-    color: var(--danger-color, #c63939);
-}
-
-.file-tree-context-menu__item.danger .file-tree-context-menu__item-icon {
-    color: inherit;
-}
-
-.file-tree-context-menu__item.danger:hover {
-    background: rgba(198, 57, 57, 0.1);
 }
 
 .tree-file.context-menu-target {
@@ -779,37 +672,6 @@
 :root[data-theme-appearance="dark"] .tree-folder.context-menu-target > .tree-folder-header {
     background-color: var(--file-selected-bg, rgba(59, 130, 246, 0.18));
     box-shadow: none;
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu {
-    background: #1a1d23;
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-    color: var(--text-color, #f5f5f5);
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__separator {
-    background: rgba(255, 255, 255, 0.08);
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__item {
-    color: var(--text-color, #f5f5f5);
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__item-icon {
-    color: rgba(241, 245, 249, 0.72);
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__item:hover {
-    background: rgba(148, 163, 184, 0.16);
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__item.danger {
-    color: #ffb4b4;
-}
-
-:root[data-theme-appearance="dark"] .file-tree-context-menu__item.danger:hover {
-    background: rgba(239, 68, 68, 0.16);
 }
 
 :root[data-theme-appearance="dark"] .tree-file.context-menu-target,

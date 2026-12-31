@@ -287,10 +287,6 @@
     left: 1px;
     top: calc(50% - 8.5px);
 }
-:root[data-app-skin='editorial'] .classic-more > button:is(:hover, :focus-visible, [aria-expanded=true]) {
-    background: var(--editorial-accent);
-    color: var(--editorial-paper);
-}
 :root[data-app-skin='editorial'] .classic-picker .classic-doc span {
     font-family: var(--editorial-list-font);
 }
@@ -442,9 +438,6 @@
     border-radius: 2px;
 }
 
-:root[data-app-skin='editorial'] .toolbar-select-panel,
-:root[data-app-skin='editorial'] .toolbar-overflow-panel,
-:root[data-app-skin='editorial'] .toolbar-ai-panel,
 :root[data-app-skin='editorial'] .search-box,
 :root[data-app-skin='editorial'] .settings-dialog,
 :root[data-app-skin='editorial'] .vault-panel,
@@ -453,23 +446,6 @@
     border-radius: var(--floating-panel-radius, 14px);
     background: var(--editorial-paper);
     color: var(--editorial-ink);
-}
-
-:root[data-app-skin='editorial'] .toolbar-ai-panel,
-:root[data-app-skin='editorial'] .toolbar-overflow-panel,
-:root[data-app-skin='editorial'] .toolbar-select-panel {
-    box-shadow: 0 12px 32px var(--editorial-palette-shadow, rgba(52, 46, 39, 0.13));
-    backdrop-filter: none;
-}
-
-:root[data-app-skin='editorial'] .toolbar-ai-panel__item:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--editorial-accent) 7%, transparent);
-    color: var(--editorial-ink);
-}
-
-:root[data-app-skin='editorial'] .toolbar-ai-panel__icon {
-    background: transparent;
-    color: var(--editorial-muted);
 }
 
 :root[data-app-skin='editorial'] .status-bar {

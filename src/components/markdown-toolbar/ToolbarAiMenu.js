@@ -1,3 +1,5 @@
+import { handleMenuKey, positionMenu } from '../menuSurface.js';
+import { actionIcon } from '../../icons/uiIcons.js';
 import { getLocale, t } from '../../i18n/index.js';
 import { addClickHandler } from '../../utils/PointerHelper.js';
 import { getTranslationLanguageChoices } from '../../modules/translator/translationLanguages.js';
@@ -53,7 +55,14 @@ export class ToolbarAiMenu {
             this.close();
         };
         this.onKeydown = event => {
-            if (this.isOpen && event.key === 'Escape') this.close();
+            if (!this.isOpen) return;
+            const back = this.panel.querySelector('.toolbar-ai-panel__language-title');
+            if (back && ['Escape', 'ArrowLeft'].includes(event.key)) {
+                event.preventDefault();
+                back.click();
+                return;
+            }
+            handleMenuKey(event, this.panel, () => this.close());
         };
         // 鼠标按下菜单按钮时保留编辑器焦点和选区，键盘仍可直接激活按钮。
         const preserveSelection = event => {
@@ -65,7 +74,7 @@ export class ToolbarAiMenu {
         });
         this.onViewportChange = () => { if (this.isOpen) this.position(); };
         document.addEventListener('mousedown', this.onDocumentPointer, true);
-        document.addEventListener('keydown', this.onKeydown);
+        document.addEventListener('keydown', this.onKeydown, true);
         window.addEventListener('resize', this.onViewportChange);
         window.addEventListener('scroll', this.onViewportChange, true);
     }
@@ -124,7 +133,7 @@ export class ToolbarAiMenu {
             const descriptionKey = item.reasonKey || item.descriptionKey;
             button.innerHTML = `
                 <span class="toolbar-ai-panel__icon" aria-hidden="true">
-                    <i class="toolbar-icon toolbar-icon--uicon fi fi-rr-${item.icon}"></i>
+                    ${actionIcon(item.icon)}
                 </span>
                 <span class="toolbar-ai-panel__copy">
                     <span class="toolbar-ai-panel__label">${t(item.labelKey)}</span>
@@ -153,10 +162,11 @@ export class ToolbarAiMenu {
 
         const back = document.createElement('button');
         back.type = 'button';
-        back.className = 'toolbar-ai-panel__language-title';
+        back.className = 'toolbar-ai-panel__item toolbar-ai-panel__language-title';
         back.setAttribute('role', 'menuitem');
         back.setAttribute('aria-label', t('aiWriting.translationBack'));
-        back.textContent = `‹  ${t('aiWriting.translationTargetLanguage')}`;
+        back.innerHTML = actionIcon('left');
+        back.append(t('aiWriting.translationTargetLanguage'));
         this.panel.appendChild(back);
         this.itemCleanups.push(addClickHandler(back, () => {
             this.renderItems(resolveAiWritingToolbarActions(this.snapshot));
@@ -201,11 +211,7 @@ export class ToolbarAiMenu {
     /** 将菜单右对齐到 AI 按钮，并限制在窗口边界内。 */
     position() {
         const rect = (this.anchor || this.trigger).getBoundingClientRect();
-        const panelWidth = Math.max(this.panel.offsetWidth, 220);
-        const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8));
-        this.panel.style.left = `${Math.round(left)}px`;
-        const top = Math.min(rect.bottom + 4, window.innerHeight - 8 - this.panel.offsetHeight);
-        this.panel.style.top = `${Math.max(8, Math.round(top))}px`;
+        positionMenu(this.panel, rect.right - this.panel.offsetWidth, rect.bottom + 4);
     }
 
     /** 关闭菜单并清理本次选区快照。 */
@@ -223,7 +229,7 @@ export class ToolbarAiMenu {
         this.itemCleanups?.forEach(cleanup => cleanup?.());
         this.cleanups.forEach(cleanup => cleanup?.());
         document.removeEventListener('mousedown', this.onDocumentPointer, true);
-        document.removeEventListener('keydown', this.onKeydown);
+        document.removeEventListener('keydown', this.onKeydown, true);
         window.removeEventListener('resize', this.onViewportChange);
         window.removeEventListener('scroll', this.onViewportChange, true);
         this.panel?.remove();

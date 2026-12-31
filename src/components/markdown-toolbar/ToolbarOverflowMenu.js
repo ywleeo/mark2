@@ -1,3 +1,5 @@
+import { handleMenuKey, positionMenu } from '../menuSurface.js';
+import { actionIcon } from '../../icons/uiIcons.js';
 /**
  * 工具栏「更多」溢出菜单
  * 工具栏宽度不足时，把流动区里放不下的按钮（从右往左）收进一个 ⋯ 菜单，
@@ -33,7 +35,7 @@ export class ToolbarOverflowMenu {
         btn.setAttribute('aria-label', t('toolbar.more'));
         btn.setAttribute('aria-haspopup', 'true');
         btn.style.display = 'none';
-        btn.innerHTML = `<span class="toolbar-button__icon"><i class="toolbar-icon toolbar-icon--uicon fi fi-rr-menu-dots" aria-hidden="true"></i></span>`;
+        btn.innerHTML = `<span class="toolbar-button__icon">${actionIcon('more')}</span>`;
         this.button = btn;
         this._cleanups.push(addClickHandler(btn, (e) => {
             e.preventDefault();
@@ -55,7 +57,7 @@ export class ToolbarOverflowMenu {
             this.close();
         };
         this._onKey = (e) => {
-            if (this.isOpen && e.key === 'Escape') this.close();
+            if (this.isOpen) handleMenuKey(e, this.panel, () => this.close());
         };
         this._onScroll = (e) => {
             if (!this.isOpen) return;
@@ -63,7 +65,7 @@ export class ToolbarOverflowMenu {
             this.close();
         };
         document.addEventListener('mousedown', this._onDocPointer, true);
-        document.addEventListener('keydown', this._onKey);
+        document.addEventListener('keydown', this._onKey, true);
         window.addEventListener('scroll', this._onScroll, true);
     }
 
@@ -198,7 +200,6 @@ export class ToolbarOverflowMenu {
     open() {
         if (this.isOpen || this.panel.childElementCount === 0) return;
         this.isOpen = true;
-        this._position();
         this.panel.classList.add('is-open');
         this.button.classList.add('toolbar-button--active');
         this._position();
@@ -213,16 +214,7 @@ export class ToolbarOverflowMenu {
 
     _position() {
         const rect = this.button.getBoundingClientRect();
-        const viewportPadding = 8;
-        const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-
-        this.panel.style.top = `${rect.bottom + 4}px`;
-        const panelWidth = this.panel.offsetWidth;
-        let left = rect.right - panelWidth;
-        const maxLeft = Math.max(viewportPadding, viewportWidth - panelWidth - viewportPadding);
-        if (left > maxLeft) left = maxLeft;
-        if (left < viewportPadding) left = viewportPadding;
-        this.panel.style.left = `${left}px`;
+        positionMenu(this.panel, rect.right - this.panel.offsetWidth, rect.bottom + 4);
     }
 
     _clearMenuCleanups() {
@@ -240,7 +232,7 @@ export class ToolbarOverflowMenu {
         this._cleanups.forEach(fn => typeof fn === 'function' && fn());
         this._cleanups = [];
         document.removeEventListener('mousedown', this._onDocPointer, true);
-        document.removeEventListener('keydown', this._onKey);
+        document.removeEventListener('keydown', this._onKey, true);
         window.removeEventListener('scroll', this._onScroll, true);
         this.panel?.remove();
         this.button?.remove();

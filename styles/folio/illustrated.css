@@ -1,6 +1,7 @@
 /* Optional illustrated edition, loaded with illustratedEdition only. */
 @media screen {
     :root .tiptap-editor.m2-folio.m2-illustrated {
+        --m2-zoom: var(--editor-zoom-scale, 1);
         --m2-auto-width: 1060px;
         --m2-ink: var(--m2-light);
         --m2-hairline: color-mix(in srgb, var(--m2-ink) 29%, transparent);
@@ -78,7 +79,7 @@
         width: 94%;
         margin: 0 auto;
         padding: .86em 0 1.35em;
-        font: 400 clamp(.88em, 2.1cqw, 1.05em)/1.78 var(--m2-face);
+        font: 400 1em/1.78 var(--m2-face);
         letter-spacing: .015em;
         text-wrap: balance;
         text-align: start;
@@ -88,7 +89,7 @@
     }
     :root[data-app-skin] .view-pane .tiptap-editor.m2-folio.m2-illustrated > .m2-meta > p {
         margin: 0;
-        font: 450 .82em/1.8 system-ui, sans-serif;
+        font: 450 1em/1.8 system-ui, sans-serif;
         text-wrap: balance;
         color: color-mix(in srgb, currentColor 76%, transparent);
     }

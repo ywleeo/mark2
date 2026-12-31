@@ -1227,14 +1227,6 @@
     flex: 0 0 auto;
 }
 
-.code-copy-button .toolbar-icon--uicon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    line-height: 1;
-}
-
 .code-copy-button.copy-success {
     color: rgba(15, 118, 68, 0.98);
     background: rgba(34, 197, 94, 0.22);
@@ -1254,8 +1246,7 @@
     padding-left: 16px;
     margin: 1em 0;
     font-style: italic;
-    /* 使用编辑器基准字号计算，避免嵌套引用按 em 逐层缩小。 */
-    font-size: calc(var(--editor-font-size, 16px) * 0.88 * var(--editor-zoom-scale, 1));
+    font-size: inherit;
 }
 
 /* 原生 details 折叠块：只定义结构，颜色保持跟随当前编辑器主题。 */
@@ -1516,8 +1507,8 @@
     /* 单元格的最小宽度可能超过正文宽度，实际溢出时才显示横向滚动条。 */
     overflow-x: auto;
     overflow-y: hidden;
-    /* 使用编辑器基准字号直接计算，避免嵌套表格按 em 逐层缩小。 */
-    font-size: calc(var(--editor-font-size, 16px) * 0.88 * var(--editor-zoom-scale, 1));
+    /* 沿用实际正文大小，包含自动排版、用户字号和缩放。 */
+    font-size: inherit;
 }
 
 /* 六列以内的常规 Markdown 表格优先适应正文宽度。 */
@@ -1525,6 +1516,14 @@
     width: 100% !important;
     min-width: 0 !important;
     table-layout: auto;
+}
+
+/* 只压缩经实测可以减少换行的整行。手动放大保留下限，原字号更小时不放大。 */
+@media screen {
+    .tiptap-editor .tableWrapper--responsive tr[data-m2-row-fit] {
+        font-size: min(100%, max(var(--row-size, 95%), 12px, 12px * var(--editor-zoom-scale, 1)));
+    }
+    .tiptap-editor .tableWrapper--responsive tr[data-m2-row-fit="90"] { --row-size: 90%; }
 }
 
 .tiptap-editor .tableWrapper--responsive col {
@@ -1561,6 +1560,7 @@
 }
 
 .tiptap-editor table {
+    font-size: inherit;
     border-collapse: collapse;
     table-layout: auto;
     width: fit-content;
@@ -1642,50 +1642,6 @@
 .tiptap-editor .tableWrapper.ProseMirror-selectednode,
 .tiptap-editor .csv-table-node.ProseMirror-selectednode {
     outline-offset: -2px;
-}
-
-.csv-context-menu {
-    position: fixed;
-    z-index: 9999;
-    min-width: 140px;
-    background: var(--bg-secondary, #fff);
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: var(--floating-panel-radius, 14px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.08);
-    padding: 4px 0;
-    user-select: none;
-}
-
-.csv-context-menu__item {
-    display: block;
-    width: 100%;
-    padding: 6px 14px;
-    border: none;
-    background: transparent;
-    color: var(--text-primary, #1e293b);
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.1s;
-}
-
-.csv-context-menu__item:hover {
-    background: rgba(15, 23, 42, 0.06);
-}
-
-.csv-context-menu__item--danger {
-    color: #dc2626;
-}
-
-.csv-context-menu__item--danger:hover {
-    background: rgba(239, 68, 68, 0.08);
-}
-
-.csv-context-menu__separator {
-    height: 1px;
-    background: rgba(15, 23, 42, 0.08);
-    margin: 4px 0;
 }
 
 .tiptap-editor {

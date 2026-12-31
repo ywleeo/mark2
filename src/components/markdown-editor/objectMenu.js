@@ -1,11 +1,12 @@
 import { editFormula as edit, renderObjectMenu as render } from '@mark2/editor/objectMenu';
 import { t } from '../../i18n/index.js';
 import { isMac } from '../../utils/platform.js';
-import { lineIcon } from '../../icons/uiIcons.js';
+import { lineIcon, actionIcon } from '../../icons/uiIcons.js';
 
 const dialogs = () => import('../markdown-toolbar/InsertDialogs.js');
 const ui = {
     t, isMac, lineIcon,
+    objectIcon: id => actionIcon(({ remove: 'trash', clear: 'close', edit: 'edit', plus: 'plus', select: 'select' })[id]),
     showMathBlockDialog: async options => (await dialogs()).showMathBlockDialog(options),
     showCaptionDialog: async (...args) => (await dialogs()).showCaptionDialog(...args),
     writeClipboard: text => navigator.clipboard.writeText(text),

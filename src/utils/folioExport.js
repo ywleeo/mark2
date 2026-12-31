@@ -3,6 +3,7 @@
 export function stripFolio(clone) {
     clone.querySelectorAll?.('button.margin-marker, button.section-reveal').forEach(button => button.remove());
     clone.querySelectorAll?.('.section-hidden').forEach(node => node.classList.remove('section-hidden'));
+    clone.querySelectorAll?.('tr[data-m2-row-fit]').forEach(row => row.removeAttribute('data-m2-row-fit'));
     const paper = clone.matches?.('.tiptap-editor.m2-folio') ? clone
         : clone.querySelector?.('.tiptap-editor.m2-folio');
     if (!paper) return clone;

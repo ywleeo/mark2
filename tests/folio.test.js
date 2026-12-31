@@ -36,6 +36,20 @@ test('普通文章使用节点装饰，编辑、撤销和源文件往返都不�
     assert.ok(undo(edited, tr => assert.equal(serialize(edited.apply(tr).doc), text)));
 });
 
+test('正文密度只调整行宽与行距，不生成字号，原文中的字号字段仍可往返', () => {
+    const dense = source + '\n| 时间 | 练习 |\n| --- | --- |\n| 清晨 | 散步 |\n\n' + '- 复习\n'.repeat(12);
+    const plain = fixture(source).inspect();
+    const article = fixture('---\nfont-size: 22\n---\n\n' + dense);
+    const layout = article.inspect();
+    assert.ok(layout.plan.density > plain.plan.density);
+    assert.notEqual(layout.plan.measure, plain.plan.measure);
+    for (const { plan, attrs } of [plain, layout, fixture(dense, illustratedEdition).inspect()]) {
+        assert.equal(plan.size, undefined);
+        assert.doesNotMatch(attrs.style, /--m2-size|font-size/);
+    }
+    assert.match(article.serialize(article.state.doc), /^---\nfont-size: 22\n---/);
+});
+
 test('文稿原有图片和图注完整保留，不添加图片', () => {
     const text = source.replace('一段简短的导语。', '![原图](photo.png "日落")');
     const { state, serialize, inspect } = fixture(text);
