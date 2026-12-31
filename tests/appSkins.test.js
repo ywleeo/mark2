@@ -371,3 +371,16 @@ test('编辑部主题导出 PDF 时移除应用背景色', async () => {
     assert.match(exporter, /@media print \{[\s\S]*background: #ffffff !important/);
     assert.doesNotMatch(exporter, /exportBackground = isEditorial \? '#f3eee4'/);
 });
+
+test('两套皮肤的页边标识使用配色强调色，数字与渐隐竖线同色', async () => {
+    const [editor, classic, editorial] = await Promise.all([
+        'editor.css', 'color-schemes/classic.css', 'skins/editorial.css',
+    ].map(file => readFile(new URL('../styles/' + file, import.meta.url), 'utf8')));
+    const markers = editor.match(/\.margin-marker[^{]*\{[^}]*\}/g).join('\n');
+    assert.match(markers, /\bcolor:\s*var\(--app-accent\b/);
+    assert.match(markers, /--rule-color:\s*color-mix\(in srgb, currentColor/);
+    assert.match(markers, /linear-gradient\(var\(--rule-color\)/);
+    assert.doesNotMatch(markers, /#[0-9a-f]{3,8}\b/i);
+    assert.match(classic, /--app-accent:\s*var\(--classic-palette-accent\)/);
+    assert.match(editorial, /--app-accent:\s*var\(--editorial-accent\)/);
+});

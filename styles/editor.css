@@ -18,7 +18,7 @@
 .margin-marker { display: none; }
 @media screen {
     .margin-marker:not([hidden]) {
-        --rule-color: #bb805a;
+        --rule-color: color-mix(in srgb, currentColor 78%, transparent);
         position: absolute;
         z-index: 3;
         transform: translate(-100%, -50%);
@@ -31,7 +31,7 @@
         align-items: flex-start;
         border: 0;
         background: transparent;
-        color: #9b5938;
+        color: var(--app-accent, inherit);
         font: italic 600 12px/1 Baskerville, 'Times New Roman', serif;
         font-variant-numeric: lining-nums;
         cursor: pointer;
@@ -49,11 +49,7 @@
         border-radius: 2px;
         background: linear-gradient(var(--rule-color) 60%, color-mix(in srgb, var(--rule-color) 46%, transparent));
     }
-    :root[data-theme-appearance="dark"] .margin-marker:not([hidden]) {
-        --rule-color: #ce916f;
-        color: #daa17e;
-    }
-    .margin-marker:is(:hover, [aria-expanded=true])::after { --rule-color: currentColor; }
+    .margin-marker:is(:hover, :focus-visible, [aria-expanded=true])::after { --rule-color: currentColor; }
     .margin-marker > svg { pointer-events: none; width: 13px; height: 13px; }
     .margin-marker[data-kind=quote]:not([hidden]) { font: bold 18px/1 Georgia, serif; }
     .margin-marker[data-kind=codeBlock]:not([hidden]) { font: 600 10px/1.2 Menlo, monospace; letter-spacing: -.05em; }
